@@ -62,8 +62,7 @@ If the resource or authority cannot be established, name the missing prerequisit
 
 Preserve evidence-specific routes: committed Work goes to independent `/skill:review TASK-NNNNN`; accepted
 implementation with applicable QA outstanding goes to independent `/skill:qa TASK-NNNNN`; accepted implementation
-with satisfied QA goes to authorized `/skill:land TASK-NNNNN`. Missing initial hosted proof alone uses the
-authorized Land draft-evidence route then focused independent Review, not implementation repair. QA INCOMPLETE
+with satisfied QA goes to authorized `/skill:land TASK-NNNNN`. Report pending hosted checks on the ready PR. QA INCOMPLETE
 names its prerequisite before QA resumes. Accepted A with administrative B awaiting final delivery proof stays
 Land-owned. Planning, unavailable evidence and human decisions keep their actual owner; no default Build
 recommendation overrides these routes or an explicit implementation-alone request. Full workflow/report binding
@@ -307,11 +306,9 @@ skill. Land owns authorized TASK/parent closeout, generated views and affected a
    Label any retained delivery-pending note as a checkpoint in its owning record, not the next action in Board,
    Roadmap or READMEs. Refresh views with `--write`, inspect the resulting diff/parent rollup, and rerun validation.
 3. Record the actual PR URL as publication history, not a persistent pending-merge queue. Apply required gate
-   evidence and verified input-equivalence reuse under the owning provider's execution contract. Any metadata commit moves the delivery candidate: retain the
-   draft and resources until required final-head proof covers that candidate. This changes no acceptance or
-   hosted-verification requirement and authorizes no extra commit merely to record successful CI.
+   evidence and verified input-equivalence reuse under the owning provider's execution contract. Land marks the TASK `done`, refreshes planning, and publishes the subject PR ready for human review. Convert an existing draft to ready. Verify the published head and ready state, report hosted CI as observed, and remove eligible task resources and the worktree in the same session. Required hosted checks gate merge.
 4. After final metadata/view changes and publication, requery the exact own PR/default/head/remote and inspect
-   affected authored handoffs. Verify the intended published head and required delivery proof separately; an OPEN PR is not CI,
+   affected authored handoffs. Verify the intended published head and ready state; an OPEN PR is not CI,
    independent acceptance, QA or merge approval. Record final proof in the ignored receipt/PR body under the
    existing finite closeout contract. No successful Land handoff while required verification is incomplete.
 5. Complete eligible owned local Git/Docker/storage retirement with durable creation/mount receipts and fresh
