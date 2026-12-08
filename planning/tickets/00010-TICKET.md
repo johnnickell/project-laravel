@@ -2,8 +2,8 @@
 id: TICKET-00010
 epic: EPIC-00001
 title: Deliver a Real Permission-Protected API Slice
-status: needs-info
-blocked_by: TICKET-00007, TICKET-00008, TICKET-00009
+status: ready-for-agent
+blocked_by: TICKET-00008, TICKET-00009
 ---
 
 # Deliver a Real Permission-Protected API Slice
@@ -59,30 +59,53 @@ messages. Keep the existing homepage HTML and map transport fields explicitly.
       disclosure; success cannot be inferred from a mapper-only or mock-call-sequence test.
 - [ ] Non-HTTP application execution proves the same permission boundary. Future MCP can reuse that contract
       without a second permission engine; no MCP transport is implemented for this ticket.
-- [ ] The homepage remains intact; the complete application gate passes with exact owned-production coverage
-      and separately recorded local/hosted evidence. No certification subsystem or synthetic endpoint is added.
+- [ ] The homepage remains intact. The current canonical `./bin/build` passes; separately prove exact Unit-only
+      owned-production coverage under the local policy and record local/hosted evidence accurately. A combined-suite
+      result alone does not qualify. No certification subsystem or synthetic endpoint is added.
 - [ ] Current instructions, affected Wayfinder decisions, and parent progress describe the delivered bounded
       slice without claiming the complete API/SPA capability map is finished.
 
 ## Decisions and dependencies
 
-Depends on [TICKET-00007](00007-TICKET.md), [TICKET-00008](00008-TICKET.md), and [TICKET-00009](00009-TICKET.md).
-Coordinate [WF-005](../wayfinder/tickets/WF-005-http-and-security-conventions.md) and the existing
-[API/SPA map](../wayfinder/complete-access-control-api-and-spa-map.md); do not bypass unresolved authentication
-or wire-contract authority by introducing an incompatible endpoint.
+Depends on [TICKET-00008](00008-TICKET.md) and [TICKET-00009](00009-TICKET.md). The maintainer removed
+[TICKET-00007](00007-TICKET.md) as a prerequisite in [WF-009](../wayfinder/tickets/WF-009-capability-spine-handoff.md).
+Keep the general successor-gate work separate; this slice must pass the existing build and separately prove the
+required Unit-only coverage.
 
-The precise real journey, public route/representation, trusted authentication context, and exception mapping
-remain undecided. Select the journey jointly with TICKET-00008/TICKET-00009 before their implementation plans, rather than
-waiting for this downstream implementation to choose it. Requirements split approval does not authorize an
-invented user journey or a test-only production route.
+[WF-005](../wayfinder/tickets/WF-005-http-and-security-conventions.md) selects `GET /api/v1/users/{userId}/sessions`
+(`READ_SESSIONS`) and `DELETE /api/v1/users/{userId}/sessions/{sessionId}` (`DELETE_SESSIONS`). Use separate named
+Action/Responder pairs, safe paged session Views, exact other-User target admission, and the required trimmed
+reason only in the restricted audit. An admitted request is not cancelled by mid-request permission removal; the
+next request is denied. Keep package-specific mutation checks.
+
+Use the [accepted reference wire contract](https://github.com/johnnickell/project-symfony/blob/29ec802d2998ce5dfd37082ec2d8738012cbd6d7/scripts/account-openapi-contract.php),
+not its implementation. List returns HTTP 200 with JSend success and a `SessionPage`: `page`, `per_page`,
+`total_pages`, `total_records` and credential-free `records`. Accept one `page` (1–1000, default 1) and one
+`per_page` (1–100, default 25) at most; no search/sort/filter inputs. Revocation accepts one JSON `reason`
+(nonempty when trimmed, at most 500 characters, no control characters, links or likely secrets) and returns
+HTTP 200 with JSend success and `data: null`. Both use `Cache-Control: no-store`; neither sets cookies.
+
+Use safe JSend failures: 400 for invalid transport/input, 401 with `WWW-Authenticate: Bearer` for missing or
+invalid current authentication, 403 for missing Permission or denied read scope, and one indistinguishable
+409 for a revoke target that is absent, stale or belongs to a different User. Deny explicit self-targeting
+on the admin paths. Repository/configuration faults remain sanitized server errors; do not turn them into
+conflicts or authentication failures. Follow WF-005 for applicable browser-origin and retry metadata.
+
+The consumer baseline and PostgreSQL mapping are approved for planning in TICKET-00008/TICKET-00009. Verify the
+selected versions and both actual routes through the production Laravel Kernel
+composition, including exact error and middleware ordering, during implementation.
+No test-only production route. This proof does not replace [TICKET-00015](00015-TICKET.md) and
+[TICKET-00016](00016-TICKET.md).
 
 ## TASKs
 
 <!-- planning:children -->
-None.
+| ID | Title | Status | Parent | Blocked by |
+| --- | --- | --- | --- | --- |
+| [TASK-00017](../tasks/00017-TASK.md) | Deliver the Protected Admin Session API | ready-for-agent | [TICKET-00010](00010-TICKET.md) | [TASK-00016](../tasks/00016-TASK.md) |
 <!-- /planning:children -->
 
 ## Progress
 
-Bounded HTTP proof requirement approved in principle; missing journey and transport decisions keep it
-`needs-info`. No endpoints, TASKs, MCP transport, or complete API/SPA implementation have been created.
+The maintainer approved [TASK-00017](../tasks/00017-TASK.md) for the first HTTP proof. Both application
+prerequisites remain delivery blockers. No endpoints, MCP transport, or account workspace have been implemented.

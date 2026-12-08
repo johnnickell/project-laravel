@@ -28,11 +28,17 @@ TASK-00009 adopts Agent OS naming, and dependent TASK-00010 delivers the workflo
 complete single-TASK plan is approved as TASK-00011, with no TASK blockers. TASK decomposition is complete for
 this selected adoption slice. TASK-00009's naming migration and approved local default-Build routing clarification
 are independently accepted and merged through PR #18; its completion notes preserve delivery provenance. Workflow binding and general closeout
-rollout remain unimplemented. See [implementation routing](../CONVENTIONS.md#implementation-routing) for recommendations and authority limits. The broader Wayfinder map stays Active with its earlier
-planning phases unfinished. Current execution is derived below.
+rollout remain unimplemented. See [implementation routing](../CONVENTIONS.md#implementation-routing) for recommendations
+and authority limits. The API/SPA Wayfinder is closed; requirements reconciliation and decomposition are separate
+from current TASK execution.
 Separately, the maintainer must reconcile
 [TICKET-00007](../tickets/00007-TICKET.md)/[TICKET-00011](../tickets/00011-TICKET.md) gate policies before those TASKs.
-The shared real journey/permission decisions for TICKET-00008/TICKET-00009/TICKET-00010 remain open; preserve dependency edges.
+WF-005 selected admin session list/revoke for TICKET-00008/TICKET-00009/TICKET-00010. The general gate rewrite
+no longer blocks that proof. [TASK-00014](00014-TASK.md) owns admission; [TASK-00015](00015-TASK.md) and
+[TASK-00016](00016-TASK.md) own PostgreSQL setup and persistence. [TASK-00017](00017-TASK.md) owns the HTTP proof.
+The workspace and administration TASKs under [TICKET-00015](../tickets/00015-TICKET.md) and
+[TICKET-00016](../tickets/00016-TICKET.md) are approved. The bounded account adoption is fully decomposed;
+execution still follows the ready order below.
 See the [Roadmap](../ROADMAP.md) for the current planning handoff. Standalone TASK-00012 delivered the independently
 accepted port of Fight Common's merged/integrated delivery resolution and evidence-preserving reconciliation,
 with behavioral QA PASS. Its completion checkpoint preserves provenance; publication and merge remain separate.
@@ -48,10 +54,9 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 
 ## Wayfinder Review
 
-[Complete Laravel AccessControl API and SPA](../wayfinder/complete-access-control-api-and-spa-map.md) remains
-Active. Its first review target is [WF-001](../wayfinder/tickets/WF-001-development-runtime-topology.md).
-That environment-first frontier is not an implementation TASK. WF-002's full capability inventory remains open
-on the installed package baseline; neither the map nor any WF decision closes with this migration.
+No active Wayfinder decision. [Complete Laravel AccessControl API and SPA](../wayfinder/complete-access-control-api-and-spa-map.md)
+is closed. [WF-009](../wayfinder/tickets/WF-009-capability-spine-handoff.md) hands the scope to
+[EPIC-00001](../epics/00001-EPIC.md). The next account-adoption step is TASK decomposition, not implementation.
 
 <!-- planning:tasks -->
 ## Active Work
@@ -64,10 +69,22 @@ No TASKs.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2 | [TASK-00010](00010-TASK.md) | Bind Laravel Workflows and Canonical Evidence | [TICKET-00013](../tickets/00013-TICKET.md) | ready-for-agent | [TASK-00009](00009-TASK.md) | — |
 | 3 | [TASK-00011](00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | [TICKET-00014](../tickets/00014-TICKET.md) | ready-for-agent | — | — |
+| 4 | [TASK-00014](00014-TASK.md) | Enforce Shared Admission for Admin Session Operations | [TICKET-00008](../tickets/00008-TICKET.md) | ready-for-agent | — | — |
 
 ## Waiting
 
-No TASKs.
+| Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| 5 | [TASK-00015](00015-TASK.md) | Provide Checkout-Local PostgreSQL and a Disposable Test Database | [TICKET-00009](../tickets/00009-TICKET.md) | ready-for-agent | TICKET-00008 | — |
+| 6 | [TASK-00016](00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | [TICKET-00009](../tickets/00009-TICKET.md) | ready-for-agent | [TASK-00014](00014-TASK.md), [TASK-00015](00015-TASK.md); TASK-00014, TASK-00015, TICKET-00008 | — |
+| 7 | [TASK-00017](00017-TASK.md) | Deliver the Protected Admin Session API | [TICKET-00010](../tickets/00010-TICKET.md) | ready-for-agent | [TASK-00016](00016-TASK.md); TASK-00016, TICKET-00008, TICKET-00009 | — |
+| 8 | [TASK-00018](00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00017](00017-TASK.md); TASK-00017, TICKET-00010 | — |
+| 9 | [TASK-00019](00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00018](00018-TASK.md); TASK-00018, TICKET-00010 | — |
+| 10 | [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md); TASK-00019, TICKET-00010 | — |
+| 11 | [TASK-00021](00021-TASK.md) | Provide Private API Documentation in the Workspace | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00020](00020-TASK.md); TASK-00020, TICKET-00010 | — |
+| 12 | [TASK-00022](00022-TASK.md) | Administer Custom Roles and Inspect Permissions | [TICKET-00016](../tickets/00016-TICKET.md) | ready-for-agent | [TASK-00021](00021-TASK.md); TASK-00021, TICKET-00015 | — |
+| 13 | [TASK-00023](00023-TASK.md) | Administer Users, Role Assignments, and Sessions | [TICKET-00016](../tickets/00016-TICKET.md) | ready-for-agent | [TASK-00022](00022-TASK.md); TASK-00022, TICKET-00015 | — |
+| 14 | [TASK-00024](00024-TASK.md) | Issue and Recover Ordinary and Elevated Invitations | [TICKET-00016](../tickets/00016-TICKET.md) | ready-for-agent | [TASK-00023](00023-TASK.md); TASK-00023, TICKET-00015 | — |
 
 ## Needs Info
 

@@ -7,12 +7,13 @@ none is available, offer to chart a new feature.
 
 ## Active maps
 
-| Map | Destination | Frontier | State |
-|---|---|---|---|
-| [Complete Laravel AccessControl API and SPA](complete-access-control-api-and-spa-map.md) | Implementation-ready runtime, complete AccessControl HTTP API, and reusable React SPA capability spine | [WF-001 — Development runtime topology](tickets/WF-001-development-runtime-topology.md) | Active |
+None.
 
-WF-002 is also independently unblocked for capability inventory work; WF-001 remains the explicit first
-frontier because this map is sequenced environment-first.
+## Closed maps with planning handoffs
+
+| Map | Approved handoff | Next phase |
+|---|---|---|
+| [Complete Laravel AccessControl API and SPA](complete-access-control-api-and-spa-map.md) | [WF-009](tickets/WF-009-capability-spine-handoff.md) → [EPIC-00001](../epics/00001-EPIC.md) | Bounded adoption TASKs approved; use the [TASK Board](../tasks/BOARD.md) for execution routing. |
 
 Use `_MAP_TEMPLATE.md` and `tickets/_WAYFINDER_TICKET_TEMPLATE.md` for new work. `research/` holds linked
 evidence, never a parallel decision record. Archive only through `../../bin/archive-planning` after a map is Closed,

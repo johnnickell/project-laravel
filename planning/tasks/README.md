@@ -25,4 +25,15 @@ execution or select an implementation worktree.
 | [TASK-00011](00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | ready-for-agent | [TICKET-00014](../tickets/00014-TICKET.md) | — |
 | [TASK-00012](00012-TASK.md) | Resolve Integrated Delivery Handoffs Without Cleanup Requests | done | — | — |
 | [TASK-00013](00013-TASK.md) | Protect Laravel dotenv overrides and document runtime configuration | needs-triage | — | — |
+| [TASK-00014](00014-TASK.md) | Enforce Shared Admission for Admin Session Operations | ready-for-agent | [TICKET-00008](../tickets/00008-TICKET.md) | — |
+| [TASK-00015](00015-TASK.md) | Provide Checkout-Local PostgreSQL and a Disposable Test Database | ready-for-agent | [TICKET-00009](../tickets/00009-TICKET.md) | — |
+| [TASK-00016](00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | ready-for-agent | [TICKET-00009](../tickets/00009-TICKET.md) | [TASK-00014](00014-TASK.md), [TASK-00015](00015-TASK.md) |
+| [TASK-00017](00017-TASK.md) | Deliver the Protected Admin Session API | ready-for-agent | [TICKET-00010](../tickets/00010-TICKET.md) | [TASK-00016](00016-TASK.md) |
+| [TASK-00018](00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | ready-for-agent | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00017](00017-TASK.md) |
+| [TASK-00019](00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | ready-for-agent | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00018](00018-TASK.md) |
+| [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | ready-for-agent | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00019](00019-TASK.md) |
+| [TASK-00021](00021-TASK.md) | Provide Private API Documentation in the Workspace | ready-for-agent | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00020](00020-TASK.md) |
+| [TASK-00022](00022-TASK.md) | Administer Custom Roles and Inspect Permissions | ready-for-agent | [TICKET-00016](../tickets/00016-TICKET.md) | [TASK-00021](00021-TASK.md) |
+| [TASK-00023](00023-TASK.md) | Administer Users, Role Assignments, and Sessions | ready-for-agent | [TICKET-00016](../tickets/00016-TICKET.md) | [TASK-00022](00022-TASK.md) |
+| [TASK-00024](00024-TASK.md) | Issue and Recover Ordinary and Elevated Invitations | ready-for-agent | [TICKET-00016](../tickets/00016-TICKET.md) | [TASK-00023](00023-TASK.md) |
 <!-- /planning:index -->

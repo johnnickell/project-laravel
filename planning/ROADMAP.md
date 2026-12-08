@@ -81,10 +81,17 @@ entrypoint finding is addressed by the current disposable-command lifecycle chan
    [TICKET-00011](tickets/00011-TICKET.md): exact Unit-only versus all-suite coverage, Covers annotations, PHPCS
    standard, production-install inspection and explicit CI setup/lifecycle. Both scopes remain preserved;
    neither is ready for TASK decomposition until the policy is settled. TICKET-00006's prerequisite is now satisfied.
-3. Select the real journey and permission policy, then deliver application authorization, Laravel/Eloquent
-   persistence and HTTP evidence under [TICKET-00008](tickets/00008-TICKET.md), [TICKET-00009](tickets/00009-TICKET.md), and
-   [TICKET-00010](tickets/00010-TICKET.md). Preserve their dependency edges and open Wayfinder decisions.
-   Future MCP reuses authorization; no MCP server or full API/SPA implementation is included in this epic.
+3. Reconcile the requirements for the approved admin session list/revoke journey under
+   [TICKET-00008](tickets/00008-TICKET.md), [TICKET-00009](tickets/00009-TICKET.md), and [TICKET-00010](tickets/00010-TICKET.md).
+   The first two still block the protected HTTP proof; the general successor gate does not. Use the current build
+   and exact Unit-only evidence. The approved [WF-009 handoff](wayfinder/tickets/WF-009-capability-spine-handoff.md)
+   routes the full adoption through [TICKET-00015](tickets/00015-TICKET.md) and [TICKET-00016](tickets/00016-TICKET.md).
+   [TASK-00014](tasks/00014-TASK.md) owns admission; [TASK-00015](tasks/00015-TASK.md) and
+   [TASK-00016](tasks/00016-TASK.md) own PostgreSQL setup and persistence. [TASK-00017](tasks/00017-TASK.md) owns the
+   HTTP proof. [TICKET-00015](tickets/00015-TICKET.md) and [TICKET-00016](tickets/00016-TICKET.md) have approved
+   workspace and administration TASKs. The bounded adoption is decomposed; the TASK Board routes execution.
+   Future MCP can reuse authorization, but no MCP server
+   or full-platform rollout is part of the first proof.
 4. Revisit Common 2.0 only after its owning migration authority exists. No application release version is selected.
 
 ## Planning Frontier
@@ -94,9 +101,6 @@ entrypoint finding is addressed by the current disposable-command lifecycle chan
 | --- | --- | --- |
 | [TICKET-00003](tickets/00003-TICKET.md) | needs-info | Resolve the record's named decisions before decomposition. |
 | [TICKET-00007](tickets/00007-TICKET.md) | needs-info | Resolve the record's named decisions before decomposition. |
-| [TICKET-00008](tickets/00008-TICKET.md) | needs-info | Resolve the record's named decisions before decomposition. |
-| [TICKET-00009](tickets/00009-TICKET.md) | needs-info | Resolve the record's named decisions before decomposition. |
-| [TICKET-00010](tickets/00010-TICKET.md) | needs-info | Resolve the record's named decisions before decomposition. |
 | [TICKET-00011](tickets/00011-TICKET.md) | needs-info | Resolve the record's named decisions before decomposition. |
 <!-- /planning:frontier -->
 
