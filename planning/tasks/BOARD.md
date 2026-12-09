@@ -63,7 +63,9 @@ is closed. [WF-009](../wayfinder/tickets/WF-009-capability-spine-handoff.md) han
 
 ## Ready Frontier
 
-No TASKs.
+| Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | [TASK-00026](00026-TASK.md) | Repair Laravel formatting and architecture checks for owned PHP | — | ready-for-agent | — | — |
 
 ## Waiting
 
