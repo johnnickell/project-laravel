@@ -11,8 +11,9 @@ for exact references and audit evidence. The [prior 1.4/0.8 handoff](planning/wa
 describes the earlier baseline, not the current lock.
 
 The application serves the HTML homepage and retains the Laravel default transaction connection and fail-closed
-JWT/HMAC credential selection. The trusted in-process admin session entry admits list and revoke separately and
-invokes the real package handlers against controlled repositories in tests. It has no production authority or
+JWT/HMAC credential selection. The trusted in-process admin session entry admits list and revoke separately.
+It keeps handler authorization inside each dispatch and invokes the real package handlers against controlled
+repositories in tests. It has no production authority or
 session repository bindings, protected AccessControl routes, or persistent HMAC replay prevention.
 [TICKET-00009](planning/tickets/00009-TICKET.md) owns real PostgreSQL persistence and atomic audit evidence;
 [TICKET-00010](planning/tickets/00010-TICKET.md) owns the serving Kernel proof.

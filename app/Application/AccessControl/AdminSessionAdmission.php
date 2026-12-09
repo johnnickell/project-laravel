@@ -19,6 +19,7 @@ use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionTier;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Command\RevokeSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\ListActiveSessions;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionRepository;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
@@ -52,7 +53,8 @@ final readonly class AdminSessionAdmission
         return $permission === null ? null : new PermissionDeclaration(AdmissionMode::PROTECTED, [PermissionName::fromString($permission)]);
     }
 
-    public function admit(string $operation, UserId $target): AdminSessionScope
+    /** @return array{actor: UserId, currentSession: RefreshSessionId} */
+    public function admit(string $operation, UserId $target): array
     {
         $declaration = self::declarationFor($operation);
         $authority = RequestAuthority::user(new CurrentPrincipalProvider($this->authentication, $this->principals));
@@ -79,7 +81,7 @@ final readonly class AdminSessionAdmission
             throw new LogicException('The User repository returned a different target identity.');
         }
 
-        return new AdminSessionScope($operation, $actor, $principal->getRefreshSessionId(), $target);
+        return ['actor' => $actor, 'currentSession' => $principal->getRefreshSessionId()];
     }
 
     private function assertManagedPermission(AuthenticatedUserPrincipal $principal, PermissionName $required): void

@@ -11,9 +11,7 @@ use Fight\AccessControl\Application\AccessControl\Authorization\Service\Authenti
 use Fight\AccessControl\Domain\AccessControl\Permission\Permission;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
-use Fight\AccessControl\Domain\AccessControl\RefreshSession\Command\RevokeSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Event\RefreshSessionRevoked;
-use Fight\AccessControl\Domain\AccessControl\RefreshSession\Exception\SessionAdministrationAuthorizationException;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\ListActiveSessions;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
@@ -66,6 +64,24 @@ final class AdminSessionsTest extends TestCase
         ], array_keys($view->toArray()));
         $this->denies(fn () => $entry->revoke($target->getId(), $session->getId(), $this->reason()));
         self::assertSame($session, $this->fixture->sessions[$session->getId()->toString()]);
+    }
+
+    public function test_absent_authentication_cannot_revoke_an_active_target_session(): void
+    {
+        $this->fixture->grant($this->fixture->managedPermission('DELETE_SESSIONS'));
+        $target = $this->fixture->user('target');
+        $session = $this->fixture->session($target);
+        $events = $this->createMock(EventDispatcher::class);
+        $events->expects($this->never())->method('trigger');
+        $entry = $this->fixture->entry($this->transaction(), $events);
+
+        try {
+            $entry->revoke($target->getId(), $session->getId(), $this->reason());
+            self::fail('Absent authentication permitted revocation.');
+        } catch (AuthenticationRequired) {
+            self::assertSame($session, $this->fixture->sessions[$session->getId()->toString()]);
+            self::assertSame(0, $this->fixture->writes);
+        }
     }
 
     #[TestWith(['absent'])]
@@ -274,23 +290,18 @@ final class AdminSessionsTest extends TestCase
         $entry->list($target, new Pagination(1, 5));
     }
 
-    #[TestWith([false])]
-    #[TestWith([true])]
-    public function test_admitted_scope_cannot_authorize_a_different_actor_or_operation(bool $changeOperation): void
+    public function test_admission_returns_identity_data_only(): void
     {
         $actor = $this->fixture->user('reader', admin: true);
-        $this->fixture->authenticate($actor, $this->fixture->session($actor));
+        $session = $this->fixture->session($actor);
+        $this->fixture->authenticate($actor, $session);
         $this->fixture->grant($this->fixture->managedPermission('READ_SESSIONS'));
         $target = $this->fixture->user('target')->getId();
-        $scope = $this->fixture->admission->admit(ListActiveSessions::class, $target);
 
-        if ($changeOperation) {
-            $this->expectException(LogicException::class);
-            $scope->authorizationFor(RevokeSession::class);
-        } else {
-            $this->expectException(SessionAdministrationAuthorizationException::class);
-            $scope->authorizationFor(ListActiveSessions::class)->assertCanManageSessions(UserId::generate(), $target);
-        }
+        self::assertSame(
+            ['actor' => $actor->getId(), 'currentSession' => $session->getId()],
+            $this->fixture->admission->admit(ListActiveSessions::class, $target),
+        );
     }
 
     #[TestWith(['getByUserId'])]
