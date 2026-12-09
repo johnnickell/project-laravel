@@ -2,7 +2,7 @@
 id: TICKET-00014
 epic: EPIC-00001
 title: Define Prospective Acceptance and Administrative Closeout
-status: ready-for-agent
+status: done
 blocked_by:
 ---
 
@@ -117,30 +117,24 @@ implementation ordering between these two requirements is approved by the split.
 including TASK-00001 and TASK-00006, are provenance/examples, not automatic templates for future exemptions.
 [TICKET-00007](00007-TICKET.md)/[TICKET-00011](00011-TICKET.md) retain the separate unresolved gate policy.
 
-The explicit foundation slice leaves the broader [API/SPA map](../wayfinder/complete-access-control-api-and-spa-map.md)
-Active with open decisions and WF-001 as its authored first frontier. No broader map decision or EPIC destination
-is resolved by creating this requirement.
+At requirements approval, the explicit foundation slice left the broader [API/SPA map](../wayfinder/complete-access-control-api-and-spa-map.md)
+Active with open decisions and WF-001 as its authored first frontier. Creating this requirement did not resolve
+any broader map decision or complete the EPIC destination.
 
 ## TASKs
 
 <!-- planning:children -->
 | ID | Title | Status | Parent | Blocked by |
 | --- | --- | --- | --- | --- |
-| [TASK-00011](../tasks/00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | ready-for-agent | [TICKET-00014](00014-TICKET.md) | — |
+| [TASK-00011](../tasks/00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | done | [TICKET-00014](00014-TICKET.md) | — |
 <!-- /planning:children -->
 
 ## Progress
 
 The maintainer accepted the requirement, prospective policy and complete single-TASK plan:
 [TASK-00011](../tasks/00011-TASK.md) owns the authoritative local contract, entrypoint/template references and
-independent normal/failure walkthroughs. It has no TASK blockers; TICKET-00013's accepted report conventions do not
-require its implementation first. Board order leaves TASK-00009 first without inventing a dependency.
-
-Status remains `ready-for-agent`: implementation has not started. The single TASK covers every accepted
-requirement criterion; no additional child decomposition is pending in this approved split. TASK-00011 explicitly
-adopts this prospective contract for its own acceptance/delivery without amending historical TASKs. The selected
-TICKET-00013/TICKET-00014 adoption slice now has complete accepted TASK plans; consult the TASK Board for execution.
-The broader API/SPA map remains Active with unresolved decisions and an unfinished EPIC handoff.
-
-No implemented closeout changes, independent implementation acceptance, historical-contract amendments,
-waiver of proof or publication are claimed. Parent completion remains pending the child's verified acceptance.
+independent normal/failure walkthroughs. Its accepted implementation satisfies this sole-child requirement;
+the TASK owns acceptance evidence and the separate delivery checkpoint. The contract does not amend historical
+TASKs or waive proof. TICKET-00013 was completed separately. The broader API/SPA map subsequently closed at
+[WF-009](../wayfinder/tickets/WF-009-capability-spine-handoff.md); this slice does not implement its scope or
+complete EPIC-00001.

@@ -29,7 +29,9 @@ uses `/skill:work TASK-NNNNN` only on explicit request. See
 Use each directory's `_…_TEMPLATE.md`. After changes, run `./bin/planning-check --write`, then
 `./bin/planning-check`. Planning stays offline; routing never scans historical PRs. Land owns
 [publication closeout](CONVENTIONS.md#publication-closeout), exact live own-PR validation and eligible local
-retirement, without a persistent delivery queue or recurring post-merge planning chore.
+retirement, without a persistent delivery queue or recurring post-merge planning chore. When authoring a TASK,
+record explicit adoption of [prospective acceptance and closeout](CONVENTIONS.md#prospective-acceptance-and-closeout)
+and its proof requirements in the TASK's decisions; do not apply it retroactively.
 Record metadata is authoritative; marked generated views must not be hand-edited. Land reconciles affected
 authored handoffs under [delivery pre-submit](CONVENTIONS.md#delivery-pre-submit-and-final-handoff). Closed-unmerged
 or unverifiable handoffs still need a real disposition/evidence decision, not an inferred acceptance cycle.

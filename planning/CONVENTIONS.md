@@ -61,9 +61,10 @@ stop the affected action; do not silently substitute Work for Build.
 
 Preserve evidence-specific routes: committed Work goes to independent `/skill:review TASK-NNNNN`; accepted
 implementation with applicable QA outstanding goes to independent `/skill:qa TASK-NNNNN`; accepted implementation
-with satisfied QA goes to authorized `/skill:land TASK-NNNNN`. Report pending hosted checks on the ready PR. QA INCOMPLETE
-names its prerequisite before QA resumes. Accepted A with administrative B awaiting final delivery proof stays
-Land-owned. Planning, unavailable evidence and human decisions keep their actual owner; no default Build
+with satisfied QA goes to authorized `/skill:land TASK-NNNNN`, subject to the TASK's proof requirements.
+QA INCOMPLETE names its prerequisite before QA resumes. For TASKs that explicitly adopt
+[prospective acceptance and closeout](#prospective-acceptance-and-closeout), pending required delivery proof
+stays with Land; it is not a merge-only check on a ready PR. Planning, unavailable evidence and human decisions keep their actual owner; no default Build
 recommendation overrides these routes or an explicit implementation-alone request. Use the
 [binding's evidence rules](agents/workflow-binding.md#match-the-handoff-before-advancing) before advancing.
 
@@ -134,6 +135,56 @@ tables, a persistent pending-merge queue or recurring post-merge planning chore.
 publication and canonical independent reports. A TASK `pr` records publication history, not live merge proof.
 Planning checks and `--write` remain offline; routing does not query historical PRs or dispatch delivery.
 The rest of the existing build still needs registry/dependency access; no hosted acceptance rule is weakened.
+Use the following A/B contract only when the TASK explicitly adopts it. Otherwise follow the general
+[delivery path](#delivery-pre-submit-and-final-handoff) and that TASK's existing requirements.
+
+#### Prospective acceptance and closeout
+
+**Applicability.** Explicitly adopt this contract in the TASK's decisions, and name its required hosted and
+public-contract checks and any stricter proof rules. This contract implements [TICKET-00014's approved policy](tickets/00014-TICKET.md#approved-prospective-closeout-policy).
+It neither changes existing TASK contracts or historical findings nor grants authority to edit, dispatch,
+publish or merge. Use the provider's Review, QA and Land contracts through the
+[Laravel workflow binding](agents/workflow-binding.md); the local proof and draft rules below take precedence over
+provider defaults for optional CI or pending merge checks.
+
+1. **Accept implementation A.** Match the repository, TASK, requirements revision, branch and full base/head
+   OIDs to the evidence. Require the canonical local gate, independent technical acceptance, applicable QA
+   satisfied (or justified overall N/A), and required hosted/public-contract acceptance proof for A. Account
+   for all applicable acceptance criteria before recording `done`. Treat local, independent and hosted results
+   as separate evidence. If hosted checks need a PR, Land may use the exact authorized draft for proof on A
+   before closeout; without publication authority, stop and name the needed approval.
+2. **Create administrative closeout B.** Land verifies the A-to-B diff. Only truthful completion/review/PR
+   metadata, factual current-handoff updates and regenerated views qualify. Record A's acceptance and B's
+   pending delivery checks, not a new independent verdict or successful publication. Close eligible parents,
+   reconcile applicable authored current Board/Roadmap/README/context and record handoffs, and refresh views in
+   the same operation. Preserve dependency edges, historical checkpoints and canonical independent reports
+   and findings. Requirements, executable instructions (including policy in Markdown), code, dependencies
+   and behavior changes are substantive: do not put them in B or carry over A's acceptance by assumption.
+   Verify any separate mechanical reconciliation under the [binding's evidence rules](agents/workflow-binding.md#match-the-handoff-before-advancing).
+   Changed OIDs alone, permitted metadata and newly available delivery CI do not require another independent
+   verdict or report update. Unknown scope or uncertain integration stops for reconciliation.
+3. **Verify B before ready publication or owned-resource cleanup.** Apply the existing exact live delivery
+   checks and require fresh required hosted/public-contract delivery proof for B. Use testing of the exact
+   published source head, or a verified PR merge candidate with the same complete Git tree as that head.
+   Record the repository, run URL and event, source head and base OIDs, actual tested commit, verified tree
+   equality when used, required job conclusions and warnings. A stricter explicit source-head requirement
+   wins. A's run, stale or wrong-subject evidence, and skipped required jobs do not prove B. Tree equality
+   alone establishes neither independent acceptance nor a mechanical-reconciliation bridge.
+4. **Hold or finish.** Keep the PR draft and owned resources in place while required proof is queued,
+   unavailable or fails for infrastructure reasons. Name the exact prerequisite, owner and next action;
+   resume only the missing verification or authorized effect, without toggling accepted status to track CI.
+   Contradictory subjects go to the evidence owner for reconciliation. Contradictory requirements (for example,
+   if the literal final head must itself be independently accepted before creating that same head through a
+   completion commit) go to the requirements owner for an explicit decision, not an assumed exception or
+   repeated status commits. A demonstrated implementation defect invalidates applicable acceptance: preserve
+   the original evidence and consumed revision allowance, and route to authorized reopening/repair, fresh
+   independent Review and affected QA, not a Land implementation fix.
+
+The sequence ends at accepted A → permitted B → verified B → ready PR and ownership-proven cleanup. Land
+records the final proof in the ignored delivery evidence and actual PR body, with only sanitized evidence
+shared publicly. Keep the tracked checkpoint truthful; no further "CI passed" commit is needed. Any later
+commit moves the delivery candidate and needs its own applicable proof. Human review and merge stay separate;
+nothing here authorizes automatic approval, merge, release, archive or deployment.
 
 ## Bound target and required retirement
 
@@ -299,7 +350,9 @@ Before a commit or PR:
 ### Delivery pre-submit and final handoff
 
 These target-specific steps apply to shared Land in this repository, without modifying or copying the provider
-skill. Land owns authorized TASK/parent closeout, generated views and affected authored documentation together:
+skill. Land owns authorized TASK/parent closeout, generated views and affected authored documentation together.
+For explicit adopters, apply the [prospective A/B contract](#prospective-acceptance-and-closeout) alongside
+these steps: required A proof precedes completion; required B proof precedes ready publication and cleanup.
 
 1. Land closes the independently accepted TASK, eligible parents and applicable authored current Board/Roadmap/
    README/context during delivery. Preserve historical Review/QA and acceptance/publication identities. At intake,
@@ -311,7 +364,11 @@ skill. Land owns authorized TASK/parent closeout, generated views and affected a
    Label any retained delivery-pending note as a checkpoint in its owning record, not the next action in Board,
    Roadmap or READMEs. Refresh views with `--write`, inspect the resulting diff/parent rollup, and rerun validation.
 3. Record the actual PR URL as publication history, not a persistent pending-merge queue. Apply required gate
-   evidence and verified input-equivalence reuse under the owning provider's execution contract. Land marks the TASK `done`, refreshes planning, and publishes the subject PR ready for human review. Convert an existing draft to ready. Verify the published head and ready state, report hosted CI as observed, and remove eligible task resources and the worktree in the same session. Required hosted checks gate merge.
+   evidence and verified input-equivalence reuse under the owning provider's execution contract. Land marks the
+   TASK `done` and refreshes planning after its acceptance requirements are met. On the general path, publish
+   the subject PR ready for human review and report any pending merge-only checks. For an explicit A/B adopter,
+   keep the PR draft until required B proof is verified. In either path, verify the published head and ready
+   state before eligible retirement. Required hosted checks still gate merge.
 4. After final metadata/view changes and publication, requery the exact own PR/default/head/remote and inspect
    affected authored handoffs. Verify the intended published head and ready state; an OPEN PR is not CI,
    independent acceptance, QA or merge approval. Record final proof in the ignored receipt/PR body under the
