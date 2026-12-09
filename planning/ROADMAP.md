@@ -79,12 +79,11 @@ entrypoint finding is addressed by the current disposable-command lifecycle chan
    standard, production-install inspection and explicit CI setup/lifecycle. Both scopes remain preserved;
    neither is ready for TASK decomposition until the policy is settled. TICKET-00006's prerequisite is now satisfied.
 3. Reuse the shared non-HTTP admission boundary from [TICKET-00008](tickets/00008-TICKET.md) for the approved
-   admin session list/revoke journey. [TICKET-00009](tickets/00009-TICKET.md) still blocks the protected HTTP
-   proof in [TICKET-00010](tickets/00010-TICKET.md); the general successor gate does not. Use the current build
-   and exact Unit-only evidence. The approved [WF-009 handoff](wayfinder/tickets/WF-009-capability-spine-handoff.md)
-   routes the full adoption through [TICKET-00015](tickets/00015-TICKET.md) and [TICKET-00016](tickets/00016-TICKET.md).
-   [TASK-00015](tasks/00015-TASK.md) completed checkout-local PostgreSQL setup and disposable test data.
-   [TASK-00016](tasks/00016-TASK.md) owns the remaining account persistence and transaction proof.
+   admin session list/revoke journey. [TICKET-00009](tickets/00009-TICKET.md) supplies the accepted PostgreSQL
+   persistence and transaction proof for [TICKET-00010](tickets/00010-TICKET.md). The general successor gate does
+   not block that HTTP work. Use the current build and exact Unit-only evidence. The approved
+   [WF-009 handoff](wayfinder/tickets/WF-009-capability-spine-handoff.md) routes the full adoption through
+   [TICKET-00015](tickets/00015-TICKET.md) and [TICKET-00016](tickets/00016-TICKET.md).
    [TASK-00017](tasks/00017-TASK.md) owns the HTTP proof. [TICKET-00015](tickets/00015-TICKET.md) and [TICKET-00016](tickets/00016-TICKET.md) have approved
    workspace and administration TASKs. The bounded adoption is decomposed; the TASK Board routes execution.
    Future MCP can reuse authorization, but no MCP server

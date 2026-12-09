@@ -91,9 +91,9 @@ invalid current authentication, 403 for missing Permission or denied read scope,
 on the admin paths. Repository/configuration faults remain sanitized server errors; do not turn them into
 conflicts or authentication failures. Follow WF-005 for applicable browser-origin and retry metadata.
 
-The consumer baseline and PostgreSQL mapping are approved for planning in TICKET-00008/TICKET-00009. Verify the
-selected versions and both actual routes through the production Laravel Kernel
-composition, including exact error and middleware ordering, during implementation.
+TICKET-00008 supplies the accepted consumer baseline and shared admission. TICKET-00009 supplies the accepted
+PostgreSQL persistence proof. Verify the selected versions and both actual routes through the production
+Laravel Kernel during implementation, including exact error and middleware ordering.
 No test-only production route. This proof does not replace [TICKET-00015](00015-TICKET.md) and
 [TICKET-00016](00016-TICKET.md).
 
@@ -107,5 +107,6 @@ No test-only production route. This proof does not replace [TICKET-00015](00015-
 
 ## Progress
 
-The maintainer approved [TASK-00017](../tasks/00017-TASK.md) for the first HTTP proof. Both application
-prerequisites remain delivery blockers. No endpoints, MCP transport, or account workspace have been implemented.
+The maintainer approved [TASK-00017](../tasks/00017-TASK.md) for the first HTTP proof. The application
+prerequisites are accepted. The DELETE Action owns reason validation through an attribute checked before
+`handle()`, including NUL rejection. No endpoints, MCP transport, or account workspace have been implemented.

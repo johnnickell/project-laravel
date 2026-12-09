@@ -11,6 +11,7 @@ use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContextProvider;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
+use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
 use Fight\AccessControl\Domain\AccessControl\Authorization\Exception\PrincipalResolutionException;
 use Fight\AccessControl\Domain\AccessControl\Permission\Permission;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
@@ -68,9 +69,12 @@ final class AdminSessionFixture
 
     private readonly Clock $clock;
 
+    private readonly AuditEvidenceRepository $audit;
+
     /** @param Closure(class-string): Stub $stub */
     public function __construct(Closure $stub)
     {
+        $this->audit = $stub(AuditEvidenceRepository::class);
         $this->now = new DateTimeImmutable('2026-10-24T12:00:00+00:00');
         $this->roleId = RoleId::generate();
 
@@ -105,7 +109,7 @@ final class AdminSessionFixture
 
     public function entry(TransactionalUnitOfWork $transaction, EventDispatcher $events): AdminSessions
     {
-        return new AdminSessions($this->admission, $this->repository, $this->clock, $transaction, $events);
+        return new AdminSessions($this->admission, $this->repository, $this->clock, $transaction, $events, $this->audit);
     }
 
     public function user(string $name, bool $admin = false): User

@@ -9,6 +9,7 @@ use Fight\AccessControl\Application\AccessControl\RefreshSession\CommandHandler\
 use Fight\AccessControl\Application\AccessControl\RefreshSession\QueryHandler\ListActiveSessionsHandler;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\SessionAdministrationAuthorization;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
+use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Command\RevokeSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Exception\SessionAdministrationAuthorizationException;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\ListActiveSessions;
@@ -55,6 +56,7 @@ final readonly class AdminSessionDispatch implements SessionAdministrationAuthor
         Clock $clock,
         TransactionalUnitOfWork $transaction,
         EventDispatcher $events,
+        AuditEvidenceRepository $audit,
         UserId $target,
         RefreshSessionId $session,
         #[SensitiveParameter] SessionRevocationReason $reason,
@@ -67,6 +69,7 @@ final readonly class AdminSessionDispatch implements SessionAdministrationAuthor
             new self($actor, $target),
             $transaction,
             $outcome,
+            $audit,
         );
         try {
             $handler->handle(CommandMessage::create(new RevokeSession($actor, $currentSession, $session, $reason)));

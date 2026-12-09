@@ -29,9 +29,8 @@ from current TASK execution.
 Separately, the maintainer must reconcile
 [TICKET-00007](../tickets/00007-TICKET.md)/[TICKET-00011](../tickets/00011-TICKET.md) gate policies before those TASKs.
 WF-005 selected admin session list/revoke for TICKET-00008/TICKET-00009/TICKET-00010. The general gate rewrite
-does not block that proof. Checkout-local PostgreSQL and disposable test data are accepted in
-[TASK-00015](00015-TASK.md). Account persistence ([TASK-00016](00016-TASK.md)) and the serving HTTP proof
-([TASK-00017](00017-TASK.md)) remain; use the generated frontier below for execution order.
+does not block that proof. The remaining serving HTTP proof is scoped in [TASK-00017](00017-TASK.md);
+use the generated frontier below for execution order.
 The workspace and administration TASKs under [TICKET-00015](../tickets/00015-TICKET.md) and
 [TICKET-00016](../tickets/00016-TICKET.md) are approved. The bounded account adoption is fully decomposed;
 execution still follows the ready order below.
@@ -65,13 +64,12 @@ No TASKs.
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [TASK-00026](00026-TASK.md) | Repair Laravel formatting and architecture checks for owned PHP | — | ready-for-agent | — | — |
-| 6 | [TASK-00016](00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | [TICKET-00009](../tickets/00009-TICKET.md) | ready-for-agent | [TASK-00014](00014-TASK.md), [TASK-00015](00015-TASK.md) | — |
+| 7 | [TASK-00017](00017-TASK.md) | Deliver the Protected Admin Session API | [TICKET-00010](../tickets/00010-TICKET.md) | ready-for-agent | [TASK-00016](00016-TASK.md) | — |
 
 ## Waiting
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 7 | [TASK-00017](00017-TASK.md) | Deliver the Protected Admin Session API | [TICKET-00010](../tickets/00010-TICKET.md) | ready-for-agent | [TASK-00016](00016-TASK.md); TASK-00016, TICKET-00009 | — |
 | 8 | [TASK-00018](00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00017](00017-TASK.md); TASK-00017, TICKET-00010 | — |
 | 9 | [TASK-00019](00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00018](00018-TASK.md); TASK-00018, TICKET-00010 | — |
 | 10 | [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md); TASK-00019, TICKET-00010 | — |
@@ -110,6 +108,7 @@ No TASKs.
 | 3 | [TASK-00011](00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | [TICKET-00014](../tickets/00014-TICKET.md) | done | — | https://github.com/johnnickell/project-laravel/pull/36 |
 | 4 | [TASK-00014](00014-TASK.md) | Enforce Shared Admission for Admin Session Operations | [TICKET-00008](../tickets/00008-TICKET.md) | done | — | https://github.com/johnnickell/project-laravel/pull/37 |
 | 5 | [TASK-00015](00015-TASK.md) | Provide Checkout-Local PostgreSQL and a Disposable Test Database | [TICKET-00009](../tickets/00009-TICKET.md) | done | — | https://github.com/johnnickell/project-laravel/pull/38 |
+| 6 | [TASK-00016](00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | [TICKET-00009](../tickets/00009-TICKET.md) | done | [TASK-00014](00014-TASK.md), [TASK-00015](00015-TASK.md) | https://github.com/johnnickell/project-laravel/pull/39 |
 | — | [TASK-00002](00002-TASK.md) | Establish the Canonical Full-Stack Laravel Starter Foundation | [TICKET-00001](../tickets/00001-TICKET.md) | done | — | — |
 | — | [TASK-00003](00003-TASK.md) | Adopt Fight Common 1.2 | [TICKET-00002](../tickets/00002-TICKET.md) | done | — | — |
 | — | [TASK-00004](00004-TASK.md) | Establish the Canonical Laravel Pre-Submit Quality Gate | [TICKET-00004](../tickets/00004-TICKET.md) | done | — | https://github.com/johnnickell/project-laravel/pull/7 |

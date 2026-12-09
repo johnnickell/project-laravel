@@ -5,6 +5,15 @@ mkdir -p var/cache/laravel var/cache/phpunit
 cd "$(dirname "$0")/.."
 image=$(./bin/runtime image-name build)
 docker build --pull --provenance=false --file etc/docker/build/Dockerfile --tag "$image" .
+if [ -n "${TEST_DB_HOST:-}${TEST_DB_DATABASE:-}" ]; then
+    if [ "${TEST_DB_HOST:-}" != postgres-test ] || [ "${TEST_DB_DATABASE:-}" != fight_test ]; then
+        echo 'Select only the checkout disposable PostgreSQL (postgres-test/fight_test).' >&2
+        exit 1
+    fi
+    set -- --network "${image%-build}_app-network" --env TEST_DB_HOST --env TEST_DB_DATABASE "$image" php vendor/bin/pest "$@"
+else
+    set -- "$image" php vendor/bin/pest "$@"
+fi
 # Compatibility entrypoint; Pest is the repository's canonical runner.
 ./bin/runtime docker run --rm \
     --user "$(id -u):$(id -g)" \
@@ -13,4 +22,4 @@ docker build --pull --provenance=false --file etc/docker/build/Dockerfile --tag 
     --env VIEW_COMPILED_PATH=/app/var/cache/laravel/views \
     --env CACHE_STORE=file \
     --env CACHE_FILE_PATH=/app/var/cache/laravel/data \
-    --volume "$(pwd):/app" --workdir /app "$image" php vendor/bin/pest "$@"
+    --volume "$(pwd):/app" --workdir /app "$@"

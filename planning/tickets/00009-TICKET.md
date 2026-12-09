@@ -2,7 +2,7 @@
 id: TICKET-00009
 epic: EPIC-00001
 title: Persist Authoritative AccessControl State and Required Effects
-status: ready-for-agent
+status: done
 blocked_by: TICKET-00006, TICKET-00008
 ---
 
@@ -46,19 +46,19 @@ material to public Views, diagnostics or fixtures to simplify evidence.
 
 ## Acceptance and evidence
 
-- [ ] The exact records/mappings and repository capabilities needed by the approved journey are specified and
+- [x] The exact records/mappings and repository capabilities needed by the approved journey are specified and
       exercised against disposable PostgreSQL, without copying Domain/Application source or inventing unused adapters.
       Prove local driver/service readiness and keep the test database separate from persisted development data.
-- [ ] The selected public transaction capability and repositories participate on one connection; commit,
+- [x] The selected public transaction capability and repositories participate on one connection; commit,
       rollback, nesting behavior, relevant uniqueness, stale-write, and concurrency outcomes are explicit.
-- [ ] Real persistence tests prove current, revoked, and invalid authority outcomes required by TICKET-00008.
+- [x] Real persistence tests prove current, revoked, and invalid authority outcomes required by TICKET-00008.
       Tests do not infer authoritative behavior from a cached token claim or an in-memory stub alone.
-- [ ] Revocation and its required audit commit atomically; an audit failure rolls both back. Verify no success
+- [x] Revocation and its required audit commit atomically; an audit failure rolls both back. Verify no success
       publication before commit and preserve truthful outcomes after a publication error. No delivery intent is
       required for this revocation proof; invitation/reset recovery is separately qualified under TICKET-00015.
-- [ ] If a selected read or mutation has no event/external effect, record that explicitly; do not invent an
+- [x] If a selected read or mutation has no event/external effect, record that explicitly; do not invent an
       outbox or event solely to satisfy an architectural diagram or coverage percentage.
-- [ ] Child TASK evidence includes meaningful unit/integration tests, exact owned-production coverage, and
+- [x] Child TASK evidence includes meaningful unit/integration tests, exact owned-production coverage, and
       the canonical application gate, not a reinstated package certification lane.
 
 ## Decisions and dependencies
@@ -104,8 +104,8 @@ extra permission check or mail/realtime work for this proof.
 
 [TASK-00015](../tasks/00015-TASK.md) owns PostgreSQL setup and disposable test database qualification.
 [TASK-00016](../tasks/00016-TASK.md) owns the account mappings and transaction proof.
-Verify exact storage round-trips, one-connection audit rollback and concurrent outcomes against real Laravel/PostgreSQL
-during implementation; the synthetic WF-004 fixture did not exercise these handlers.
+The real Laravel/PostgreSQL runs in the child acceptance evidence prove storage round-trips, one-connection audit
+rollback and competing writes. The earlier synthetic WF-004 fixture did not exercise these handlers.
 
 ## TASKs
 
@@ -113,11 +113,15 @@ during implementation; the synthetic WF-004 fixture did not exercise these handl
 | ID | Title | Status | Parent | Blocked by |
 | --- | --- | --- | --- | --- |
 | [TASK-00015](../tasks/00015-TASK.md) | Provide Checkout-Local PostgreSQL and a Disposable Test Database | done | [TICKET-00009](00009-TICKET.md) | — |
-| [TASK-00016](../tasks/00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | ready-for-agent | [TICKET-00009](00009-TICKET.md) | [TASK-00014](../tasks/00014-TASK.md), [TASK-00015](../tasks/00015-TASK.md) |
+| [TASK-00016](../tasks/00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | done | [TICKET-00009](00009-TICKET.md) | [TASK-00014](../tasks/00014-TASK.md), [TASK-00015](../tasks/00015-TASK.md) |
 <!-- /planning:children -->
 
 ## Progress
 
-The maintainer accepted the concrete PostgreSQL mapping and two-TASK split. TASK-00015 completed and
-verified checkout-local PostgreSQL and the separate disposable test database. TASK-00016 still owns the
-production schemas, repository integration and transaction proof.
+TASK-00015 verified checkout-local PostgreSQL and the guarded disposable database and remains accepted.
+TASK-00016's original acceptance covered the approved mappings, current admission, owner-scoped reads, one
+winning conditional revoke, audit rollback and durable state after a post-commit publication fault. Its
+[validation placement revision](../tasks/00016-TASK.md#revised-acceptance-and-closeout-checkpoint) passed
+independent Review and QA: when PostgreSQL refuses the required JSONB audit, the session update rolls back
+and tested application diagnostics omit the reason. List is read-only; revoke publishes the existing success
+fact after commit. No outbox, external delivery or HTTP behavior is part of this proof.

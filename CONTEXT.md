@@ -12,13 +12,12 @@ describes the earlier baseline, not the current lock.
 
 The application serves the HTML homepage and retains the Laravel default transaction connection and fail-closed
 JWT/HMAC credential selection. The trusted in-process admin session entry admits list and revoke separately.
-It keeps handler authorization inside each dispatch and invokes the real package handlers against controlled
-repositories in tests. It has no production authority or
-session repository bindings, protected AccessControl routes, or persistent HMAC replay prevention.
-[TASK-00015](planning/tasks/00015-TASK.md) completed checkout-private PostgreSQL setup and the opt-in
-disposable test database. It did not add account schemas or repositories.
-[TICKET-00009](planning/tickets/00009-TICKET.md) owns real PostgreSQL persistence and atomic audit evidence;
-[TICKET-00010](planning/tickets/00010-TICKET.md) owns the serving Kernel proof.
+The real package handlers use [Laravel PostgreSQL adapters](docs/engineering/ADMIN_SESSION_PERSISTENCE.md).
+List reads current owner-scoped sessions; revoke commits the exact session update with restricted audit before
+publishing a success event. [TICKET-00009](planning/tickets/00009-TICKET.md) records the persistence and atomic
+audit proof, including the opt-in checkout-private test database. There are no protected AccessControl routes
+or persistent HMAC replay prevention in this slice. [TICKET-00010](planning/tickets/00010-TICKET.md) owns the
+serving Kernel proof.
 
 Support receipts, lowest/latest certification lanes, complete-provider inventories, and upstream-only/meta-tests
 are retired. Product tests cover the homepage, application credential selection and rejection, transactions on
