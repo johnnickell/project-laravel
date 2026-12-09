@@ -28,7 +28,7 @@ runs, copy skills, install tools, switch executors or silently substitute Work f
 | Implement alone, or carry out an assigned Engineer stage | `work` with the exact TASK; deliver a committed candidate and gate/resource handoff, not independent acceptance. |
 | Independently assess the committed candidate | `review` with the exact TASK; publish the canonical technical report. |
 | Independently exercise applicable behavior | `qa` with the exact TASK after technical acceptance; publish the canonical QA report. Executable instructions can need QA without a UI. |
-| Deliver accepted work | `land` with the exact TASK and delivery authority; follow [local delivery pre-submit](../CONVENTIONS.md#delivery-pre-submit-and-final-handoff). Human merge is separate. |
+| Deliver accepted work | `land` with the exact TASK and delivery authority; [bind the live target](../CONVENTIONS.md#bound-target-and-required-retirement) through the supplied provider's Land guidance and follow [local delivery pre-submit](../CONVENTIONS.md#delivery-pre-submit-and-final-handoff). Human merge is separate. |
 
 Use [implementation routing](../CONVENTIONS.md#implementation-routing) for the next action supported by the
 actual evidence, not the default recommendation alone. The local lifecycle is EPIC → TICKET → TASK:
@@ -88,9 +88,16 @@ Use only these canonical locations, under that base:
 
 These are ignored exceptions to dated `.runs/<YYYY-MM-DD>-<slug>/` scratch; keep them outside disposable
 source. Never stage `.runs/`. Build's checkout-local gate artifacts remain governed by local tooling; they do
-not replace canonical records. Verify the evidence path stays in the base's owned ignored directory without
-following unsafe symlinks, including the report itself. An ambiguous, unwritable or unsafe base/path means an
-incomplete handoff to the repository/evidence owner, not a second canonical copy in the worktree or a chat verdict.
+not replace canonical records. Apply the owning path rules separately:
+
+- **Review:** Do not follow symlinks in the canonical report path. Reject a symlink in any directory component
+  below the verified base or at `review.md` itself, even if it points inside the base.
+- **QA:** Follow `QA.md`, including rejecting symlinked output paths that escape the owned ignored directory.
+- **Build:** Use its owning skill's private run paths and exclusive `active` directory in the canonical base.
+  Verify existing ownership before resuming; do not substitute the Review or QA storage rules for Build's.
+
+An ambiguous, unwritable or unsafe base/path means an incomplete handoff to the repository/evidence owner,
+not a second canonical copy in the worktree or a chat verdict.
 
 Review and QA each coordinate one canonical writer for that TASK, preserve history, publish by same-directory
 temporary file and atomic rename, and verify read-back under their provider contracts. QA preserves the prior

@@ -137,12 +137,16 @@ The rest of the existing build still needs registry/dependency access; no hosted
 
 ## Bound target and required retirement
 
-Before reconciliation, pre-publication and final handoff bind the live GitHub default against Laravel's `develop`
-policy and existing subject PR using the resolved provider's `.pi/skills/land/scripts/bind-target.py` with target
-`--root`, `--policy develop` and existing `--pr`/`--head`. Retain the observation and use the bound base throughout;
-stale `origin/HEAD` is not authority. Default/policy/PR conflicts need explicit disposition, not silent retargeting.
+Before reconciliation, immediately before publication and at final handoff, follow **Bind the publication target**
+in `docs/engineering/LANDING.md` from the [resolved provider](agents/workflow-binding.md#resolve-the-target-and-capability).
+Run that provider's `bin/bind-land-target` from its checkout or by absolute path, with `--root` set to the exact
+selected Laravel Git checkout root and `--policy develop`. If a subject PR exists, also supply its exact own-PR
+URL as `--pr` and its intended head branch as `--head`. Keep the JSON observation in ignored delivery evidence
+and use the bound base throughout. The helper does not replace the exact own-PR, candidate OID and remote head
+checks in [delivery pre-submit](#delivery-pre-submit-and-final-handoff). Stale `origin/HEAD` is not authority;
+missing capability or default/policy/PR conflicts hold delivery for explicit resolution, not silent retargeting.
 
-Consume the provider's `docs/engineering/LANDING.md` cleanup-only intake, inventory/preservation, live-consumer,
+Consume the same provider's cleanup-only intake, inventory/preservation, live-consumer,
 Git/Docker retirement and postcondition/resume contract (TASK-00534 plus qualified TASK-00537), alongside Laravel's
 gates. Publication, document synchronization and eligible local retirement are separate required obligations;
 held resources mean incomplete cleanup. Verified merged cleanup-only needs no metadata correction PR or repeated

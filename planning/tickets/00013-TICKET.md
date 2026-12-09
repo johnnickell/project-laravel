@@ -120,10 +120,10 @@ implementation merely to settle its requirements, so no new execution dependency
 [TICKET-00012](00012-TICKET.md)'s package upgrade and standalone TASK-00007/TASK-00008 are delivered context,
 not unfinished blockers. [TICKET-00007](00007-TICKET.md)/[TICKET-00011](00011-TICKET.md) retain gate-policy ownership.
 
-This is an explicitly selected foundation slice under [EPIC-00001](../epics/00001-EPIC.md), not approval of the
-complete [API/SPA map](../wayfinder/complete-access-control-api-and-spa-map.md). That map remains Active with
-open decisions and WF-001 as its authored first frontier; its broader decisions and EPIC handoff are not closed
-or bypassed by this decomposition.
+The maintainer selected this foundation slice under [EPIC-00001](../epics/00001-EPIC.md) while the
+[API/SPA map](../wayfinder/complete-access-control-api-and-spa-map.md) was still Active, with WF-001 as its
+first frontier. That selection neither approved the broader scope nor bypassed its decisions. For the current
+handoff, see [Progress](#progress) and the [Wayfinder index](../wayfinder/README.md).
 
 ## TASKs
 
@@ -153,5 +153,6 @@ Together these cover all accepted requirement criteria; no additional child slic
 split. Both explicitly adopt TICKET-00014's prospective contract for their own acceptance/delivery without implementing
 its repository-wide rollout. TICKET-00014's complete single-TASK plan is now approved as TASK-00011. The selected
 adoption slice has complete accepted TASK plans; consult the TASK Board for execution. The broader API/SPA map
-closed with a handoff to EPIC-00001; this foundation slice does not deliver that destination or TASK-00011's
+closed with the [WF-009 handoff](../wayfinder/tickets/WF-009-capability-spine-handoff.md) to EPIC-00001;
+this foundation slice does not deliver that destination or TASK-00011's
 repository-wide rollout. No provider changes are claimed. The TASK-00009 dependency remains delivered provenance.
