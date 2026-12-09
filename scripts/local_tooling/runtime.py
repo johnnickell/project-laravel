@@ -10,6 +10,9 @@ from .preparation import resolve
 from .resources import Hold, native_ids, query, registrations, require, run, text, write_private
 
 
+POSTGRES_DATA_GUARD = 'postgres-data-guard'
+
+
 def configuration(root):
     return json.loads((root / 'etc/local-tooling.json').read_text())
 
@@ -51,7 +54,8 @@ def compose(root, selector=None, main=False):
     args = ['docker', 'compose', '--project-directory', str(checkout), '--project-name', project,
             '--env-file', str(checkout / '.env') if not isolated and (checkout / '.env').is_file() else '/dev/null',
             '--file', str(checkout / 'compose.yaml')]
-    model = query([*args, 'config', '--format=json'], checkout, env)
+    # Ownership overrides apply even to services only started under an explicit profile.
+    model = query([*args, '--profile', '*', 'config', '--format=json'], checkout, env)
     require(not any(value.get('external') for group in ('volumes', 'networks')
                     for value in model.get(group, {}).values()), 'Shared external resources require a separate operator')
     services = {}
@@ -70,7 +74,7 @@ def compose(root, selector=None, main=False):
                 source = Path(mount['source']).resolve()
                 require(source == checkout or checkout in source.parents,
                         'Source configuration references storage outside this checkout')
-        if configuration(root).get('mount_git', True) and (checkout / '.git').is_file():
+        if value.get('build') and configuration(root).get('mount_git', True) and (checkout / '.git').is_file():
             mounts.append({'type': 'bind', 'source': str(common), 'target': str(common), 'read_only': True})
         if mounts:
             settings['volumes'] = mounts
@@ -84,8 +88,11 @@ def compose(root, selector=None, main=False):
         if model.get(group):
             override.append(group + ':')
             for name in model[group]:
+                # Older down callers must refuse before they can sweep PostgreSQL data.
+                owner = ('io.fight.protected-checkout' if group == 'volumes' and name == POSTGRES_DATA_GUARD
+                         else 'io.fight.checkout')
                 override += ['  ' + name + ':', '    name: ' + json.dumps(project + '_' + name),
-                             '    labels: ' + json.dumps({'io.fight.checkout': str(checkout)})]
+                             '    labels: ' + json.dumps({owner: str(checkout)})]
     state = safe / 'var/worktrees' / project
     require(state.resolve() == state, 'Runtime configuration alias refused')
     write_private(state / 'override.yaml', '\n'.join(override) + '\n')
@@ -119,11 +126,23 @@ def guard(root, checkout, project):
         require(all(Path(m['Source']).resolve() == checkout for m in container['Mounts']
                     if m['Type'] == 'bind' and m['Destination'] == '/app'), 'Project container mounts another checkout')
         owned.add(container['Id'])
+    marker = project + '_' + POSTGRES_DATA_GUARD
     for kind in ('volumes', 'networks'):
-        for resource in native_ids(root, kind, project):
+        resources = native_ids(root, kind, project)
+        if kind == 'volumes' and marker not in resources:
+            require(marker not in text(['docker', 'volume', 'ls', '-q', '--filter', 'name=^' + marker + '$'],
+                                       root).splitlines(), 'Foreign PostgreSQL data guard; retain it')
+        for resource in resources:
             value = query(['docker', kind[:-1], 'inspect', resource], root)[0]
-            require((value.get('Labels') or {}).get('io.fight.checkout') == str(checkout),
-                    'Unknown/foreign project ' + kind + '; retain it')
+            labels = value.get('Labels') or {}
+            if kind == 'volumes' and resource == marker:
+                require(labels.get('com.docker.compose.volume') == POSTGRES_DATA_GUARD and
+                        labels.get('io.fight.protected-checkout') == str(checkout) and
+                        'io.fight.checkout' not in labels and value.get('Driver') == 'local' and
+                        not value.get('Options'), 'Unknown PostgreSQL data guard; retain it')
+            else:
+                require(labels.get('io.fight.checkout') == str(checkout),
+                        'Unknown/foreign project ' + kind + '; retain it')
             if kind == 'volumes':
                 require(not any(c['Id'] not in owned and any(m.get('Name') == value['Name']
                         for m in c['Mounts']) for c in containers), 'Volume has a foreign/stopped consumer')
@@ -138,8 +157,9 @@ def image_tags(root, project):
     return expected & set(text(['docker', 'image', 'ls', '--format', '{{.Repository}}:{{.Tag}}'], root).splitlines())
 
 
-def down(root, selector=None):
+def down(root, selector=None, retire=False):
     safe, checkout, project, entry, isolated = selected(root, selector, main=True, removed=True)
+    require(not retire or isolated, 'Only an explicitly selected worktree can be retired')
     legacy = configuration(root).get('legacy_down', [])
     if legacy:
         run([*legacy, str(checkout)], root)
@@ -156,7 +176,7 @@ def down(root, selector=None):
     write_private(cleanup, json.dumps({'services': {}, 'name': project}) + '\n')
     command = ['docker', 'compose', '--project-directory', str(safe), '--project-name', project,
                '--env-file', '/dev/null', '--file', str(cleanup), 'down', '--remove-orphans']
-    if isolated:
+    if retire:
         command.append('--volumes')
     run(command, safe, env=environment())
     # Native Compose omits labeled plain `docker run` jobs such as docs previews.
@@ -171,19 +191,22 @@ def down(root, selector=None):
             run(['docker', 'container', 'rm', *remaining], safe)
     # Empty models cannot enumerate declared volumes/networks: retire remaining exact native objects.
     for kind in ('networks', 'volumes'):
-        if kind == 'volumes' and not isolated:
+        if kind == 'volumes' and not retire:
             continue
-        for resource in native_ids(safe, kind, project):
+        # Keep the legacy refusal in place until every owned data volume is gone.
+        marker = project + '_' + POSTGRES_DATA_GUARD
+        for resource in sorted(native_ids(safe, kind, project), key=lambda name: name == marker):
             guard(safe, checkout, project)
             run(['docker', kind[:-1], 'rm', resource], safe)
     for kind in ('containers', 'networks', 'volumes'):
-        if kind != 'volumes' or isolated:
+        if kind != 'volumes' or retire:
             require(not native_ids(safe, kind, project), 'Remaining project resources: ' + kind)
-    if isolated:
+    if retire:
         for tag in sorted(image_tags(root, project)):
             run(['docker', 'image', 'rm', tag], safe)
         require(not image_tags(root, project), 'Remaining task image tags')
-    print('Runtime retired; shared images and build caches retained', flush=True)
+    print('Runtime retired; shared images and build caches retained' if retire
+          else 'Runtime stopped; named data volumes and images retained', flush=True)
 
 
 def main(root):
@@ -192,6 +215,7 @@ def main(root):
     parser.add_argument('action', choices=('up', 'down', 'docker', 'inspect', 'finish', 'image-name'))
     parser.add_argument('--worktree')
     parser.add_argument('--build-only', action='store_true')
+    parser.add_argument('--retire', action='store_true', help='Also retire owned worktree volumes and image tags')
     parser.add_argument('--task', help='Actual TASK identity for an enrolled new worktree')
     parser.add_argument('--outcome')
     parser.add_argument('--published-oid')
@@ -203,8 +227,9 @@ def main(root):
         return 0
     if args.action == 'down':
         require(not argv, 'Unexpected down arguments')
-        down(root, args.worktree)
+        down(root, args.worktree, args.retire)
         return 0
+    require(not args.retire, '--retire is only supported by down')
     if args.action == 'finish':
         require(not argv and args.worktree and args.outcome and args.published_oid and args.pr,
                 'finish requires --worktree, --outcome, --published-oid and --pr')

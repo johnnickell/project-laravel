@@ -45,7 +45,7 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
     def teardown():
         if not runtime_free_fixture:
             # Application source/publication holds cannot suppress public down.
-            run([safe / 'bin/down', '--worktree', str(checkout)], safe)
+            run([safe / 'bin/down', '--worktree', str(checkout), '--retire'], safe)
             return
         require(not text(['git', 'remote'], safe),
                 'Runtime-free fixture must be a local generated repository without remotes')

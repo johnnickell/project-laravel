@@ -1,15 +1,17 @@
 FROM php:8.5.13-fpm-alpine
 
-RUN addgroup --gid 1000 --system systemuser \
+RUN apk add --no-cache libpq \
+    && apk add --no-cache --virtual .pgsql-build-deps $PHPIZE_DEPS libpq-dev \
+    && docker-php-ext-install pdo_pgsql \
+    && apk del .pgsql-build-deps \
+    && addgroup --gid 1000 --system systemuser \
     && adduser --uid 1000 --system --ingroup systemuser systemuser \
-    && php -r 'exit(extension_loaded("pdo_sqlite") ? 0 : 1);'
+    && php -r 'exit(extension_loaded("pdo_sqlite") && extension_loaded("pdo_pgsql") ? 0 : 1);'
 
 WORKDIR /app
 
-COPY etc/docker/fpm/entrypoint.sh /entrypoint.sh
-COPY etc/docker/fpm/www.conf /usr/local/etc/php-fpm.d/www.conf
-
-RUN chmod +x /entrypoint.sh
+COPY --chmod=755 etc/docker/fpm/entrypoint.sh /entrypoint.sh
+COPY --chmod=644 etc/docker/fpm/www.conf /usr/local/etc/php-fpm.d/www.conf
 
 USER systemuser
 
