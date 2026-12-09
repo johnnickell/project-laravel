@@ -29,6 +29,7 @@ use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Adapter\Messaging\Event\Sync\SimpleEventDispatcher;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
+use Fight\Common\Application\Error\Exception\InvalidInput;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
@@ -137,6 +138,65 @@ final class AdminSessionPersistenceTest extends TestCase
         self::assertEquals($this->now->modify('-1 hour'), $session->getCreatedAt());
         self::assertEquals($this->now->modify('+2 days'), $session->getAbsoluteExpiresAt());
         self::assertSame(2, $session->getRevision());
+    }
+
+    public function test_membership_indexes_support_reverse_lookups(): void
+    {
+        $schema = $this->other->getSchemaBuilder();
+        self::assertContains(['role_id'], array_column($schema->getIndexes('access_user_roles'), 'columns'));
+        self::assertContains(['permission_id'], array_column($schema->getIndexes('access_role_permissions'), 'columns'));
+    }
+
+    public function test_package_width_counters_round_trip_and_revocation_can_reach_the_maximum(): void
+    {
+        $version = PHP_INT_MAX;
+        $before = PHP_INT_MAX - 1;
+        $id = $this->seedSession($this->target);
+        $this->primary->table('access_users')->where('id', $this->actor->toString())->update([
+            'authentication_version' => $version,
+            'authentication_authority_revision' => $version - 1,
+            'authorization_assignment_revision' => $version - 2,
+            'email_change_reservation_revision' => $version - 3,
+            'canonical_email_revision' => $version - 4,
+        ]);
+        $this->primary->table('access_refresh_sessions')->where('id', $this->actorSession->toString())
+            ->update(['authentication_version' => $version]);
+        $this->primary->table('access_refresh_sessions')->where('id', $id->toString())->update(['revision' => $before]);
+        $user = new PostgresUsers($this->other)->getById($this->actor);
+        self::assertSame([$version, $version - 1, $version - 2, $version - 3, $version - 4], [
+            $user->getAuthenticationVersion(), $user->getAuthenticationAuthorityRevision(), $user->getAuthorizationAssignmentRevision(),
+            $user->getEmailChangeReservationRevision(), $user->getCanonicalEmailRevision(),
+        ]);
+        $sessions = new PostgresRefreshSessions($this->other);
+        self::assertSame($version, $sessions->getById($this->actorSession)->getAuthenticationVersion());
+        self::assertSame($before, $sessions->getById($id)->getRevision());
+        $reason = "Ligne 1\nRaison avec tabulation\t雪";
+
+        $this->entry($this->primary, claimedVersion: $version)->revoke($this->target, $id, SessionRevocationReason::fromString($reason));
+
+        $this->assertCommitted($id, $before, $reason);
+    }
+
+    public function test_embedded_nul_is_rejected_before_mutation_with_reason_free_diagnostics(): void
+    {
+        $id = $this->seedSession($this->target);
+        $entry = $this->entry($this->primary);
+        $this->primary->enableQueryLog();
+        try {
+            $entry->revoke($this->target, $id, SessionRevocationReason::fromString(self::REASON."\0suffix"));
+            self::fail('NUL in a revocation reason was accepted.');
+        } catch (InvalidInput $failure) {
+            self::assertSame('Session revocation reason must not contain NUL.', $failure->getMessage());
+            self::assertNull($failure->getPrevious());
+        }
+        $queries = $this->primary->getQueryLog();
+        self::assertStringNotContainsString(self::REASON, json_encode($queries, JSON_THROW_ON_ERROR));
+        self::assertDoesNotMatchRegularExpression('/\bupdate\b/i', implode(' ', array_column($queries, 'query')));
+        $session = new PostgresRefreshSessions($this->other)->getById($id);
+        self::assertFalse($session->isRevoked());
+        self::assertSame(0, $session->getRevision());
+        self::assertSame(0, $this->other->table('access_restricted_audit')->count());
+        self::assertSame([], $this->events);
     }
 
     public function test_list_counts_only_usable_target_sessions_with_stable_ties_and_empty_pages(): void
@@ -344,9 +404,10 @@ final class AdminSessionPersistenceTest extends TestCase
         return $this->app->make(AdminSessions::class);
     }
 
-    private function assertCommitted(RefreshSessionId $id): void
+    private function assertCommitted(RefreshSessionId $id, int $before = 0, string $reason = self::REASON): void
     {
-        self::assertSame(1, new PostgresRefreshSessions($this->other)->getById($id)->getRevision());
+        $after = $before + 1;
+        self::assertSame($after, new PostgresRefreshSessions($this->other)->getById($id)->getRevision());
         self::assertSame(1, $this->other->table('access_restricted_audit')->count());
         $row = $this->other->table('access_restricted_audit')->first();
         $evidence = AuditEvidence::fromArray(json_decode($row->evidence, true, flags: JSON_THROW_ON_ERROR));
@@ -356,7 +417,7 @@ final class AdminSessionPersistenceTest extends TestCase
         self::assertEquals($this->target, $evidence->getSubject()->getId());
         self::assertEquals($this->now, $evidence->getOccurredAt());
         self::assertNotNull($evidence->getCorrelation());
-        self::assertSame(['session_id' => $id->toString(), 'before' => 0, 'after' => 1, 'reason' => self::REASON], $evidence->getFacts()->toArray());
+        self::assertSame(['session_id' => $id->toString(), 'before' => $before, 'after' => $after, 'reason' => $reason], $evidence->getFacts()->toArray());
         self::assertCount(1, $this->events);
         self::assertSame([
             'actor_id' => $this->actor->toString(),

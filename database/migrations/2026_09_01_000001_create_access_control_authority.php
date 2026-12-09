@@ -20,11 +20,11 @@ return new class extends Migration
             $table->string('state', 32);
             $table->text('password_hash')->nullable();
             $table->text('pending_email')->nullable();
-            $table->integer('authentication_version');
-            $table->integer('authentication_authority_revision');
-            $table->integer('authorization_assignment_revision');
-            $table->integer('email_change_reservation_revision');
-            $table->integer('canonical_email_revision');
+            $table->bigInteger('authentication_version');
+            $table->bigInteger('authentication_authority_revision');
+            $table->bigInteger('authorization_assignment_revision');
+            $table->bigInteger('email_change_reservation_revision');
+            $table->bigInteger('canonical_email_revision');
             $table->timestampTz('created_at', 6);
             $table->timestampTz('updated_at', 6);
         });
@@ -47,13 +47,15 @@ return new class extends Migration
         });
         $schema->create('access_user_roles', function (Blueprint $table): void {
             $table->foreignUuid('user_id')->constrained('access_users');
-            $table->foreignUuid('role_id')->constrained('access_roles')->index();
+            $table->foreignUuid('role_id')->constrained('access_roles');
             $table->primary(['user_id', 'role_id']);
+            $table->index('role_id');
         });
         $schema->create('access_role_permissions', function (Blueprint $table): void {
             $table->foreignUuid('role_id')->constrained('access_roles');
-            $table->foreignUuid('permission_id')->constrained('access_permissions')->index();
+            $table->foreignUuid('permission_id')->constrained('access_permissions');
             $table->primary(['role_id', 'permission_id']);
+            $table->index('permission_id');
         });
         $schema->create('access_refresh_sessions', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -63,10 +65,10 @@ return new class extends Migration
             $table->timestampTz('rotated_at', 6)->nullable();
             $table->timestampTz('idle_expires_at', 6);
             $table->timestampTz('absolute_expires_at', 6);
-            $table->integer('authentication_version');
+            $table->bigInteger('authentication_version');
             $table->boolean('remembered');
             $table->boolean('revoked');
-            $table->integer('revision');
+            $table->bigInteger('revision');
             $table->index(['user_id', 'created_at', 'id']);
         });
         $schema->create('access_session_digests', function (Blueprint $table): void {

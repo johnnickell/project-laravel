@@ -19,6 +19,7 @@ use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionReposi
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\SessionRevocationReason;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
+use Fight\Common\Application\Error\Exception\InvalidInput;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
@@ -184,6 +185,23 @@ final class AdminSessionsTest extends TestCase
         $entry->revoke($target->getId(), $session->getId(), $this->reason());
 
         self::assertTrue($this->fixture->sessions[$session->getId()->toString()]->isRevoked());
+    }
+
+    public function test_embedded_nul_is_rejected_without_starting_the_transaction(): void
+    {
+        $actor = $this->fixture->user('admin', admin: true);
+        $this->fixture->authenticate($actor, $this->fixture->session($actor));
+        $target = $this->fixture->user('target');
+        $session = $this->fixture->session($target);
+        $this->fixture->grant($this->fixture->managedPermission('DELETE_SESSIONS'));
+        $transaction = $this->createMock(TransactionalUnitOfWork::class);
+        $transaction->expects($this->never())->method('commitTransactional');
+        $events = $this->createMock(EventDispatcher::class);
+        $events->expects($this->never())->method('trigger');
+        $entry = $this->fixture->entry($transaction, $events);
+
+        $this->expectException(InvalidInput::class);
+        $entry->revoke($target->getId(), $session->getId(), SessionRevocationReason::fromString("private\0reason"));
     }
 
     public function test_session_owner_replaced_after_admission_is_checked_by_the_handler(): void

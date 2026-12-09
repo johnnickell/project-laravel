@@ -14,8 +14,9 @@ Trusted caller -> shared admission -> current User, Role, Permission, and sessio
                                                                          commit -> success event
 ```
 
-Revocation never checks the grant twice. Inside the transaction the handler verifies the actual owner and
-session eligibility. Only the expected ID, owner and revision can advance. A failed audit aborts the write;
+Revocation never checks the grant twice. After admission and before the transaction, Laravel rejects NUL
+(U+0000) in the reason because PostgreSQL JSONB cannot store it. The error does not include the reason.
+Inside the transaction the handler verifies the actual owner and session eligibility. Only the expected ID, owner and revision can advance. A failed audit aborts the write;
 a failed publication after commit does not. After a publication error, reconcile current state under fresh
 admission rather than retrying blindly. The restricted audit append does not send its bindings through
 Laravel query listeners, and the entry does not dispatch the package's command-failure payload externally.
