@@ -107,7 +107,7 @@ No TASKs.
 | 1 | [TASK-00012](00012-TASK.md) | Resolve Integrated Delivery Handoffs Without Cleanup Requests | — | done | — | https://github.com/johnnickell/project-laravel/pull/19 |
 | 2 | [TASK-00010](00010-TASK.md) | Bind Laravel Workflows and Canonical Evidence | [TICKET-00013](../tickets/00013-TICKET.md) | done | [TASK-00009](00009-TASK.md) | https://github.com/johnnickell/project-laravel/pull/35 |
 | 3 | [TASK-00011](00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | [TICKET-00014](../tickets/00014-TICKET.md) | done | — | https://github.com/johnnickell/project-laravel/pull/36 |
-| 4 | [TASK-00014](00014-TASK.md) | Enforce Shared Admission for Admin Session Operations | [TICKET-00008](../tickets/00008-TICKET.md) | done | — | — |
+| 4 | [TASK-00014](00014-TASK.md) | Enforce Shared Admission for Admin Session Operations | [TICKET-00008](../tickets/00008-TICKET.md) | done | — | https://github.com/johnnickell/project-laravel/pull/37 |
 | — | [TASK-00002](00002-TASK.md) | Establish the Canonical Full-Stack Laravel Starter Foundation | [TICKET-00001](../tickets/00001-TICKET.md) | done | — | — |
 | — | [TASK-00003](00003-TASK.md) | Adopt Fight Common 1.2 | [TICKET-00002](../tickets/00002-TICKET.md) | done | — | — |
 | — | [TASK-00004](00004-TASK.md) | Establish the Canonical Laravel Pre-Submit Quality Gate | [TICKET-00004](../tickets/00004-TICKET.md) | done | — | https://github.com/johnnickell/project-laravel/pull/7 |
