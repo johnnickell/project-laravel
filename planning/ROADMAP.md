@@ -6,7 +6,7 @@
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00025](tasks/00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | needs-info | — |
-| Ready Frontier | [TASK-00016](tasks/00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | ready-for-agent | — |
+| Ready Frontier | [TASK-00026](tasks/00026-TASK.md) | Repair Laravel formatting and architecture checks for owned PHP | ready-for-agent | — |
 <!-- /planning:execution -->
 
 The [TASK Board](tasks/BOARD.md) owns execution order; validate routing with offline `./bin/planning-check`.
