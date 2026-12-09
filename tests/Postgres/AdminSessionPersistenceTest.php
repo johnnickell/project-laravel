@@ -29,7 +29,6 @@ use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Adapter\Messaging\Event\Sync\SimpleEventDispatcher;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
-use Fight\Common\Application\Error\Exception\InvalidInput;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
@@ -177,21 +176,21 @@ final class AdminSessionPersistenceTest extends TestCase
         $this->assertCommitted($id, $before, $reason);
     }
 
-    public function test_embedded_nul_is_rejected_before_mutation_with_reason_free_diagnostics(): void
+    public function test_reason_that_jsonb_cannot_store_rolls_back_with_reason_free_diagnostics(): void
     {
         $id = $this->seedSession($this->target);
         $entry = $this->entry($this->primary);
         $this->primary->enableQueryLog();
         try {
             $entry->revoke($this->target, $id, SessionRevocationReason::fromString(self::REASON."\0suffix"));
-            self::fail('NUL in a revocation reason was accepted.');
-        } catch (InvalidInput $failure) {
-            self::assertSame('Session revocation reason must not contain NUL.', $failure->getMessage());
+            self::fail('The revocation committed without a storable audit reason.');
+        } catch (RuntimeException $failure) {
+            self::assertSame('Restricted audit could not be recorded.', $failure->getMessage());
             self::assertNull($failure->getPrevious());
         }
         $queries = $this->primary->getQueryLog();
         self::assertStringNotContainsString(self::REASON, json_encode($queries, JSON_THROW_ON_ERROR));
-        self::assertDoesNotMatchRegularExpression('/\bupdate\b/i', implode(' ', array_column($queries, 'query')));
+        self::assertMatchesRegularExpression('/\bupdate\b.*\baccess_refresh_sessions\b/i', implode(' ', array_column($queries, 'query')));
         $session = new PostgresRefreshSessions($this->other)->getById($id);
         self::assertFalse($session->isRevoked());
         self::assertSame(0, $session->getRevision());

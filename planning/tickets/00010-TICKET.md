@@ -91,9 +91,10 @@ invalid current authentication, 403 for missing Permission or denied read scope,
 on the admin paths. Repository/configuration faults remain sanitized server errors; do not turn them into
 conflicts or authentication failures. Follow WF-005 for applicable browser-origin and retry metadata.
 
-The consumer baseline, shared admission and PostgreSQL persistence proof are accepted in TICKET-00008/TICKET-00009. Verify the
-selected versions and both actual routes through the production Laravel Kernel
-composition, including exact error and middleware ordering, during implementation.
+TICKET-00008 supplies the accepted consumer baseline and shared admission. TICKET-00009 supplies the PostgreSQL
+persistence proof; follow [TASK-00016](../tasks/00016-TASK.md) for its current acceptance state. Verify the selected
+versions and both actual routes through the production Laravel Kernel during implementation, including exact
+error and middleware ordering.
 No test-only production route. This proof does not replace [TICKET-00015](00015-TICKET.md) and
 [TICKET-00016](00016-TICKET.md).
 

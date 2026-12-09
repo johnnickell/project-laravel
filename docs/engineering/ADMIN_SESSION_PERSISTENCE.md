@@ -6,8 +6,9 @@ This slice does not add HTTP routes, authentication endpoints, user/session prov
 
 ### Runtime flow
 
-Existing implementation at `e5ab7dd62f3edbbbccd06cd65052af107e2b3881`. Arrows show runtime flow, not class
-inheritance. The transaction path below starts after admission and reason validation.
+Existing implementation at the same Git revision as this document, revising published head
+`c9552342037921f9b38ef767db398caca2b2ca53`. Arrows show runtime flow, not class inheritance.
+The transaction path starts after admission.
 
 ```mermaid
 flowchart TD
@@ -15,8 +16,7 @@ flowchart TD
     admit -->|Denied| no["No list or mutation"]
     admit -->|List allowed| list["AccessControl ListActiveSessionsHandler"]
     list --> page["PostgreSQL: one owner-scoped page and total"]
-    admit -->|Revoke allowed| reason["Laravel rejects NUL before mutation"]
-    reason -->|Valid reason| revoke["AccessControl RevokeSessionHandler"]
+    admit -->|Revoke allowed| revoke["AccessControl RevokeSessionHandler"]
     revoke --> tx["Common transaction on one Laravel PostgreSQL connection"]
     tx --> update["Check owner and eligibility, then conditionally update the revision"]
     update -->|Replacement wins| audit["Append restricted audit"]
@@ -34,10 +34,14 @@ selects one connection for the repositories and Common transaction. The
 [`PostgresAudit`](../../app/Adapter/AccessControl/Postgres/PostgresAudit.php) adapters own the query, conditional
 update and restricted append. The view omits HTTP, deployment, database logging settings and external delivery.
 
-Revocation never checks the grant twice. After admission and before the transaction, Laravel rejects NUL
-(U+0000) in the reason because PostgreSQL JSONB cannot store it. The error does not include the reason.
-Inside the transaction the handler verifies the actual owner and session eligibility. Only the expected ID, owner and revision can advance. A failed audit aborts the write;
-a failed publication after commit does not. After a publication error, reconcile current state under fresh
+Revocation never checks the grant twice. The trusted entry passes the package's typed reason to the handler
+without HTTP input validation. The future [revoke Action](../../planning/tasks/00017-TASK.md) will validate
+HTTP input through an attribute checked before `handle()`, including rejecting NUL (U+0000).
+
+Inside the transaction, the handler verifies the actual owner and session eligibility. Only the expected ID,
+owner and revision can advance. If the audit cannot be stored in PostgreSQL JSONB, for example because the
+reason contains NUL, the write rolls back and the application error omits the reason. A failed publication
+after commit does not roll back either record. After a publication error, reconcile current state under fresh
 admission rather than retrying blindly. The restricted audit append does not send its bindings through
 Laravel query listeners, and the entry does not dispatch the package's command-failure payload externally.
 Restrict database audit access; do not enable payload/parameter logging or row details for that storage

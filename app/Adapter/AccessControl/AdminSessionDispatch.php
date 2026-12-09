@@ -18,13 +18,11 @@ use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionRepository;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\SessionRevocationReason;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
-use Fight\Common\Application\Error\Exception\InvalidInput;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Error\Exception\RuleViolation;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
-use Fight\Common\Application\Validation\Rule\IsMatch;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
 use Fight\Common\Domain\Messaging\Query\QueryMessage;
 use Fight\Common\Domain\Repository\Pagination;
@@ -64,11 +62,6 @@ final readonly class AdminSessionDispatch implements SessionAdministrationAuthor
         #[SensitiveParameter] SessionRevocationReason $reason,
     ): void {
         ['actor' => $actor, 'currentSession' => $currentSession] = $admission->admit(RevokeSession::class, $target);
-        // PostgreSQL JSONB cannot store U+0000, even when escaped.
-        if (new IsMatch('/\x00/')->isSatisfiedBy($reason->toString())) {
-            throw new InvalidInput('Session revocation reason must not contain NUL.');
-        }
-
         $outcome = new RevocationEvents;
         $handler = new RevokeSessionHandler(
             new AdminRevocationSessions($sessions, $actor),

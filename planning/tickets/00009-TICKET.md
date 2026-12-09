@@ -2,7 +2,7 @@
 id: TICKET-00009
 epic: EPIC-00001
 title: Persist Authoritative AccessControl State and Required Effects
-status: done
+status: in-progress
 blocked_by: TICKET-00006, TICKET-00008
 ---
 
@@ -113,12 +113,14 @@ rollback and competing writes. The earlier synthetic WF-004 fixture did not exer
 | ID | Title | Status | Parent | Blocked by |
 | --- | --- | --- | --- | --- |
 | [TASK-00015](../tasks/00015-TASK.md) | Provide Checkout-Local PostgreSQL and a Disposable Test Database | done | [TICKET-00009](00009-TICKET.md) | — |
-| [TASK-00016](../tasks/00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | done | [TICKET-00009](00009-TICKET.md) | [TASK-00014](../tasks/00014-TASK.md), [TASK-00015](../tasks/00015-TASK.md) |
+| [TASK-00016](../tasks/00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | in-progress | [TICKET-00009](00009-TICKET.md) | [TASK-00014](../tasks/00014-TASK.md), [TASK-00015](../tasks/00015-TASK.md) |
 <!-- /planning:children -->
 
 ## Progress
 
-Both child TASKs are accepted. TASK-00015 verified checkout-local PostgreSQL and the guarded disposable database.
-TASK-00016 verified the approved mappings, current admission, owner-scoped reads, one winning conditional revoke,
-audit rollback and durable state after a post-commit publication fault. List is read-only; revoke publishes the
-existing success fact after commit. No outbox, external delivery or HTTP behavior is part of this proof.
+TASK-00015 verified checkout-local PostgreSQL and the guarded disposable database and remains accepted.
+TASK-00016's original acceptance covered the approved mappings, current admission, owner-scoped reads, one
+winning conditional revoke, audit rollback and durable state after a post-commit publication fault. Its
+[validation placement revision](../tasks/00016-TASK.md#maintainer-approved-revision-of-pr-39) awaits independent
+reassessment. List is read-only; revoke publishes the existing success fact after commit. No outbox, external
+delivery or HTTP behavior is part of this proof.
