@@ -4,15 +4,35 @@ The trusted in-process `AdminSessions` entry uses the selected Laravel PostgreSQ
 supplies a trusted `AuthenticationContextProvider`, a `Clock` and an `EventDispatcher` through the container.
 This slice does not add HTTP routes, authentication endpoints, user/session provisioning or a catalog API.
 
-```text
-Trusted caller -> shared admission -> current User, Role, Permission, and session records
-                      |
-                      +-> ListActiveSessions -> owner-scoped page and total from one statement
-                      |
-                      +-> RevokeSession -> Common transaction -> conditional session update + restricted audit
-                                                                          |
-                                                                         commit -> success event
+### Runtime flow
+
+Existing implementation at `e5ab7dd62f3edbbbccd06cd65052af107e2b3881`. Arrows show runtime flow, not class
+inheritance. The transaction path below starts after admission and reason validation.
+
+```mermaid
+flowchart TD
+    entry["Laravel AdminSessions"] --> admit["AdminSessionAdmission: read current PostgreSQL authority"]
+    admit -->|Denied| no["No list or mutation"]
+    admit -->|List allowed| list["AccessControl ListActiveSessionsHandler"]
+    list --> page["PostgreSQL: one owner-scoped page and total"]
+    admit -->|Revoke allowed| reason["Laravel rejects NUL before mutation"]
+    reason -->|Valid reason| revoke["AccessControl RevokeSessionHandler"]
+    revoke --> tx["Common transaction on one Laravel PostgreSQL connection"]
+    tx --> update["Check owner and eligibility, then conditionally update the revision"]
+    update -->|Replacement wins| audit["Append restricted audit"]
+    update -->|Rejected or stale| rollback["No committed revoke or audit, no success event"]
+    audit -->|Append fails| rollback
+    audit -->|Append succeeds| commit["Commit revocation and audit together"]
+    commit --> pub["Laravel dispatches the reason-free success event"]
+    pub -->|Publication fails| durable["Revocation and audit remain committed"]
 ```
+
+Source trace: [`AdminSessionDispatch`](../../app/Adapter/AccessControl/AdminSessionDispatch.php) selects the package
+handlers and forwards the committed success event. [`FightServiceProvider`](../../app/Providers/FightServiceProvider.php)
+selects one connection for the repositories and Common transaction. The
+[`PostgresRefreshSessions`](../../app/Adapter/AccessControl/Postgres/PostgresRefreshSessions.php) and
+[`PostgresAudit`](../../app/Adapter/AccessControl/Postgres/PostgresAudit.php) adapters own the query, conditional
+update and restricted append. The view omits HTTP, deployment, database logging settings and external delivery.
 
 Revocation never checks the grant twice. After admission and before the transaction, Laravel rejects NUL
 (U+0000) in the reason because PostgreSQL JSONB cannot store it. The error does not include the reason.

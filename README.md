@@ -58,8 +58,10 @@ work and verify actual runtime absence after teardown. No release or deployment 
 Composer locks Fight Common **1.5.3** and Fight AccessControl **0.11.1** from published packages. Laravel owns
 local composition; do not copy package Domain/Application code or introduce a Fight Laravel package.
 [TASK-00014](planning/tasks/00014-TASK.md) records the exact lock and the trusted in-process admin session
-boundary. It does not deliver production repositories or protected HTTP routes. The [1.4/0.8 handoff](planning/wayfinder/fight-package-baseline-1.4-0.8.md)
-describes the earlier baseline. No complete-platform support certification is promised.
+admission boundary. [Admin session persistence](docs/engineering/ADMIN_SESSION_PERSISTENCE.md) describes how the
+real handlers use PostgreSQL and commit revocation together with restricted audit. There are no protected HTTP
+routes in this slice. The [1.4/0.8 handoff](planning/wayfinder/fight-package-baseline-1.4-0.8.md) describes the
+earlier baseline. No complete-platform support certification is promised.
 
 The existing credential boundary requires explicit `FIGHT_HMAC_PUBLIC`, hex-encoded `FIGHT_HMAC_PRIVATE`, and
 hex-encoded `FIGHT_JWT_SECRET` when those services are used. Use independent secure keys of the required length
