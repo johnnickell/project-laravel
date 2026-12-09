@@ -46,7 +46,7 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | needs-info | — |
-| Ready Frontier | [TASK-00016](00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | ready-for-agent | — |
+| Ready Frontier | [TASK-00026](00026-TASK.md) | Repair Laravel formatting and architecture checks for owned PHP | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Wayfinder Review
@@ -64,6 +64,7 @@ No TASKs.
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
+| 1 | [TASK-00026](00026-TASK.md) | Repair Laravel formatting and architecture checks for owned PHP | — | ready-for-agent | — | — |
 | 6 | [TASK-00016](00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | [TICKET-00009](../tickets/00009-TICKET.md) | ready-for-agent | [TASK-00014](00014-TASK.md), [TASK-00015](00015-TASK.md) | — |
 
 ## Waiting
