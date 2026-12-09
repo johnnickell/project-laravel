@@ -44,6 +44,10 @@ through their owning commands without adding product-suite meta-tests.
 ## Decisions and coordination
 
 Record settled decisions and prerequisite TASK IDs. Missing decisions keep this TASK out of execution readiness.
+For new TASKs, replace this prompt with the explicit decision: “This TASK adopts the
+[prospective acceptance and closeout contract](../CONVENTIONS.md#prospective-acceptance-and-closeout).” Name the
+required hosted/public-contract proof for implementation A and closeout B and any stricter source-head rules.
+If an approved TASK-specific decision uses different rules, state them and link that decision instead.
 Ignored `.runs/` notes may coordinate work but do not replace durable acceptance or expand scope.
 For new implementation or confirmed implementation/QA defects, recommend `/skill:build TASK-NNNNN` by default;
 use `/skill:work TASK-NNNNN` only for an explicit implementation-alone request. Replace the placeholder with

@@ -47,7 +47,7 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | needs-info | — |
-| Ready Frontier | [TASK-00011](00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | ready-for-agent | — |
+| Active Work | [TASK-00011](00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | in-progress | — |
 <!-- /planning:next -->
 
 ## Wayfinder Review
@@ -59,13 +59,14 @@ is closed. [WF-009](../wayfinder/tickets/WF-009-capability-spine-handoff.md) han
 <!-- planning:tasks -->
 ## Active Work
 
-No TASKs.
+| Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| 3 | [TASK-00011](00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | [TICKET-00014](../tickets/00014-TICKET.md) | in-progress | — | — |
 
 ## Ready Frontier
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 3 | [TASK-00011](00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | [TICKET-00014](../tickets/00014-TICKET.md) | ready-for-agent | — | — |
 | 4 | [TASK-00014](00014-TASK.md) | Enforce Shared Admission for Admin Session Operations | [TICKET-00008](../tickets/00008-TICKET.md) | ready-for-agent | — | — |
 
 ## Waiting

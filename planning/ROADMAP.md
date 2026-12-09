@@ -6,7 +6,7 @@
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00025](tasks/00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | needs-info | — |
-| Ready Frontier | [TASK-00011](tasks/00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | ready-for-agent | — |
+| Active Work | [TASK-00011](tasks/00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | in-progress | — |
 <!-- /planning:execution -->
 
 The [TASK Board](tasks/BOARD.md) owns execution order; validate routing with offline `./bin/planning-check`.

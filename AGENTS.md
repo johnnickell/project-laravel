@@ -73,7 +73,9 @@ review its dry run, and then apply it.
 ### Pre-PR Sync Checklist
 
 For final delivery of a feature or bug fix, Land owns the accepted-record closeout below. Work records its own
-implementation and gate handoff and does not mark the TASK `done`.
+implementation and gate handoff and does not mark the TASK `done`. For explicit adopters, apply
+[prospective acceptance and closeout](planning/CONVENTIONS.md#prospective-acceptance-and-closeout) to
+implementation acceptance, draft publication, final delivery proof and cleanup.
 
 1. Record verified TASK acceptance, evidence, and actual review state; mark `done` only when its criteria are met
 2. Apply automatic parent completion and reconcile parent progress in the same operation

@@ -58,8 +58,9 @@ private project context under the provider's `docs/engineering/PROJECT_CONTEXT.m
   own its unresolved policy.
 - Preserve required hosted and public-contract proof for the applicable target and TASK; report the tested
   revision separately from local verification and independent verdicts. Use the TASK's explicit proof rules,
-  not an optional-hosted default. For example, [TASK-00010](../tasks/00010-TASK.md#decisions-and-coordination)
-  explicitly adopts the approved prospective policy for its own A and B; that does not roll it out repository-wide.
+  not an optional-hosted default. For explicit adopters, use
+  [prospective acceptance and closeout](../CONVENTIONS.md#prospective-acceptance-and-closeout) for the separate
+  A and B proof requirements and draft/cleanup holds. Existing TASK contracts remain unchanged.
 
 ## Resolve canonical evidence
 

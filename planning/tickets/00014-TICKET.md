@@ -126,7 +126,7 @@ is resolved by creating this requirement.
 <!-- planning:children -->
 | ID | Title | Status | Parent | Blocked by |
 | --- | --- | --- | --- | --- |
-| [TASK-00011](../tasks/00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | ready-for-agent | [TICKET-00014](00014-TICKET.md) | — |
+| [TASK-00011](../tasks/00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | in-progress | [TICKET-00014](00014-TICKET.md) | — |
 <!-- /planning:children -->
 
 ## Progress
