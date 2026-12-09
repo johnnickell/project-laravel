@@ -2,7 +2,7 @@
 id: TICKET-00008
 epic: EPIC-00001
 title: Enforce Shared Application Permission Policy
-status: ready-for-agent
+status: done
 blocked_by: TICKET-00006
 ---
 
@@ -120,11 +120,13 @@ Laravel Kernel. Do not add transitive packages as direct requirements just to re
 <!-- planning:children -->
 | ID | Title | Status | Parent | Blocked by |
 | --- | --- | --- | --- | --- |
-| [TASK-00014](../tasks/00014-TASK.md) | Enforce Shared Admission for Admin Session Operations | ready-for-agent | [TICKET-00008](00008-TICKET.md) | — |
+| [TASK-00014](../tasks/00014-TASK.md) | Enforce Shared Admission for Admin Session Operations | done | [TICKET-00008](00008-TICKET.md) | — |
 <!-- /planning:children -->
 
 ## Progress
 
 The trusted actor, Permissions and admission/target boundary are traced to the released contract. The maintainer accepted
 the clean-audit planning baseline and the single-TASK split. [TASK-00014](../tasks/00014-TASK.md) records
-the consumer implementation and its verification. The serving Kernel proof remains with TICKET-00010.
+the independently accepted consumer implementation and its non-HTTP verification. This completes the sole TASK
+for this TICKET. Real PostgreSQL persistence and atomic audit remain with [TICKET-00009](00009-TICKET.md);
+actual serving Kernel, route ordering and response mapping remain with [TICKET-00010](00010-TICKET.md).
