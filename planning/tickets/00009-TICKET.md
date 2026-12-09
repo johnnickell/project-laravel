@@ -112,11 +112,12 @@ during implementation; the synthetic WF-004 fixture did not exercise these handl
 <!-- planning:children -->
 | ID | Title | Status | Parent | Blocked by |
 | --- | --- | --- | --- | --- |
-| [TASK-00015](../tasks/00015-TASK.md) | Provide Checkout-Local PostgreSQL and a Disposable Test Database | in-progress | [TICKET-00009](00009-TICKET.md) | — |
+| [TASK-00015](../tasks/00015-TASK.md) | Provide Checkout-Local PostgreSQL and a Disposable Test Database | done | [TICKET-00009](00009-TICKET.md) | — |
 | [TASK-00016](../tasks/00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | ready-for-agent | [TICKET-00009](00009-TICKET.md) | [TASK-00014](../tasks/00014-TASK.md), [TASK-00015](../tasks/00015-TASK.md) |
 <!-- /planning:children -->
 
 ## Progress
 
-The maintainer accepted the concrete PostgreSQL mapping and two-TASK split. No production schemas,
-transaction integration or runtime changes have been implemented.
+The maintainer accepted the concrete PostgreSQL mapping and two-TASK split. TASK-00015 completed and
+verified checkout-local PostgreSQL and the separate disposable test database. TASK-00016 still owns the
+production schemas, repository integration and transaction proof.

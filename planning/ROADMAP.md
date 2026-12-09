@@ -6,7 +6,7 @@
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00025](tasks/00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | needs-info | — |
-| Active Work | [TASK-00015](tasks/00015-TASK.md) | Provide Checkout-Local PostgreSQL and a Disposable Test Database | in-progress | — |
+| Ready Frontier | [TASK-00016](tasks/00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | ready-for-agent | — |
 <!-- /planning:execution -->
 
 The [TASK Board](tasks/BOARD.md) owns execution order; validate routing with offline `./bin/planning-check`.
@@ -83,7 +83,8 @@ entrypoint finding is addressed by the current disposable-command lifecycle chan
    proof in [TICKET-00010](tickets/00010-TICKET.md); the general successor gate does not. Use the current build
    and exact Unit-only evidence. The approved [WF-009 handoff](wayfinder/tickets/WF-009-capability-spine-handoff.md)
    routes the full adoption through [TICKET-00015](tickets/00015-TICKET.md) and [TICKET-00016](tickets/00016-TICKET.md).
-   [TASK-00015](tasks/00015-TASK.md) and [TASK-00016](tasks/00016-TASK.md) own PostgreSQL setup and persistence.
+   [TASK-00015](tasks/00015-TASK.md) completed checkout-local PostgreSQL setup and disposable test data.
+   [TASK-00016](tasks/00016-TASK.md) owns the remaining account persistence and transaction proof.
    [TASK-00017](tasks/00017-TASK.md) owns the HTTP proof. [TICKET-00015](tickets/00015-TICKET.md) and [TICKET-00016](tickets/00016-TICKET.md) have approved
    workspace and administration TASKs. The bounded adoption is decomposed; the TASK Board routes execution.
    Future MCP can reuse authorization, but no MCP server

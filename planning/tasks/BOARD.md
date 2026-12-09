@@ -29,8 +29,9 @@ from current TASK execution.
 Separately, the maintainer must reconcile
 [TICKET-00007](../tickets/00007-TICKET.md)/[TICKET-00011](../tickets/00011-TICKET.md) gate policies before those TASKs.
 WF-005 selected admin session list/revoke for TICKET-00008/TICKET-00009/TICKET-00010. The general gate rewrite
-does not block that proof. The remaining work in this slice is PostgreSQL setup and persistence
-([TASK-00015](00015-TASK.md) and [TASK-00016](00016-TASK.md)), then serving HTTP proof ([TASK-00017](00017-TASK.md)).
+does not block that proof. Checkout-local PostgreSQL and disposable test data are accepted in
+[TASK-00015](00015-TASK.md). Account persistence ([TASK-00016](00016-TASK.md)) and the serving HTTP proof
+([TASK-00017](00017-TASK.md)) remain; use the generated frontier below for execution order.
 The workspace and administration TASKs under [TICKET-00015](../tickets/00015-TICKET.md) and
 [TICKET-00016](../tickets/00016-TICKET.md) are approved. The bounded account adoption is fully decomposed;
 execution still follows the ready order below.
@@ -45,7 +46,7 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | needs-info | — |
-| Active Work | [TASK-00015](00015-TASK.md) | Provide Checkout-Local PostgreSQL and a Disposable Test Database | in-progress | — |
+| Ready Frontier | [TASK-00016](00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Wayfinder Review
@@ -57,19 +58,18 @@ is closed. [WF-009](../wayfinder/tickets/WF-009-capability-spine-handoff.md) han
 <!-- planning:tasks -->
 ## Active Work
 
-| Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
-| --- | --- | --- | --- | --- | --- | --- |
-| 5 | [TASK-00015](00015-TASK.md) | Provide Checkout-Local PostgreSQL and a Disposable Test Database | [TICKET-00009](../tickets/00009-TICKET.md) | in-progress | — | — |
+No TASKs.
 
 ## Ready Frontier
 
-No TASKs.
+| Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| 6 | [TASK-00016](00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | [TICKET-00009](../tickets/00009-TICKET.md) | ready-for-agent | [TASK-00014](00014-TASK.md), [TASK-00015](00015-TASK.md) | — |
 
 ## Waiting
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 6 | [TASK-00016](00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | [TICKET-00009](../tickets/00009-TICKET.md) | ready-for-agent | [TASK-00014](00014-TASK.md), [TASK-00015](00015-TASK.md); TASK-00015 | — |
 | 7 | [TASK-00017](00017-TASK.md) | Deliver the Protected Admin Session API | [TICKET-00010](../tickets/00010-TICKET.md) | ready-for-agent | [TASK-00016](00016-TASK.md); TASK-00016, TICKET-00009 | — |
 | 8 | [TASK-00018](00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00017](00017-TASK.md); TASK-00017, TICKET-00010 | — |
 | 9 | [TASK-00019](00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00018](00018-TASK.md); TASK-00018, TICKET-00010 | — |
@@ -108,6 +108,7 @@ No TASKs.
 | 2 | [TASK-00010](00010-TASK.md) | Bind Laravel Workflows and Canonical Evidence | [TICKET-00013](../tickets/00013-TICKET.md) | done | [TASK-00009](00009-TASK.md) | https://github.com/johnnickell/project-laravel/pull/35 |
 | 3 | [TASK-00011](00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | [TICKET-00014](../tickets/00014-TICKET.md) | done | — | https://github.com/johnnickell/project-laravel/pull/36 |
 | 4 | [TASK-00014](00014-TASK.md) | Enforce Shared Admission for Admin Session Operations | [TICKET-00008](../tickets/00008-TICKET.md) | done | — | https://github.com/johnnickell/project-laravel/pull/37 |
+| 5 | [TASK-00015](00015-TASK.md) | Provide Checkout-Local PostgreSQL and a Disposable Test Database | [TICKET-00009](../tickets/00009-TICKET.md) | done | — | — |
 | — | [TASK-00002](00002-TASK.md) | Establish the Canonical Full-Stack Laravel Starter Foundation | [TICKET-00001](../tickets/00001-TICKET.md) | done | — | — |
 | — | [TASK-00003](00003-TASK.md) | Adopt Fight Common 1.2 | [TICKET-00002](../tickets/00002-TICKET.md) | done | — | — |
 | — | [TASK-00004](00004-TASK.md) | Establish the Canonical Laravel Pre-Submit Quality Gate | [TICKET-00004](../tickets/00004-TICKET.md) | done | — | https://github.com/johnnickell/project-laravel/pull/7 |
