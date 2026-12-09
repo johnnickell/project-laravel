@@ -21,7 +21,7 @@ execution or select an implementation worktree.
 | [TASK-00007](00007-TASK.md) | Refresh vulnerable PHP, Node and NGINX container baselines | done | — | — |
 | [TASK-00008](00008-TASK.md) | Keep planning routing and delivery handoffs synchronized | done | — | — |
 | [TASK-00009](00009-TASK.md) | Adopt Agent OS Planning Identities | done | [TICKET-00013](../tickets/00013-TICKET.md) | — |
-| [TASK-00010](00010-TASK.md) | Bind Laravel Workflows and Canonical Evidence | ready-for-agent | [TICKET-00013](../tickets/00013-TICKET.md) | [TASK-00009](00009-TASK.md) |
+| [TASK-00010](00010-TASK.md) | Bind Laravel Workflows and Canonical Evidence | done | [TICKET-00013](../tickets/00013-TICKET.md) | [TASK-00009](00009-TASK.md) |
 | [TASK-00011](00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | ready-for-agent | [TICKET-00014](../tickets/00014-TICKET.md) | — |
 | [TASK-00012](00012-TASK.md) | Resolve Integrated Delivery Handoffs Without Cleanup Requests | done | — | — |
 | [TASK-00013](00013-TASK.md) | Protect Laravel dotenv overrides and document runtime configuration | needs-triage | — | — |

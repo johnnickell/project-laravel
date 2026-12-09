@@ -2,7 +2,7 @@
 id: TICKET-00013
 epic: EPIC-00001
 title: Bind Shared Engineering Workflows to Laravel
-status: in-progress
+status: done
 blocked_by:
 ---
 
@@ -52,24 +52,24 @@ grants neither. Keep shared skills with their provider and consume Fight package
 
 ## Acceptance and evidence
 
-- [ ] A maintained binding at `planning/agents/workflow-binding.md`, explicitly linked from root AGENTS.md,
+- [x] A maintained binding at `planning/agents/workflow-binding.md`, explicitly linked from root AGENTS.md,
       identifies planning paths, EPIC/TICKET/TASK semantics, routing sources, supported capabilities and shared
       guidance without duplicating provider skills or hardcoding a private provider installation.
-- [ ] Ticket identities adopt `TICKET-NNNNN` throughout authoritative live/archived metadata, parent/blocker
+- [x] Ticket identities adopt `TICKET-NNNNN` throughout authoritative live/archived metadata, parent/blocker
       edges, templates, current references, generated views and planning/archive tooling in a coherent migration.
       Existing numeric filenames already match Agent OS and stay unchanged. Preserve suffixes, gaps, historical
       evidence and old-to-new identity provenance; distinguish historical quotations from current instructions.
-- [ ] Laravel/Eloquent/Pint, native entrypoints, `app/`, package boundaries, repository-owned commands, cache
+- [x] Laravel/Eloquent/Pint, native entrypoints, `app/`, package boundaries, repository-owned commands, cache
       placement, coverage and hosted-proof requirements are explicit; unresolved successor-gate policy is not
       silently decided by adopting provider defaults.
-- [ ] Canonical review/QA paths, shared Review v3 and QA v1 formats, repository/TASK/requirements/candidate
+- [x] Canonical review/QA paths, shared Review v3 and QA v1 formats, repository/TASK/requirements/candidate
       identity, worktree resolution, independent ownership and applicable subject/bridge rules implement the
       approved conventions below. Missing, stale or contradictory evidence stops safely; no report is rewritten
       by the builder or Land to manufacture acceptance.
-- [ ] Representative implementation-to-review, review-to-QA and QA-to-delivery handoffs resolve correctly under
+- [x] Representative implementation-to-review, review-to-QA and QA-to-delivery handoffs resolve correctly under
       the binding, including unavailable capability and stale/mismatched evidence cases. Check directly through
       owning commands and inspection, not product-suite tests of planning, reports or configuration.
-- [ ] Current local entrypoints and handoffs consistently reference the binding, preserve already delivered
+- [x] Current local entrypoints and handoffs consistently reference the binding, preserve already delivered
       safeguards and distinguish availability, recommendation, workflow authority and actual acceptance.
 
 ## Decisions and dependencies
@@ -131,23 +131,22 @@ handoff, see [Progress](#progress) and the [Wayfinder index](../wayfinder/README
 | ID | Title | Status | Parent | Blocked by |
 | --- | --- | --- | --- | --- |
 | [TASK-00009](../tasks/00009-TASK.md) | Adopt Agent OS Planning Identities | done | [TICKET-00013](00013-TICKET.md) | — |
-| [TASK-00010](../tasks/00010-TASK.md) | Bind Laravel Workflows and Canonical Evidence | ready-for-agent | [TICKET-00013](00013-TICKET.md) | [TASK-00009](../tasks/00009-TASK.md) |
+| [TASK-00010](../tasks/00010-TASK.md) | Bind Laravel Workflows and Canonical Evidence | done | [TICKET-00013](00013-TICKET.md) | [TASK-00009](../tasks/00009-TASK.md) |
 <!-- /planning:children -->
 
 ## Progress
 
-Requirements and the complete two-TASK decomposition are accepted by the maintainer. Status remains
-`in-progress`: TASK-00009's coherent identity/tooling migration and approved default-Build routing clarification
-are independently accepted, with QA PASS and required A hosted proof;
+Both child TASKs are accepted, so this requirement is complete. TASK-00009's coherent identity/tooling
+migration and approved default-Build routing clarification are independently accepted, with QA PASS and required A hosted proof;
 [PR #18](https://github.com/johnnickell/project-laravel/pull/18) merged into develop at `8b372b3` and its ended
 publication marker is retired with verified local-integration evidence in TASK-00009. Numeric filenames and relationships are
-preserved. This completion does not claim TASK-00010's binding or TICKET-00014's general rollout.
+preserved. That earlier slice did not deliver the binding or TICKET-00014's general rollout.
 
 - [TASK-00009](../tasks/00009-TASK.md) delivered the complete identity/reference/tooling migration and its naming,
   provenance, hierarchy and routing evidence; its completion notes preserve PR #18 merge/integration provenance.
-- [TASK-00010](../tasks/00010-TASK.md) owns the [Laravel workflow binding](../agents/workflow-binding.md),
-  including local substitutions, canonical reports, evidence storage and handoff walkthroughs. The TASK owns
-  implementation evidence and acceptance state.
+- [TASK-00010](../tasks/00010-TASK.md) delivered the independently reviewed and QA-verified
+  [Laravel workflow binding](../agents/workflow-binding.md), including local substitutions, canonical reports,
+  evidence storage and handoff walkthroughs. Its completion notes record required hosted acceptance separately from delivery.
 
 Together these cover all accepted requirement criteria; no additional child slice is pending in this approved
 split. Both explicitly adopt TICKET-00014's prospective contract for their own acceptance/delivery without implementing
