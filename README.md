@@ -30,7 +30,7 @@ the running-stack replacement belongs to TICKET-00007 and is not implemented by 
 
 ### Container security and worktree isolation
 
-Reviewed baselines are PHP **8.5.12** (CLI and FPM), Node **24.22.1** (build tooling), and NGINX **1.30.6**.
+Pinned baselines are PHP **8.5.13** (CLI and FPM), Node **24.22.1** (build tooling), and NGINX **1.30.6**.
 Dockerfiles pin patch versions; `--pull` refreshes those tags but does not advance to future patch versions.
 Future security releases require a deliberate Dockerfile update, rebuild, and replacement of affected workers.
 This local workflow does not deploy or restart production.
@@ -51,12 +51,11 @@ work and verify actual runtime absence after teardown. No release or deployment 
 
 ## Package integration and verification
 
-Composer locks Fight Common **1.4.0** and Fight AccessControl **0.8.0** from published packages. Laravel owns
+Composer locks Fight Common **1.5.3** and Fight AccessControl **0.11.1** from published packages. Laravel owns
 local composition; do not copy package Domain/Application code or introduce a Fight Laravel package.
-The [installed contract handoff](planning/wayfinder/fight-package-baseline-1.4-0.8.md) describes current public contracts,
-retained integration, breaking pre-v1 migration boundaries, and downstream decisions. Only the two Fight packages
-changed in this upgrade; three reported advisories in unchanged CommonMark/HttpFoundation dependencies remain
-explicit follow-up risks. No complete-platform support certification is promised.
+[TASK-00014](planning/tasks/00014-TASK.md) records the exact lock and the trusted in-process admin session
+boundary. It does not deliver production repositories or protected HTTP routes. The [1.4/0.8 handoff](planning/wayfinder/fight-package-baseline-1.4-0.8.md)
+describes the earlier baseline. No complete-platform support certification is promised.
 
 The existing credential boundary requires explicit `FIGHT_HMAC_PUBLIC`, hex-encoded `FIGHT_HMAC_PRIVATE`, and
 hex-encoded `FIGHT_JWT_SECRET` when those services are used. Use independent secure keys of the required length

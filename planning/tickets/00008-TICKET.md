@@ -106,6 +106,9 @@ and Symfony HttpFoundation/HttpKernel 8.1.13. A scratch copy of the Laravel mani
 Composer 2.11.1 against Packagist, keeping the existing development requirements. The first solve needed Symfony
 DependencyInjection 8.1.13 to satisfy HttpKernel; it retained advisories on Config, Filesystem and YAML.
 Updating those three in the scratch lock gave a clean `composer audit --locked` at the time of the check.
+For TASK-00014, the maintainer subsequently approved PHP 8.5.13 for the CLI and FPM container pins only, to
+pick up the [PHP engine and FPM fixes](../tasks/00014-TASK.md#decisions-and-coordination). The other package
+versions in the approved baseline are unchanged.
 
 The scratch operation used `--no-install --no-scripts --no-plugins`; the repository manifest and lock did not
 change. This proves dependency resolution, not container compatibility or runtime support. Recheck current releases
@@ -123,5 +126,5 @@ Laravel Kernel. Do not add transitive packages as direct requirements just to re
 ## Progress
 
 The trusted actor, Permissions and admission/target boundary are traced to the released contract. The maintainer accepted
-the clean-audit planning baseline and the single-TASK split. [TASK-00014](../tasks/00014-TASK.md) owns implementation.
-No packages were installed and no authorization implementation exists yet.
+the clean-audit planning baseline and the single-TASK split. [TASK-00014](../tasks/00014-TASK.md) records
+the consumer implementation and its verification. The serving Kernel proof remains with TICKET-00010.

@@ -5,22 +5,22 @@ and Fight AccessControl. It is not their implementation home or a framework-supp
 Laravel owns providers, routing, HTTP, security integration, persistence, queues, presentation, and operations.
 Package Domain/Application behavior remains upstream-owned.
 
-The lock selects Common `v1.4.0` at `87b9580c072f3149d574e09865daa79620c92118` and AccessControl `v0.8.0` at
-`319738255e682d587642b67856039f882b9588d6`, with constraints `^1.4` and `^0.8` and PHP `^8.5`. Both are published
-Packagist releases; lock and installed metadata agree. See the
-[current installed contract handoff](planning/wayfinder/fight-package-baseline-1.4-0.8.md) for inspected signatures,
-breaking pre-v1 migration boundaries and outstanding advisories in unchanged third-party dependencies.
+The lock selects the published Common `v1.5.3` and AccessControl `v0.11.1` artifacts with Laravel `v13.45.0`
+and Symfony HttpFoundation/HttpKernel `v8.1.13` on the PHP 8.5.13 container baseline. See [TASK-00014](planning/tasks/00014-TASK.md)
+for exact references and audit evidence. The [prior 1.4/0.8 handoff](planning/wayfinder/fight-package-baseline-1.4-0.8.md)
+describes the earlier baseline, not the current lock.
 
-The application currently serves the HTML homepage. Retained Fight integration is deliberately bounded to the
-Laravel default transaction connection and existing fail-closed JWT/HMAC credential selection. These primitives
-are not a complete authentication or authorization system: there are no protected AccessControl API routes,
-principal repositories, session/revocation integration, or persistent HMAC replay prevention. The future shared
-permission boundary and Eloquent/MySQL use cases remain requirements under EPIC-00001.
+The application serves the HTML homepage and retains the Laravel default transaction connection and fail-closed
+JWT/HMAC credential selection. The trusted in-process admin session entry admits list and revoke separately and
+invokes the real package handlers against controlled repositories in tests. It has no production authority or
+session repository bindings, protected AccessControl routes, or persistent HMAC replay prevention.
+[TICKET-00009](planning/tickets/00009-TICKET.md) owns real PostgreSQL persistence and atomic audit evidence;
+[TICKET-00010](planning/tickets/00010-TICKET.md) owns the serving Kernel proof.
 
 Support receipts, lowest/latest certification lanes, complete-provider inventories, and upstream-only/meta-tests
-are retired. Product tests cover the homepage, application credential rejection/key selection/time tolerance,
-and transaction commit/rollback on the SQLite test connection. Exact statement coverage still includes all of
-`app/`; integration coverage is not presented as unit coverage or MySQL/durable-delivery evidence.
+are retired. Product tests cover the homepage, application credential selection and rejection, transactions on
+the SQLite test connection, and the non-HTTP session boundary. Exact coverage still includes all of `app/`;
+combined coverage is not Unit-only, PostgreSQL, or durable-delivery evidence.
 
 `./bin/build` remains the existing self-provisioning local/hosted gate, minus certification. It still builds
 images, installs locked dependencies, runs quality tools/application tests, compiles the frontend, and verifies
