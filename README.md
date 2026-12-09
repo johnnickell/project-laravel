@@ -41,6 +41,10 @@ ports, cached gate evidence and guarded teardown. Inside a registered worktree s
 The wrapper selects Compose files/project itself; ambient project/file overrides do not redirect it. Build,
 test, coverage and Composer image tags use the selected checkout's project.
 
+Local PostgreSQL runs privately in each checkout and keeps development data across ordinary down/up. See
+[PostgreSQL setup and disposable integration data](docs/engineering/LOCAL_TOOLING.md#checkout-postgresql)
+for the explicit test connection, disposal, and deployment settings. Startup does not run migrations.
+
 ## Disposable command lifecycle
 
 `./bin/exec COMMAND ...` and `./bin/artisan ...` retain explicit auto-removed one-off application commands.

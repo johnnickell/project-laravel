@@ -15,7 +15,7 @@ choose a target; the wrapper selects files, project and environment explicitly.
 ./bin/up                                      # Main stack
 ./bin/down                                    # Main down, named data volumes retained
 ./bin/up --worktree /absolute/registered/path  # One isolated stack
-./bin/down --worktree /absolute/registered/path
+./bin/down --worktree /absolute/registered/path # Worktree down, named data volumes retained
 ```
 
 Git registrations resolve paths, branches and unambiguous short names. Ambiguity fails before effects. Each
@@ -41,13 +41,69 @@ service is `api`. Composer/quality commands retain the local project's dependenc
 Main and worktrees have separate images, networks, source mounts and generated output. The native Git common
 directory is mounted read-only so linked-worktree locators function without a metadata copy.
 
+## Checkout PostgreSQL
+
+`./bin/up` prepares the local PostgreSQL service and waits for it before starting the API. It does not run
+migrations or import data. The API connects to `postgres:5432/fight_dev` on the checkout-private network;
+there is no host database port or dependency on shared HTTPS. Use `./bin/runtime docker compose ps` to check
+health. The checkout-owned `postgres-data` volume (named `<compose-project>_postgres-data`) retains development
+data on ordinary down/up. While trialing this change in a worktree, run down **from that checkout** with its
+absolute selector: older revisions' worktree `down` removes volumes even without `--retire`.
+
+```text
+One checkout-private Compose network (neither database publishes a host port)
+
+Laravel API / normal commands  --->  postgres       --->  checkout-owned postgres-data volume
+Opt-in Laravel test connection --->  postgres-test  --->  tmpfs discarded on stop
+```
+
+Only the database paths are shown; HTTP, shared ingress and deployment are outside this view.
+
+Compose provides separate, local-only credentials for development and disposable tests. Never reuse them for
+deployment. Inject deployment `DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`,
+`DB_PASSWORD` and the appropriate `DB_SSLMODE` (or an equivalent `DB_URL`) via deployment configuration and
+secret management. Keep credentials out of source, recorded commands and logs. The deployment database is not
+managed by these checkout commands.
+
+### Explicit disposable integration database
+
+From the selected checkout, start the separate opt-in server without replacing a running fixture:
+
+```sh
+./bin/runtime docker compose --profile postgres-test up -d --no-recreate --wait postgres-test
+```
+
+Use `Tests\Support\DisposablePostgres::connect($app)` with a bootstrapped testing application and explicit
+`TEST_DB_HOST=postgres-test TEST_DB_DATABASE=fight_test`. Use the returned Laravel connection for all fixture SQL,
+including setup and teardown. The helper checks the environment, allowed host and database before opening a
+connection, then checks the live database, login and server marker before returning it. It does not consult the
+app's default connection or `DB_URL`. The existing SQLite test lane stays unchanged; it is not PostgreSQL evidence.
+
+For a standalone identity check before fixture disposal, use the following commands from that same checkout.
+A rejected target never reaches the stop command:
+
+```sh
+./bin/exec env APP_ENV=testing TEST_DB_HOST=postgres-test TEST_DB_DATABASE=fight_test php -r '
+    require "vendor/autoload.php";
+    $app = require "bootstrap/app.php";
+    $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+    Tests\Support\DisposablePostgres::connect($app);
+' && ./bin/runtime docker compose --profile postgres-test stop postgres-test
+```
+
+Stopping the exact test service discards its in-memory data directory. It never drops a database on the
+persistent development server. Start it again for a clean test database. Run tests serially against that fixture;
+do not stop it while another command in the same checkout uses it. Main and other worktrees have separate
+projects and do not share either database.
+
 ## Two caches with different lifetimes
 
 Docker's ordinary shared builder retains downloaded layers and build cache across worktrees. Lifecycle down
-never runs a machine-wide prune, clears a shared builder or force-removes an immutable image ID. Isolated down
-removes only reserved task image tags, project containers, private networks and disposable named volumes.
-Main down preserves named data volumes. Unknown resource labels and foreign consumers, including stopped
-containers, hold the affected teardown instead of being treated as disposable.
+never runs a machine-wide prune, clears a shared builder or force-removes an immutable image ID. Ordinary down
+removes project containers and private networks, retaining named development volumes and images. Only explicit
+worktree retirement (`./bin/down --worktree PATH --retire`, used by `finish`) also removes qualified task
+image tags and named volumes. Main data, shared images (including the PostgreSQL base image), unknown resources
+and resources with foreign consumers are not disposable. Guard checks include stopped containers.
 
 A normal `bin/build` first runs offline planning validation freshly. The checkout-local `var/build.json` points
 to the original successful full-gate receipt and log under ignored `.runs/build/`. Reuse requires identical
@@ -78,7 +134,7 @@ required for this explicitly authorized rollout.
 
 ## Retire Docker before source
 
-The single `bin/runtime finish` command below runs public `bin/down --worktree PATH` first. Repeating it uses
+The single `bin/runtime finish` command below runs public `bin/down --worktree PATH --retire` first. Repeating it uses
 native Docker inventories; unavailable inventory is an error. Preserve the locator until source retirement.
 Do not delete source with raw Git/rm, force Worktrunk or bypass its hooks.
 

@@ -6,7 +6,7 @@
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00025](tasks/00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | needs-info | — |
-| Ready Frontier | [TASK-00015](tasks/00015-TASK.md) | Provide Checkout-Local PostgreSQL and a Disposable Test Database | ready-for-agent | — |
+| Active Work | [TASK-00015](tasks/00015-TASK.md) | Provide Checkout-Local PostgreSQL and a Disposable Test Database | in-progress | — |
 <!-- /planning:execution -->
 
 The [TASK Board](tasks/BOARD.md) owns execution order; validate routing with offline `./bin/planning-check`.

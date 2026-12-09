@@ -20,9 +20,10 @@ mkdir -p \
 
 
 services=$(./bin/runtime docker compose config --services)
-if [ "$services" != "api
+if [ "$(printf '%s\n' "$services" | LC_ALL=C sort)" != "api
+postgres
 server" ]; then
-    echo "Compose must define exactly the api and server services." >&2
+    echo "Compose must enable exactly api, postgres and server by default." >&2
     exit 1
 fi
 

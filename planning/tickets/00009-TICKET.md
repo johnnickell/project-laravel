@@ -112,7 +112,7 @@ during implementation; the synthetic WF-004 fixture did not exercise these handl
 <!-- planning:children -->
 | ID | Title | Status | Parent | Blocked by |
 | --- | --- | --- | --- | --- |
-| [TASK-00015](../tasks/00015-TASK.md) | Provide Checkout-Local PostgreSQL and a Disposable Test Database | ready-for-agent | [TICKET-00009](00009-TICKET.md) | — |
+| [TASK-00015](../tasks/00015-TASK.md) | Provide Checkout-Local PostgreSQL and a Disposable Test Database | in-progress | [TICKET-00009](00009-TICKET.md) | — |
 | [TASK-00016](../tasks/00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | ready-for-agent | [TICKET-00009](00009-TICKET.md) | [TASK-00014](../tasks/00014-TASK.md), [TASK-00015](../tasks/00015-TASK.md) |
 <!-- /planning:children -->
 
