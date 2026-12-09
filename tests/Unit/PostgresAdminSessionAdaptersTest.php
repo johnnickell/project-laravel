@@ -1,0 +1,311 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit;
+
+use App\Adapter\AccessControl\AdminSessions;
+use App\Adapter\AccessControl\Postgres\PostgresAudit;
+use App\Adapter\AccessControl\Postgres\PostgresPermissions;
+use App\Adapter\AccessControl\Postgres\PostgresRefreshSessions;
+use App\Adapter\AccessControl\Postgres\PostgresRoles;
+use App\Adapter\AccessControl\Postgres\PostgresUsers;
+use App\Providers\FightServiceProvider;
+use DateTimeImmutable;
+use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContextProvider;
+use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
+use Fight\AccessControl\Domain\AccessControl\Audit\AuditAction;
+use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
+use Fight\AccessControl\Domain\AccessControl\Audit\AuditSessionRevocation;
+use Fight\AccessControl\Domain\AccessControl\Audit\AuditSubject;
+use Fight\AccessControl\Domain\AccessControl\Permission\Permission;
+use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
+use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\SessionRevocationReason;
+use Fight\AccessControl\Domain\AccessControl\Role\Role;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
+use Fight\AccessControl\Domain\AccessControl\User\User;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
+use Fight\Common\Domain\Repository\Pagination;
+use Fight\Common\Domain\Value\Internet\EmailAddress;
+use Illuminate\Database\Connection;
+use Illuminate\Database\PostgresConnection;
+use Illuminate\Foundation\Application;
+use LogicException;
+use PDO;
+use PDOException;
+use PDOStatement;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+
+final class PostgresAdminSessionAdaptersTest extends TestCase
+{
+    private const string INSTANT = '2026-10-24 12:00:00.123456+00:00';
+
+    public function test_user_hydration_preserves_nullable_authority_and_all_revisions(): void
+    {
+        $role = RoleId::generate();
+        $id = UserId::generate();
+        $row = (object) [
+            'id' => $id->toString(), 'email' => 'user@example.test', 'state' => 'pending_activation',
+            'created_at' => self::INSTANT, 'updated_at' => self::INSTANT,
+            'password_hash' => null, 'pending_email' => null,
+            'authentication_version' => 2, 'authentication_authority_revision' => 4,
+            'role_ids' => json_encode([$role->toString()], JSON_THROW_ON_ERROR),
+            'authorization_assignment_revision' => 5, 'email_change_reservation_revision' => 6, 'canonical_email_revision' => 7,
+        ];
+        $connection = $this->connection('select');
+        $connection->method('select')->willReturnOnConsecutiveCalls([$row], []);
+        $users = new PostgresUsers($connection);
+
+        $user = $users->getById($id);
+
+        self::assertSame([2, 4, 5, 6, 7], [$user->getAuthenticationVersion(), $user->getAuthenticationAuthorityRevision(), $user->getAuthorizationAssignmentRevision(), $user->getEmailChangeReservationRevision(), $user->getCanonicalEmailRevision()]);
+        self::assertNull($user->getPasswordHash());
+        self::assertNull($user->getPendingEmailChange());
+        self::assertTrue($user->hasRole($role));
+        self::assertNull($users->getByEmail(EmailAddress::fromString('missing@example.test')));
+    }
+
+    public function test_role_hydration_retains_the_incarnation_and_exact_permission_identity(): void
+    {
+        $permission = PermissionId::generate();
+        $id = RoleId::generate();
+        $revision = RoleRevision::initial()->next();
+        [$incarnation, $sequence] = explode(':', $revision->toString());
+        $row = (object) [
+            'id' => $id->toString(), 'name' => 'ROLE_FIXTURE', 'managed' => true,
+            'permission_ids' => json_encode([$permission->toString()], JSON_THROW_ON_ERROR),
+            'created_at' => self::INSTANT, 'updated_at' => self::INSTANT, 'incarnation' => $incarnation, 'revision' => (int) $sequence,
+        ];
+        $connection = $this->connection('select');
+        $connection->method('select')->willReturnOnConsecutiveCalls([$row], [$row], []);
+        $roles = new PostgresRoles($connection);
+
+        $role = $roles->getById($id);
+
+        self::assertTrue($role->getRevision()->equals($revision));
+        self::assertTrue($role->getPermissionIds()[0]->equals($permission));
+        self::assertTrue($role->hasSameState($roles->getByName($role->getName())));
+        self::assertNull($roles->getByName(RoleName::fromString('ROLE_MISSING')));
+    }
+
+    public function test_permission_hydration_preserves_managed_tier_and_timestamp_precision(): void
+    {
+        $id = PermissionId::generate();
+        $connection = $this->connection('select');
+        $connection->method('select')->willReturnOnConsecutiveCalls([(object) [
+            'id' => $id->toString(), 'name' => 'READ_SESSIONS', 'managed' => true, 'tier' => 'SUPER_ADMIN_ONLY',
+            'created_at' => self::INSTANT, 'updated_at' => self::INSTANT,
+        ]], []);
+        $repo = new PostgresPermissions($connection);
+
+        $permission = $repo->getById($id);
+
+        self::assertSame('SUPER_ADMIN_ONLY', $permission->getTier()->value);
+        self::assertTrue($permission->isManaged());
+        self::assertSame('123456', $permission->getUpdatedAt()->format('u'));
+        self::assertNull($repo->getByName(PermissionName::fromString('MISSING')));
+    }
+
+    public function test_session_reads_scope_credentials_and_an_empty_page_retains_its_total(): void
+    {
+        $credential = RefreshCredential::fromString(bin2hex(random_bytes(32)));
+        $id = RefreshSessionId::generate();
+        $owner = UserId::generate();
+        $now = new DateTimeImmutable(self::INSTANT);
+        $session = (object) [
+            'id' => $id->toString(), 'user_id' => $owner->toString(), 'digest' => $credential->digest(), 'history' => '[]',
+            'created_at' => self::INSTANT, 'last_activity_at' => self::INSTANT, 'rotated_at' => null,
+            'idle_expires_at' => $now->modify('+1 hour')->format('Y-m-d H:i:s.uP'),
+            'absolute_expires_at' => $now->modify('+1 day')->format('Y-m-d H:i:s.uP'),
+            'authentication_version' => 3, 'remembered' => true, 'revision' => 7, 'revoked' => false,
+        ];
+        $connection = $this->connection('select');
+        $connection->method('select')->willReturnCallback(static fn (string $sql, array $bindings): array => match (true) {
+            str_contains($sql, 'left join page') && $bindings === [$owner->toString(), self::INSTANT, self::INSTANT, 1, 6] => [(object) ['id' => null, 'total' => 1]],
+            str_contains($sql, 'left join page') && $bindings === [$owner->toString(), self::INSTANT, self::INSTANT, 1, 0] => [(object) (['total' => 1] + (array) $session)],
+            str_contains($sql, '"d"."history_ordinal" is null') && $bindings === [$credential->digest()] => [$session],
+            str_contains($sql, '"d"."history_ordinal" is not null') && $bindings === [$credential->digest()] => [],
+            $bindings === [$id->toString()] => [$session],
+            default => self::fail('The read escaped its expected identity or page scope.'),
+        });
+        $sessions = new PostgresRefreshSessions($connection);
+
+        self::assertSame(7, $sessions->getById($id)->getRevision());
+        self::assertSame($id->toString(), $sessions->getByCredential($credential)->getId()->toString());
+        self::assertNull($sessions->getByUsedCredential($credential));
+        self::assertSame($id->toString(), $sessions->getByUserId($owner, $now, new Pagination(1, 1))->records()->toArray()[0]->getId()->toString());
+        $outOfRange = $sessions->getByUserId($owner, $now, new Pagination(7, 1));
+        self::assertSame(1, $outOfRange->totalRecords());
+        self::assertTrue($outOfRange->isEmpty());
+    }
+
+    public function test_only_the_exact_revocation_successor_reaches_the_conditional_write(): void
+    {
+        $session = self::session();
+        $connection = $this->connection('update');
+        $connection->expects(self::once())->method('update')->with(
+            'update "access_refresh_sessions" set "revoked" = ?, "revision" = ? where "id" = ? and "user_id" = ? and "revision" = ?',
+            [true, 1, $session->getId()->toString(), $session->getUserId()->toString(), 0],
+        )->willReturn(0);
+        $repo = new PostgresRefreshSessions($connection);
+
+        self::assertFalse($repo->replace($session, self::session()->revoke()));
+        self::assertFalse($repo->replace($session, $session->revoke()));
+    }
+
+    public function test_audit_requires_an_active_transaction(): void
+    {
+        $connection = self::createMock(Connection::class);
+        $connection->method('transactionLevel')->willReturn(0);
+        $connection->expects(self::never())->method('getPdo');
+        $this->expectException(LogicException::class);
+
+        new PostgresAudit($connection)->add(self::evidence());
+    }
+
+    public function test_audit_writes_the_canonical_evidence_on_transaction_pdo_without_dispatching_a_query_event(): void
+    {
+        $evidence = self::evidence();
+        $statement = self::createMock(PDOStatement::class);
+        $statement->expects(self::once())->method('execute')->with([
+            $evidence->getId()->toString(), json_encode($evidence->toArray(), JSON_THROW_ON_ERROR),
+        ])->willReturn(true);
+
+        new PostgresAudit($this->auditConnection($statement))->add($evidence);
+    }
+
+    public function test_audit_driver_error_is_not_retained_by_the_application_exception(): void
+    {
+        $statement = self::createStub(PDOStatement::class);
+        $statement->method('execute')->willThrowException(new PDOException('Rejected restricted row contents.'));
+        try {
+            new PostgresAudit($this->auditConnection($statement))->add(self::evidence());
+            self::fail('A failed append returned normally.');
+        } catch (RuntimeException $failure) {
+            self::assertSame('Restricted audit could not be recorded.', $failure->getMessage());
+            self::assertNull($failure->getPrevious());
+        }
+    }
+
+    public function test_admin_composition_resolves_on_postgres_without_opening_a_connection(): void
+    {
+        $app = new Application;
+        $app->instance(Connection::class, $this->connection('select'));
+        $app->instance(AuthenticationContextProvider::class, self::createStub(AuthenticationContextProvider::class));
+        $app->instance(Clock::class, self::createStub(Clock::class));
+        $app->instance(EventDispatcher::class, self::createStub(EventDispatcher::class));
+        new FightServiceProvider($app)->register();
+
+        self::assertInstanceOf(AdminSessions::class, $app->make(AdminSessions::class));
+    }
+
+    public function test_non_postgres_connection_is_refused_before_resolving_authentication(): void
+    {
+        $app = new Application;
+        $app->instance(Connection::class, new Connection(null));
+        new FightServiceProvider($app)->register();
+        $this->expectExceptionMessage('Admin session authority requires PostgreSQL.');
+
+        $app->make(AdminSessions::class);
+    }
+
+    #[DataProvider('outsideScope')]
+    public function test_ports_fail_closed_for_operations_outside_the_slice(string $repository, string $method, array $arguments): void
+    {
+        $repo = new $repository($this->connection('select'));
+        $this->expectException(LogicException::class);
+
+        $repo->$method(...$arguments);
+    }
+
+    public static function outsideScope(): iterable
+    {
+        $at = new DateTimeImmutable(self::INSTANT);
+        $page = new Pagination(1, 10);
+        $user = User::invite(UserId::generate(), EmailAddress::fromString('user@example.test'), $at);
+        $role = Role::define(RoleId::generate(), RoleName::fromString('ROLE_FIXTURE'), [], $at);
+        $permission = Permission::define(PermissionId::generate(), PermissionName::fromString('FIXTURE'), $at);
+        $refused = [
+            PostgresUsers::class => [
+                'hasRoleAssignment' => [$role->getId()], 'validateRecoveryAuthority' => [$user],
+                'replaceAuthenticationAuthority' => [$user, $user], 'replaceAuthenticationAuthorityAndAddRefreshSession' => [$user, $user, self::session()],
+                'validateRoleAssignmentReference' => [$role->getId()], 'replaceRoleAssignments' => [$user, $user],
+                'replaceEmailChangeReservation' => [$user, $user], 'replaceEmailChangeConfirmation' => [$user, $user],
+                'replacePendingInvitationEmail' => [$user, $user], 'replacePendingRegistration' => [$user, $user],
+                'replaceLifecycleState' => [$user, $user], 'getAll' => [$page], 'add' => [$user], 'addWithRoleAssignments' => [$user, [$role]],
+            ],
+            PostgresRoles::class => [
+                'add' => [$role], 'getAll' => [$page], 'getManaged' => [], 'getContainingPermission' => [$permission->getId()],
+                'validatePermissionReference' => [$permission->getId()], 'validateCustomPermissionGrant' => [$permission],
+                'validateCurrent' => [$role], 'replace' => [$role, $role], 'remove' => [$role],
+            ],
+            PostgresPermissions::class => [
+                'add' => [$permission], 'getAll' => [$page], 'getManaged' => [], 'hasFeatureReference' => [$permission->getId()],
+                'replace' => [$permission, $permission], 'remove' => [$permission],
+            ],
+            PostgresRefreshSessions::class => ['getAllActiveByUserId' => [$user->getId(), $at]],
+        ];
+        foreach ($refused as $repository => $methods) {
+            foreach ($methods as $method => $arguments) {
+                yield $repository.'::'.$method => [$repository, $method, $arguments];
+            }
+        }
+    }
+
+    private function auditConnection(PDOStatement $statement): Connection
+    {
+        $pdo = self::createMock(PDO::class);
+        $pdo->expects(self::once())->method('prepare')->with('insert into access_restricted_audit (id, evidence) values (?, ?)')->willReturn($statement);
+        $connection = self::createMock(Connection::class);
+        $connection->method('getPdo')->willReturn($pdo);
+        $connection->method('transactionLevel')->willReturn(1);
+        $connection->expects(self::never())->method('insert');
+
+        return $connection;
+    }
+
+    private function connection(string $method): PostgresConnection
+    {
+        return $this->getMockBuilder(PostgresConnection::class)
+            ->setConstructorArgs([null, 'unit-test', '', ['driver' => 'pgsql']])->onlyMethods([$method])->getMock();
+    }
+
+    private static function session(): RefreshSession
+    {
+        $at = new DateTimeImmutable(self::INSTANT);
+
+        return RefreshSession::start(
+            RefreshSessionId::generate(),
+            UserId::generate(),
+            RefreshCredential::fromString(bin2hex(random_bytes(32))),
+            $at,
+            $at->modify('+1 hour'),
+            $at->modify('+1 day'),
+            1,
+            false,
+        );
+    }
+
+    private static function evidence(): AuditEvidence
+    {
+        $reason = SessionRevocationReason::fromString('Restricted unit fixture reason');
+
+        return AuditEvidence::record(
+            UserId::generate(),
+            new AuditSubject(UserId::generate()),
+            AuditAction::SESSION_ADMINISTRATIVELY_REVOKED,
+            new DateTimeImmutable(self::INSTANT),
+            new AuditSessionRevocation(RefreshSessionId::generate(), 0, 1, $reason),
+            null,
+        );
+    }
+}

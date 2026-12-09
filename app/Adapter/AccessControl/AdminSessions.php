@@ -6,6 +6,7 @@ namespace App\Adapter\AccessControl;
 
 use App\Application\AccessControl\AdminSessionAdmission;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
+use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\SessionView;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionRepository;
@@ -26,6 +27,7 @@ final readonly class AdminSessions
         private Clock $clock,
         private TransactionalUnitOfWork $transaction,
         private EventDispatcher $events,
+        private AuditEvidenceRepository $audit,
     ) {}
 
     /** @return ResultSet<SessionView> */
@@ -42,6 +44,7 @@ final readonly class AdminSessions
             $this->clock,
             $this->transaction,
             $this->events,
+            $this->audit,
             $target,
             $session,
             $reason,

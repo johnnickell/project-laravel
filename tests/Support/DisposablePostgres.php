@@ -11,7 +11,7 @@ use RuntimeException;
 
 final class DisposablePostgres
 {
-    public static function connect(Application $app): Connection
+    public static function connect(Application $app, string $name = 'disposable_postgres'): Connection
     {
         $host = getenv('TEST_DB_HOST');
         $database = getenv('TEST_DB_DATABASE');
@@ -21,7 +21,7 @@ final class DisposablePostgres
 
         // Do not inherit the default connection, DB_URL, credentials or cached database config.
         $connection = $app->make(DatabaseManager::class)->build([
-            'name' => 'disposable_postgres',
+            'name' => $name,
             'driver' => 'pgsql',
             'host' => $host,
             'port' => 5432,
