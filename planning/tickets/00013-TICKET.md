@@ -145,14 +145,13 @@ preserved. This completion does not claim TASK-00010's binding or TICKET-00014's
 
 - [TASK-00009](../tasks/00009-TASK.md) delivered the complete identity/reference/tooling migration and its naming,
   provenance, hierarchy and routing evidence; its completion notes preserve PR #18 merge/integration provenance.
-- [TASK-00010](../tasks/00010-TASK.md) owns the remaining binding, Laravel substitutions, canonical reports,
-  evidence storage and handoff walkthroughs; it is now unblocked and remains unfinished.
+- [TASK-00010](../tasks/00010-TASK.md) owns the [Laravel workflow binding](../agents/workflow-binding.md),
+  including local substitutions, canonical reports, evidence storage and handoff walkthroughs. The TASK owns
+  implementation evidence and acceptance state.
 
 Together these cover all accepted requirement criteria; no additional child slice is pending in this approved
 split. Both explicitly adopt TICKET-00014's prospective contract for their own acceptance/delivery without implementing
 its repository-wide rollout. TICKET-00014's complete single-TASK plan is now approved as TASK-00011. The selected
 adoption slice has complete accepted TASK plans; consult the TASK Board for execution. The broader API/SPA map
-remains Active and its earlier unfinished decisions/EPIC handoff are not completed by this foundation slice.
-TASK-00010's binding and TASK-00011's general closeout rollout remain unimplemented. No provider changes are
-claimed. Parent completion remains pending TASK-00010's verified acceptance; its former TASK-00009 blocker is
-preserved as delivered provenance, not a current readiness hold.
+closed with a handoff to EPIC-00001; this foundation slice does not deliver that destination or TASK-00011's
+repository-wide rollout. No provider changes are claimed. The TASK-00009 dependency remains delivered provenance.

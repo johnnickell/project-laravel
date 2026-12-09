@@ -46,8 +46,8 @@ are complete; the TASK Board owns execution order. TASK-00009 delivered coherent
 accepted with QA PASS and required hosted A proof; [PR #18](https://github.com/johnnickell/project-laravel/pull/18)
 merged into develop at `8b372b3`. TASK-00009 retains verified published-head/merge/local-integration evidence;
 its ended publication marker is retired.
-TICKET-00013 remains in progress because TASK-00010's binding is now unblocked but unimplemented; TASK-00011's
-general closeout rollout also remains unimplemented. TASK-00007 supplies standalone-bug planning support. TASK-00008's bounded routing/delivery
+The [Laravel workflow binding](agents/workflow-binding.md) maps shared workflows and evidence to the target.
+TASK-00011 separately owns the general closeout rollout. TASK-00007 supplies standalone-bug planning support. TASK-00008's bounded routing/delivery
 synchronization repair is delivered and merged through PR #15 at `54a071d`; its completion notes preserve acceptance and merge evidence.
 Standalone [TASK-00012](tasks/00012-TASK.md) implements corrected merged/integrated handoff resolution and
 explicit evidence-preserving reconciliation, ported from Fight Common. Its implementation is independently
@@ -75,7 +75,7 @@ entrypoint finding is addressed by the current disposable-command lifecycle chan
    [TASK-00010](tasks/00010-TASK.md), plus [TICKET-00014](tickets/00014-TICKET.md)'s independent
    [TASK-00011](tasks/00011-TASK.md). No further child decomposition remains in these accepted splits; no
    acceptance is claimed for unfinished work. TASK-00009 delivered the naming migration while preserving numeric
-   suffixes and history; TASK-00010 now owns the remaining binding. Account for delivered standalone-bug support and
+   suffixes and history; TASK-00010 owns the Laravel workflow binding. Account for delivered standalone-bug support and
    bounded planning synchronization without duplicating them. Preserve the existing gate until its replacement lands. This
    explicitly selected foundation slice does not complete the broader API/SPA map's decisions or EPIC handoff.
 2. Reconcile the successor-gate requirements in [TICKET-00007](tickets/00007-TICKET.md) and

@@ -55,18 +55,17 @@ operator explicitly requests implementation alone. A recommendation neither invo
 mutation, delegation or publication authority. During an already authorized Build, its coordinator owns stage
 continuation and the shared revision allowance; do not start a nested Build or reset that allowance.
 
-Resolve the actual configured provider's resources from harness/operator metadata or its supplied synopsis.
-Explicit-only installed skills may be absent from the model-advertised list; absence alone is not evidence of
-unavailability. Do not guess installation paths, copy a provider catalog or silently substitute Work for Build.
-If the resource or authority cannot be established, name the missing prerequisite and stop the affected action.
+Use the [Laravel workflow binding](agents/workflow-binding.md#resolve-the-target-and-capability) for provider
+capability resolution. If the resource or authority cannot be established, name the missing prerequisite and
+stop the affected action; do not silently substitute Work for Build.
 
 Preserve evidence-specific routes: committed Work goes to independent `/skill:review TASK-NNNNN`; accepted
 implementation with applicable QA outstanding goes to independent `/skill:qa TASK-NNNNN`; accepted implementation
 with satisfied QA goes to authorized `/skill:land TASK-NNNNN`. Report pending hosted checks on the ready PR. QA INCOMPLETE
 names its prerequisite before QA resumes. Accepted A with administrative B awaiting final delivery proof stays
 Land-owned. Planning, unavailable evidence and human decisions keep their actual owner; no default Build
-recommendation overrides these routes or an explicit implementation-alone request. Full workflow/report binding
-remains TASK-00010 scope, not a capability installed by these routing instructions.
+recommendation overrides these routes or an explicit implementation-alone request. Use the
+[binding's evidence rules](agents/workflow-binding.md#match-the-handoff-before-advancing) before advancing.
 
 ## Hierarchy and ownership
 
@@ -275,7 +274,9 @@ Records remain addressable: never renumber, flatten, or replace them with summar
 ## Branches and completion synchronization
 
 Use `feature/<description>` branches from `develop`; preserve established branches and never commit directly
-to `develop` or `main`. `.runs/<YYYY-MM-DD>-<slug>/` is ignored coordination scratch and must not be staged.
+to `develop` or `main`. `.runs/<YYYY-MM-DD>-<slug>/` is ignored coordination scratch. The
+[canonical evidence exceptions](agents/workflow-binding.md#resolve-canonical-evidence) live at the base worktree.
+Never stage `.runs/`.
 
 Before a commit or PR:
 

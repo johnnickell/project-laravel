@@ -21,5 +21,6 @@ require accepted bounded repair scope. An empty implementation frontier is a val
 
 For executable new implementation or confirmed implementation/QA defects, recommend `/skill:build TASK-NNNNN`
 with the actual ID; `/skill:work TASK-NNNNN` is for explicit implementation-alone requests. Follow
-[implementation routing](../CONVENTIONS.md#implementation-routing) for configured-provider resolution,
-evidence-specific Review/QA/Land continuations and authority limits. A recommendation does not invoke a skill.
+[implementation routing](../CONVENTIONS.md#implementation-routing) for Review/QA/Land continuations and the
+[Laravel workflow binding](workflow-binding.md) for provider resolution and canonical evidence.
+A recommendation does not invoke a skill.

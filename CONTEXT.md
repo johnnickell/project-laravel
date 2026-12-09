@@ -64,8 +64,8 @@ maintainer's coherent Agent OS naming migration: `TICKET-NNNNN` identities with 
 local default-Build recommendation for new implementation and confirmed defects, with Work reserved for explicit
 implementation-alone requests. Independent Review accepted A, applicable QA passed, and required hosted proof
 is recorded; PR #18 merged into develop at `8b372b3` and its published head/merge/local-integration evidence is
-retained in TASK-00009's delivery reconciliation. Its ended marker is retired. TICKET-00013 stays in progress because
-TASK-00010's full binding is unimplemented; TASK-00011's general closeout rollout also remains unimplemented.
-The naming migration does not complete those requirements.
+retained in TASK-00009's delivery reconciliation. Its ended marker is retired. The
+[Laravel workflow binding](planning/agents/workflow-binding.md) maps shared workflows and evidence to this
+repository; the owning TASK records acceptance. TASK-00011 separately owns the general closeout rollout.
 The existing lifecycle and gates remain authoritative until approved replacements land. No provider change, harness enrollment or
 global installation is implied.

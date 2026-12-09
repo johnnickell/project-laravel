@@ -12,8 +12,9 @@ This routing path does not require reading README, architecture, full project co
 
 For new implementation and confirmed implementation/QA defects, recommend `/skill:build TASK-NNNNN` by default
 with the actual TASK ID. Use `/skill:work TASK-NNNNN` only for explicit implementation-alone requests.
-Follow [implementation routing](planning/CONVENTIONS.md#implementation-routing) for capability resolution,
-evidence-specific routes and authority boundaries; recommending a workflow does not invoke it.
+Follow [implementation routing](planning/CONVENTIONS.md#implementation-routing) for evidence-specific routes.
+Use the [Laravel workflow binding](planning/agents/workflow-binding.md) to resolve provider capabilities,
+local substitutions and canonical evidence. Recommending a workflow does not invoke it.
 
 ## Project guidance
 
@@ -44,7 +45,9 @@ Use `var/cache/` for Laravel and developer-tool cache artifacts. `.runs/` is ign
 
 ## Run and Worktree Isolation
 
-Coordinate-build scratch belongs in `.runs/<YYYY-MM-DD>-<slug>/`. It is gitignored and must never be staged.
+Ordinary coordination scratch belongs in `.runs/<YYYY-MM-DD>-<slug>/`. Canonical Review, QA and Build
+coordination are [base-worktree exceptions](planning/agents/workflow-binding.md#resolve-canonical-evidence).
+All `.runs/` paths are ignored and must never be staged.
 
 ## Branch Conventions
 
@@ -69,7 +72,8 @@ review its dry run, and then apply it.
 
 ### Pre-PR Sync Checklist
 
-Before final commit and PR for any feature or bug fix:
+For final delivery of a feature or bug fix, Land owns the accepted-record closeout below. Work records its own
+implementation and gate handoff and does not mark the TASK `done`.
 
 1. Record verified TASK acceptance, evidence, and actual review state; mark `done` only when its criteria are met
 2. Apply automatic parent completion and reconcile parent progress in the same operation

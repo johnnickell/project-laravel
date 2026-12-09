@@ -27,9 +27,9 @@ and [TICKET-00014](../tickets/00014-TICKET.md) (prospective closeout). TICKET-00
 TASK-00009 adopts Agent OS naming, and dependent TASK-00010 delivers the workflow/report binding. TICKET-00014's
 complete single-TASK plan is approved as TASK-00011, with no TASK blockers. TASK decomposition is complete for
 this selected adoption slice. TASK-00009's naming migration and approved local default-Build routing clarification
-are independently accepted and merged through PR #18; its completion notes preserve delivery provenance. Workflow binding and general closeout
-rollout remain unimplemented. See [implementation routing](../CONVENTIONS.md#implementation-routing) for recommendations
-and authority limits. The API/SPA Wayfinder is closed; requirements reconciliation and decomposition are separate
+are independently accepted and merged through PR #18; its completion notes preserve delivery provenance. Use the
+[Laravel workflow binding](../agents/workflow-binding.md) and [implementation routing](../CONVENTIONS.md#implementation-routing)
+for capability resolution, recommendations and authority limits. The API/SPA Wayfinder is closed; requirements reconciliation and decomposition are separate
 from current TASK execution.
 Separately, the maintainer must reconcile
 [TICKET-00007](../tickets/00007-TICKET.md)/[TICKET-00011](../tickets/00011-TICKET.md) gate policies before those TASKs.
@@ -57,7 +57,7 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 
 No active Wayfinder decision. [Complete Laravel AccessControl API and SPA](../wayfinder/complete-access-control-api-and-spa-map.md)
 is closed. [WF-009](../wayfinder/tickets/WF-009-capability-spine-handoff.md) hands the scope to
-[EPIC-00001](../epics/00001-EPIC.md). The next account-adoption step is TASK decomposition, not implementation.
+[EPIC-00001](../epics/00001-EPIC.md). The approved account-adoption TASKs follow Board execution order.
 
 <!-- planning:tasks -->
 ## Active Work
