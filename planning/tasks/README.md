@@ -27,7 +27,7 @@ execution or select an implementation worktree.
 | [TASK-00013](00013-TASK.md) | Protect Laravel dotenv overrides and document runtime configuration | needs-triage | — | — |
 | [TASK-00014](00014-TASK.md) | Enforce Shared Admission for Admin Session Operations | done | [TICKET-00008](../tickets/00008-TICKET.md) | — |
 | [TASK-00015](00015-TASK.md) | Provide Checkout-Local PostgreSQL and a Disposable Test Database | done | [TICKET-00009](../tickets/00009-TICKET.md) | — |
-| [TASK-00016](00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | in-progress | [TICKET-00009](../tickets/00009-TICKET.md) | [TASK-00014](00014-TASK.md), [TASK-00015](00015-TASK.md) |
+| [TASK-00016](00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | done | [TICKET-00009](../tickets/00009-TICKET.md) | [TASK-00014](00014-TASK.md), [TASK-00015](00015-TASK.md) |
 | [TASK-00017](00017-TASK.md) | Deliver the Protected Admin Session API | ready-for-agent | [TICKET-00010](../tickets/00010-TICKET.md) | [TASK-00016](00016-TASK.md) |
 | [TASK-00018](00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | ready-for-agent | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00017](00017-TASK.md) |
 | [TASK-00019](00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | ready-for-agent | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00018](00018-TASK.md) |

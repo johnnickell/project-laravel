@@ -6,7 +6,7 @@
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00025](tasks/00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | needs-info | — |
-| Active Work | [TASK-00016](tasks/00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | in-progress | — |
+| Ready Frontier | [TASK-00026](tasks/00026-TASK.md) | Repair Laravel formatting and architecture checks for owned PHP | ready-for-agent | — |
 <!-- /planning:execution -->
 
 The [TASK Board](tasks/BOARD.md) owns execution order; validate routing with offline `./bin/planning-check`.
@@ -79,8 +79,8 @@ entrypoint finding is addressed by the current disposable-command lifecycle chan
    standard, production-install inspection and explicit CI setup/lifecycle. Both scopes remain preserved;
    neither is ready for TASK decomposition until the policy is settled. TICKET-00006's prerequisite is now satisfied.
 3. Reuse the shared non-HTTP admission boundary from [TICKET-00008](tickets/00008-TICKET.md) for the approved
-   admin session list/revoke journey. [TICKET-00009](tickets/00009-TICKET.md) owns the PostgreSQL persistence
-   and transaction proof that [TICKET-00010](tickets/00010-TICKET.md) depends on. The general successor gate does
+   admin session list/revoke journey. [TICKET-00009](tickets/00009-TICKET.md) supplies the accepted PostgreSQL
+   persistence and transaction proof for [TICKET-00010](tickets/00010-TICKET.md). The general successor gate does
    not block that HTTP work. Use the current build and exact Unit-only evidence. The approved
    [WF-009 handoff](wayfinder/tickets/WF-009-capability-spine-handoff.md) routes the full adoption through
    [TICKET-00015](tickets/00015-TICKET.md) and [TICKET-00016](tickets/00016-TICKET.md).
