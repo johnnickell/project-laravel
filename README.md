@@ -73,7 +73,9 @@ inspection rather than product-suite meta-tests.
 ## Planning
 
 [Planning](planning/README.md) names local authority; the [TASK Board](planning/tasks/BOARD.md) gives execution
-order for **EPIC → TICKET → TASK**. After planning edits run `./bin/planning-check --write`, then
+order for **EPIC → TICKET → TASK**. The [Laravel workflow binding](planning/agents/workflow-binding.md)
+explains how to resolve shared skills and canonical Review/QA evidence. After planning edits run
+`./bin/planning-check --write`, then
 `./bin/planning-check`. The build runs that offline check before expensive preparation; generated Board and
 Roadmap execution summaries cannot silently drift from record status, priority or readiness.
 

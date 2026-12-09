@@ -23,7 +23,8 @@ PRDs are optional supporting specifications, never substitutes for EPIC parents.
 
 For implementation/confirmed defects, default to recommending `/skill:build TASK-NNNNN`; implementation alone
 uses `/skill:work TASK-NNNNN` only on explicit request. See
-[implementation routing](CONVENTIONS.md#implementation-routing) for capability, evidence and authority boundaries.
+[implementation routing](CONVENTIONS.md#implementation-routing) for authority and continuation, and the
+[Laravel workflow binding](agents/workflow-binding.md) for supported capabilities and canonical evidence.
 
 Use each directory's `_…_TEMPLATE.md`. After changes, run `./bin/planning-check --write`, then
 `./bin/planning-check`. Planning stays offline; routing never scans historical PRs. Land owns

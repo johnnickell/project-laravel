@@ -6,7 +6,7 @@
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00025](tasks/00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | needs-info | — |
-| Ready Frontier | [TASK-00010](tasks/00010-TASK.md) | Bind Laravel Workflows and Canonical Evidence | ready-for-agent | — |
+| Ready Frontier | [TASK-00011](tasks/00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | ready-for-agent | — |
 <!-- /planning:execution -->
 
 The [TASK Board](tasks/BOARD.md) owns execution order; validate routing with offline `./bin/planning-check`.
@@ -46,8 +46,8 @@ are complete; the TASK Board owns execution order. TASK-00009 delivered coherent
 accepted with QA PASS and required hosted A proof; [PR #18](https://github.com/johnnickell/project-laravel/pull/18)
 merged into develop at `8b372b3`. TASK-00009 retains verified published-head/merge/local-integration evidence;
 its ended publication marker is retired.
-TICKET-00013 remains in progress because TASK-00010's binding is now unblocked but unimplemented; TASK-00011's
-general closeout rollout also remains unimplemented. TASK-00007 supplies standalone-bug planning support. TASK-00008's bounded routing/delivery
+TASK-00010 completed the [Laravel workflow binding](agents/workflow-binding.md), finishing TICKET-00013.
+TASK-00011 separately owns the general closeout rollout. TASK-00007 supplies standalone-bug planning support. TASK-00008's bounded routing/delivery
 synchronization repair is delivered and merged through PR #15 at `54a071d`; its completion notes preserve acceptance and merge evidence.
 Standalone [TASK-00012](tasks/00012-TASK.md) implements corrected merged/integrated handoff resolution and
 explicit evidence-preserving reconciliation, ported from Fight Common. Its implementation is independently
@@ -70,14 +70,11 @@ entrypoint finding is addressed by the current disposable-command lifecycle chan
 
 ## Route to 1.0
 
-1. Follow the [TASK Board](tasks/BOARD.md) for execution of the fully planned adoption slice:
-   [TICKET-00013](tickets/00013-TICKET.md)'s [TASK-00009](tasks/00009-TASK.md) and dependent
-   [TASK-00010](tasks/00010-TASK.md), plus [TICKET-00014](tickets/00014-TICKET.md)'s independent
-   [TASK-00011](tasks/00011-TASK.md). No further child decomposition remains in these accepted splits; no
-   acceptance is claimed for unfinished work. TASK-00009 delivered the naming migration while preserving numeric
-   suffixes and history; TASK-00010 now owns the remaining binding. Account for delivered standalone-bug support and
-   bounded planning synchronization without duplicating them. Preserve the existing gate until its replacement lands. This
-   explicitly selected foundation slice does not complete the broader API/SPA map's decisions or EPIC handoff.
+1. Follow the [TASK Board](tasks/BOARD.md) for execution of [TICKET-00014](tickets/00014-TICKET.md)'s
+   [TASK-00011](tasks/00011-TASK.md). [TICKET-00013](tickets/00013-TICKET.md) is complete: the naming migration
+   preserved numeric suffixes and history, and the Laravel workflow binding is in place. Do not duplicate delivered
+   standalone-bug support or planning synchronization. Preserve the existing gate until its replacement lands.
+   This foundation work does not implement the broader API/SPA scope approved through WF-009.
 2. Reconcile the successor-gate requirements in [TICKET-00007](tickets/00007-TICKET.md) and
    [TICKET-00011](tickets/00011-TICKET.md): exact Unit-only versus all-suite coverage, Covers annotations, PHPCS
    standard, production-install inspection and explicit CI setup/lifecycle. Both scopes remain preserved;

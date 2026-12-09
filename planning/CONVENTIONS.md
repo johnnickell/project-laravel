@@ -55,18 +55,17 @@ operator explicitly requests implementation alone. A recommendation neither invo
 mutation, delegation or publication authority. During an already authorized Build, its coordinator owns stage
 continuation and the shared revision allowance; do not start a nested Build or reset that allowance.
 
-Resolve the actual configured provider's resources from harness/operator metadata or its supplied synopsis.
-Explicit-only installed skills may be absent from the model-advertised list; absence alone is not evidence of
-unavailability. Do not guess installation paths, copy a provider catalog or silently substitute Work for Build.
-If the resource or authority cannot be established, name the missing prerequisite and stop the affected action.
+Use the [Laravel workflow binding](agents/workflow-binding.md#resolve-the-target-and-capability) for provider
+capability resolution. If the resource or authority cannot be established, name the missing prerequisite and
+stop the affected action; do not silently substitute Work for Build.
 
 Preserve evidence-specific routes: committed Work goes to independent `/skill:review TASK-NNNNN`; accepted
 implementation with applicable QA outstanding goes to independent `/skill:qa TASK-NNNNN`; accepted implementation
 with satisfied QA goes to authorized `/skill:land TASK-NNNNN`. Report pending hosted checks on the ready PR. QA INCOMPLETE
 names its prerequisite before QA resumes. Accepted A with administrative B awaiting final delivery proof stays
 Land-owned. Planning, unavailable evidence and human decisions keep their actual owner; no default Build
-recommendation overrides these routes or an explicit implementation-alone request. Full workflow/report binding
-remains TASK-00010 scope, not a capability installed by these routing instructions.
+recommendation overrides these routes or an explicit implementation-alone request. Use the
+[binding's evidence rules](agents/workflow-binding.md#match-the-handoff-before-advancing) before advancing.
 
 ## Hierarchy and ownership
 
@@ -138,12 +137,16 @@ The rest of the existing build still needs registry/dependency access; no hosted
 
 ## Bound target and required retirement
 
-Before reconciliation, pre-publication and final handoff bind the live GitHub default against Laravel's `develop`
-policy and existing subject PR using the resolved provider's `.pi/skills/land/scripts/bind-target.py` with target
-`--root`, `--policy develop` and existing `--pr`/`--head`. Retain the observation and use the bound base throughout;
-stale `origin/HEAD` is not authority. Default/policy/PR conflicts need explicit disposition, not silent retargeting.
+Before reconciliation, immediately before publication and at final handoff, follow **Bind the publication target**
+in `docs/engineering/LANDING.md` from the [resolved provider](agents/workflow-binding.md#resolve-the-target-and-capability).
+Run that provider's `bin/bind-land-target` from its checkout or by absolute path, with `--root` set to the exact
+selected Laravel Git checkout root and `--policy develop`. If a subject PR exists, also supply its exact own-PR
+URL as `--pr` and its intended head branch as `--head`. Keep the JSON observation in ignored delivery evidence
+and use the bound base throughout. The helper does not replace the exact own-PR, candidate OID and remote head
+checks in [delivery pre-submit](#delivery-pre-submit-and-final-handoff). Stale `origin/HEAD` is not authority;
+missing capability or default/policy/PR conflicts hold delivery for explicit resolution, not silent retargeting.
 
-Consume the provider's `docs/engineering/LANDING.md` cleanup-only intake, inventory/preservation, live-consumer,
+Consume the same provider's cleanup-only intake, inventory/preservation, live-consumer,
 Git/Docker retirement and postcondition/resume contract (TASK-00534 plus qualified TASK-00537), alongside Laravel's
 gates. Publication, document synchronization and eligible local retirement are separate required obligations;
 held resources mean incomplete cleanup. Verified merged cleanup-only needs no metadata correction PR or repeated
@@ -275,7 +278,9 @@ Records remain addressable: never renumber, flatten, or replace them with summar
 ## Branches and completion synchronization
 
 Use `feature/<description>` branches from `develop`; preserve established branches and never commit directly
-to `develop` or `main`. `.runs/<YYYY-MM-DD>-<slug>/` is ignored coordination scratch and must not be staged.
+to `develop` or `main`. `.runs/<YYYY-MM-DD>-<slug>/` is ignored coordination scratch. The
+[canonical evidence exceptions](agents/workflow-binding.md#resolve-canonical-evidence) live at the base worktree.
+Never stage `.runs/`.
 
 Before a commit or PR:
 
