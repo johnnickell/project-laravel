@@ -3,7 +3,7 @@ FROM node:24.22.1-bookworm-slim AS node
 # Git 2.56.1 fixes the November 2026 Git security advisories. Debian's older
 # packages are still affected; build the verified upstream release on the same
 # base as the runtime so its HTTPS helper uses compatible shared libraries.
-FROM php:8.5.12-cli-bookworm AS git-build
+FROM php:8.5.13-cli-bookworm AS git-build
 RUN apt-get update \
     && apt-get install --no-install-recommends --yes \
         build-essential ca-certificates curl libcurl4-openssl-dev libexpat1-dev \
@@ -18,7 +18,7 @@ RUN apt-get update \
         NO_RUST=YesPlease NO_GETTEXT=YesPlease NO_TCLTK=YesPlease USE_LIBPCRE2=YesPlease \
         DESTDIR=/opt/git install
 
-FROM php:8.5.12-cli-bookworm
+FROM php:8.5.13-cli-bookworm
 
 COPY --from=git-build /opt/git/usr/local/ /usr/local/
 

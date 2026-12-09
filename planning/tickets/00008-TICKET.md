@@ -2,7 +2,7 @@
 id: TICKET-00008
 epic: EPIC-00001
 title: Enforce Shared Application Permission Policy
-status: ready-for-agent
+status: done
 blocked_by: TICKET-00006
 ---
 
@@ -106,6 +106,9 @@ and Symfony HttpFoundation/HttpKernel 8.1.13. A scratch copy of the Laravel mani
 Composer 2.11.1 against Packagist, keeping the existing development requirements. The first solve needed Symfony
 DependencyInjection 8.1.13 to satisfy HttpKernel; it retained advisories on Config, Filesystem and YAML.
 Updating those three in the scratch lock gave a clean `composer audit --locked` at the time of the check.
+For TASK-00014, the maintainer subsequently approved PHP 8.5.13 for the CLI and FPM container pins only, to
+pick up the [PHP engine and FPM fixes](../tasks/00014-TASK.md#decisions-and-coordination). The other package
+versions in the approved baseline are unchanged.
 
 The scratch operation used `--no-install --no-scripts --no-plugins`; the repository manifest and lock did not
 change. This proves dependency resolution, not container compatibility or runtime support. Recheck current releases
@@ -117,11 +120,13 @@ Laravel Kernel. Do not add transitive packages as direct requirements just to re
 <!-- planning:children -->
 | ID | Title | Status | Parent | Blocked by |
 | --- | --- | --- | --- | --- |
-| [TASK-00014](../tasks/00014-TASK.md) | Enforce Shared Admission for Admin Session Operations | ready-for-agent | [TICKET-00008](00008-TICKET.md) | — |
+| [TASK-00014](../tasks/00014-TASK.md) | Enforce Shared Admission for Admin Session Operations | done | [TICKET-00008](00008-TICKET.md) | — |
 <!-- /planning:children -->
 
 ## Progress
 
 The trusted actor, Permissions and admission/target boundary are traced to the released contract. The maintainer accepted
-the clean-audit planning baseline and the single-TASK split. [TASK-00014](../tasks/00014-TASK.md) owns implementation.
-No packages were installed and no authorization implementation exists yet.
+the clean-audit planning baseline and the single-TASK split. [TASK-00014](../tasks/00014-TASK.md) records
+the independently accepted consumer implementation and its non-HTTP verification. This completes the sole TASK
+for this TICKET. Real PostgreSQL persistence and atomic audit remain with [TICKET-00009](00009-TICKET.md);
+actual serving Kernel, route ordering and response mapping remain with [TICKET-00010](00010-TICKET.md).
