@@ -56,6 +56,7 @@ services:
       POSTGRES_PASSWORD: local-development-only
     volumes:
       - postgres-data:/var/lib/postgresql/data
+      - postgres-data-guard:/run/fight/postgres-data-guard:ro
     healthcheck: &postgres-health
       test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 2s
@@ -84,3 +85,4 @@ networks:
 
 volumes:
   postgres-data:
+  postgres-data-guard:

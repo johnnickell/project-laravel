@@ -47,8 +47,11 @@ directory is mounted read-only so linked-worktree locators function without a me
 migrations or import data. The API connects to `postgres:5432/fight_dev` on the checkout-private network;
 there is no host database port or dependency on shared HTTPS. Use `./bin/runtime docker compose ps` to check
 health. The checkout-owned `postgres-data` volume (named `<compose-project>_postgres-data`) retains development
-data on ordinary down/up. While trialing this change in a worktree, run down **from that checkout** with its
-absolute selector: older revisions' worktree `down` removes volumes even without `--retire`.
+data on ordinary down/up. PostgreSQL also mounts an empty `postgres-data-guard` volume read-only. Older
+callers that automatically remove worktree volumes refuse when they find this guard; run the updated `down`
+from the selected worktree with its absolute selector in that case. On a worktree from the earlier PostgreSQL
+trial, run the updated `up` first to attach the guard to the existing data volume without copying or replacing
+that data. Do not run an older canonical `down` for an unprotected trial checkout.
 
 ```text
 One checkout-private Compose network (neither database publishes a host port)
@@ -77,7 +80,10 @@ Use `Tests\Support\DisposablePostgres::connect($app)` with a bootstrapped testin
 `TEST_DB_HOST=postgres-test TEST_DB_DATABASE=fight_test`. Use the returned Laravel connection for all fixture SQL,
 including setup and teardown. The helper checks the environment, allowed host and database before opening a
 connection, then checks the live database, login and server marker before returning it. It does not consult the
-app's default connection or `DB_URL`. The existing SQLite test lane stays unchanged; it is not PostgreSQL evidence.
+app's default connection or `DB_URL`. When Laravel boots in `testing`, including through Artisan `--env=testing`,
+the configured connections are limited to in-memory SQLite even if the API container or a config cache supplies
+development settings. The explicit helper builds its connection separately. Do not reuse a cache generated in
+`testing` for non-test commands. The existing SQLite test lane stays unchanged; it is not PostgreSQL evidence.
 
 For a standalone identity check before fixture disposal, use the following commands from that same checkout.
 A rejected target never reaches the stop command:
@@ -102,8 +108,9 @@ Docker's ordinary shared builder retains downloaded layers and build cache acros
 never runs a machine-wide prune, clears a shared builder or force-removes an immutable image ID. Ordinary down
 removes project containers and private networks, retaining named development volumes and images. Only explicit
 worktree retirement (`./bin/down --worktree PATH --retire`, used by `finish`) also removes qualified task
-image tags and named volumes. Main data, shared images (including the PostgreSQL base image), unknown resources
-and resources with foreign consumers are not disposable. Guard checks include stopped containers.
+image tags and named volumes. Retirement removes the PostgreSQL guard last among volumes, so legacy callers
+continue to refuse until the data volume is gone. Main data, shared images (including the PostgreSQL base image),
+unknown resources and resources with foreign consumers are not disposable. Guard checks include stopped containers.
 
 A normal `bin/build` first runs offline planning validation freshly. The checkout-local `var/build.json` points
 to the original successful full-gate receipt and log under ignored `.runs/build/`. Reuse requires identical
@@ -149,8 +156,12 @@ The outcome must survive outside disposable source. Finish invokes down first an
 ref and published OID. The shared guarded remover then requires clean tracked/untracked source, no active source consumers and no filesystem protections.
 All ignored files inside the delivered task checkout are disposable, including dependency installs and
 build output. Save anything needed for delivery in the PR or surviving outcome before running finish. It rechecks effective
-pre/post-remove hooks in both canonical and target contexts. Only absent hooks or the exact repository hook
-in `.config/wt.toml` are admitted; unknown/user/changed hooks retain source without suppressing Docker down.
+pre/post-remove hooks in both canonical and target contexts. The exact hook in `.config/wt.toml` calls plain
+canonical `down` as a final runtime check; it does not request retirement. If the canonical checkout still uses
+the older down implementation, its initial teardown refuses guarded data. After delivery authority and proof are
+established, run `./bin/down --worktree "$PWD" --retire` from the updated task checkout first, then run the guarded
+`finish` from canonical. The hook then finds no data to retire. Only absent hooks or the exact repository hook
+are admitted; unknown/user/changed hooks retain source without suppressing Docker down.
 Native per-invocation consent never persists trust or skips a hook. A canonical checkout missing the supported
 `bin/down` must adopt it through normal delivery before removal; do not patch an active main checkout to
 circumvent that hold.

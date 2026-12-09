@@ -10,6 +10,9 @@ from .preparation import resolve
 from .resources import Hold, native_ids, query, registrations, require, run, text, write_private
 
 
+POSTGRES_DATA_GUARD = 'postgres-data-guard'
+
+
 def configuration(root):
     return json.loads((root / 'etc/local-tooling.json').read_text())
 
@@ -85,8 +88,11 @@ def compose(root, selector=None, main=False):
         if model.get(group):
             override.append(group + ':')
             for name in model[group]:
+                # Older down callers must refuse before they can sweep PostgreSQL data.
+                owner = ('io.fight.protected-checkout' if group == 'volumes' and name == POSTGRES_DATA_GUARD
+                         else 'io.fight.checkout')
                 override += ['  ' + name + ':', '    name: ' + json.dumps(project + '_' + name),
-                             '    labels: ' + json.dumps({'io.fight.checkout': str(checkout)})]
+                             '    labels: ' + json.dumps({owner: str(checkout)})]
     state = safe / 'var/worktrees' / project
     require(state.resolve() == state, 'Runtime configuration alias refused')
     write_private(state / 'override.yaml', '\n'.join(override) + '\n')
@@ -120,11 +126,23 @@ def guard(root, checkout, project):
         require(all(Path(m['Source']).resolve() == checkout for m in container['Mounts']
                     if m['Type'] == 'bind' and m['Destination'] == '/app'), 'Project container mounts another checkout')
         owned.add(container['Id'])
+    marker = project + '_' + POSTGRES_DATA_GUARD
     for kind in ('volumes', 'networks'):
-        for resource in native_ids(root, kind, project):
+        resources = native_ids(root, kind, project)
+        if kind == 'volumes' and marker not in resources:
+            require(marker not in text(['docker', 'volume', 'ls', '-q', '--filter', 'name=^' + marker + '$'],
+                                       root).splitlines(), 'Foreign PostgreSQL data guard; retain it')
+        for resource in resources:
             value = query(['docker', kind[:-1], 'inspect', resource], root)[0]
-            require((value.get('Labels') or {}).get('io.fight.checkout') == str(checkout),
-                    'Unknown/foreign project ' + kind + '; retain it')
+            labels = value.get('Labels') or {}
+            if kind == 'volumes' and resource == marker:
+                require(labels.get('com.docker.compose.volume') == POSTGRES_DATA_GUARD and
+                        labels.get('io.fight.protected-checkout') == str(checkout) and
+                        'io.fight.checkout' not in labels and value.get('Driver') == 'local' and
+                        not value.get('Options'), 'Unknown PostgreSQL data guard; retain it')
+            else:
+                require(labels.get('io.fight.checkout') == str(checkout),
+                        'Unknown/foreign project ' + kind + '; retain it')
             if kind == 'volumes':
                 require(not any(c['Id'] not in owned and any(m.get('Name') == value['Name']
                         for m in c['Mounts']) for c in containers), 'Volume has a foreign/stopped consumer')
@@ -175,7 +193,9 @@ def down(root, selector=None, retire=False):
     for kind in ('networks', 'volumes'):
         if kind == 'volumes' and not retire:
             continue
-        for resource in native_ids(safe, kind, project):
+        # Keep the legacy refusal in place until every owned data volume is gone.
+        marker = project + '_' + POSTGRES_DATA_GUARD
+        for resource in sorted(native_ids(safe, kind, project), key=lambda name: name == marker):
             guard(safe, checkout, project)
             run(['docker', kind[:-1], 'rm', resource], safe)
     for kind in ('containers', 'networks', 'volumes'):
