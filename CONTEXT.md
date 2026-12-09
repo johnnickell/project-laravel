@@ -52,7 +52,7 @@ Normal human merge no longer requires a routine cleanup request. Closed-unmerged
 handoffs remain blocking. Local [delivery pre-submit](planning/CONVENTIONS.md#delivery-pre-submit-and-final-handoff)
 requires Land to reconcile affected authored handoffs as well as generated views; human merge remains separate.
 These safeguards do not complete broader workflow adoption or change acceptance/hosted-proof requirements.
-The remaining adoption requirements split is approved in
+The approved adoption requirements split is recorded in
 [TICKET-00013](planning/tickets/00013-TICKET.md) (workflow/evidence binding) and
 [TICKET-00014](planning/tickets/00014-TICKET.md) (prospective closeout). Their concrete conventions are accepted;
 TICKET-00013's complete plan is approved in [TASK-00009](planning/tasks/00009-TASK.md) (naming migration) and
@@ -67,6 +67,9 @@ is recorded; PR #18 merged into develop at `8b372b3` and its published head/merg
 retained in TASK-00009's delivery reconciliation. Its ended marker is retired. The
 [Laravel workflow binding](planning/agents/workflow-binding.md) delivered by TASK-00010 maps shared workflows
 and evidence to this repository and completes TICKET-00013. The owning TASK records acceptance.
-TASK-00011 separately owns the general closeout rollout.
+[TASK-00011](planning/tasks/00011-TASK.md) completes TICKET-00014's separate
+[prospective closeout policy](planning/CONVENTIONS.md#prospective-acceptance-and-closeout) for explicit TASK
+adopters. The owning TASK records acceptance separately from delivery; the broader API/SPA scope remains
+unimplemented by this slice.
 The existing lifecycle and gates remain authoritative until approved replacements land. No provider change, harness enrollment or
 global installation is implied.

@@ -22,9 +22,7 @@ substitute a requirements TICKET for an approved implementation TASK.
 
 The maintainer approved broad Agent OS adoption with Laravel-native exceptions in
 [EPIC-00001's amendment](../epics/00001-EPIC.md#approved-broad-adoption-amendment--2026-10-24).
-The workflow/evidence binding scope in [TICKET-00013](../tickets/00013-TICKET.md) is complete. The separate
-prospective closeout rollout under [TICKET-00014](../tickets/00014-TICKET.md) has one approved TASK,
-[TASK-00011](00011-TASK.md), with no TASK blockers. Use the
+Use the
 [Laravel workflow binding](../agents/workflow-binding.md) and [implementation routing](../CONVENTIONS.md#implementation-routing)
 for capability resolution, recommendations and authority limits. The API/SPA Wayfinder is closed; requirements reconciliation and decomposition are separate
 from current TASK execution.
@@ -39,7 +37,7 @@ execution still follows the ready order below.
 See the [Roadmap](../ROADMAP.md) for the current planning handoff. Standalone TASK-00012 delivered the independently
 accepted port of Fight Common's merged/integrated delivery resolution and evidence-preserving reconciliation,
 with behavioral QA PASS. Its completion checkpoint preserves provenance; publication and merge remain separate.
-This historical tooling checkpoint does not implement the broader binding/closeout rollout. Its delivery queue
+This historical tooling checkpoint did not implement the separate binding or prospective closeout policies. Its delivery queue
 and reconciliation duties are retired under [publication closeout](../CONVENTIONS.md#publication-closeout).
 Current execution is derived below; acceptance/publication checkpoints remain historical evidence in owning records.
 
@@ -47,7 +45,7 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | needs-info | — |
-| Active Work | [TASK-00011](00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | in-progress | — |
+| Ready Frontier | [TASK-00014](00014-TASK.md) | Enforce Shared Admission for Admin Session Operations | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Wayfinder Review
@@ -59,9 +57,7 @@ is closed. [WF-009](../wayfinder/tickets/WF-009-capability-spine-handoff.md) han
 <!-- planning:tasks -->
 ## Active Work
 
-| Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
-| --- | --- | --- | --- | --- | --- | --- |
-| 3 | [TASK-00011](00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | [TICKET-00014](../tickets/00014-TICKET.md) | in-progress | — | — |
+No TASKs.
 
 ## Ready Frontier
 
@@ -111,6 +107,7 @@ No TASKs.
 | 1 | [TASK-00009](00009-TASK.md) | Adopt Agent OS Planning Identities | [TICKET-00013](../tickets/00013-TICKET.md) | done | — | https://github.com/johnnickell/project-laravel/pull/18 |
 | 1 | [TASK-00012](00012-TASK.md) | Resolve Integrated Delivery Handoffs Without Cleanup Requests | — | done | — | https://github.com/johnnickell/project-laravel/pull/19 |
 | 2 | [TASK-00010](00010-TASK.md) | Bind Laravel Workflows and Canonical Evidence | [TICKET-00013](../tickets/00013-TICKET.md) | done | [TASK-00009](00009-TASK.md) | https://github.com/johnnickell/project-laravel/pull/35 |
+| 3 | [TASK-00011](00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | [TICKET-00014](../tickets/00014-TICKET.md) | done | — | https://github.com/johnnickell/project-laravel/pull/36 |
 | — | [TASK-00002](00002-TASK.md) | Establish the Canonical Full-Stack Laravel Starter Foundation | [TICKET-00001](../tickets/00001-TICKET.md) | done | — | — |
 | — | [TASK-00003](00003-TASK.md) | Adopt Fight Common 1.2 | [TICKET-00002](../tickets/00002-TICKET.md) | done | — | — |
 | — | [TASK-00004](00004-TASK.md) | Establish the Canonical Laravel Pre-Submit Quality Gate | [TICKET-00004](../tickets/00004-TICKET.md) | done | — | https://github.com/johnnickell/project-laravel/pull/7 |
