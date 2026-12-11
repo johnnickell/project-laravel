@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Adapter\AccessControl\Http\BearerAuthentication;
+use App\Adapter\Http\Authentication\Api\V1\BearerAuthentication;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;

@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Adapter\AccessControl\AdminSessions;
-use App\Adapter\AccessControl\Http\AdminSessionInput;
-use App\Adapter\AccessControl\Http\AdminSessionRequestAdmission;
-use App\Adapter\AccessControl\Http\ListAdminSessionsAction;
-use App\Adapter\AccessControl\Http\ListAdminSessionsResponder;
-use App\Adapter\AccessControl\Http\RevokeAdminSessionAction;
-use App\Adapter\AccessControl\Http\RevokeAdminSessionResponder;
-use App\Adapter\AccessControl\Http\ValidateRevocationReason;
-use App\Application\AccessControl\AdminSessionAdmission;
+use App\Adapter\Http\Action\Api\V1\Users\Sessions\ListAdminSessionsAction;
+use App\Adapter\Http\Action\Api\V1\Users\Sessions\RevokeAdminSessionAction;
+use App\Adapter\Http\Input\Api\V1\Users\Sessions\AdminSessionInput;
+use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\AdminSessionRequestAdmission;
+use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\ValidateRevocationReason;
+use App\Adapter\Http\Responder\Api\V1\Users\Sessions\ListAdminSessionsResponder;
+use App\Adapter\Http\Responder\Api\V1\Users\Sessions\RevokeAdminSessionResponder;
+use App\Adapter\Services\AdminSessions;
+use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
 use Fight\AccessControl\Application\AccessControl\Authorization\Admission\PermissionAdmission;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Command\RevokeSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\ListActiveSessions;

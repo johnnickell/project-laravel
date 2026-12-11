@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
-use App\Adapter\AccessControl\AdminSessions;
-use App\Adapter\AccessControl\Http\AdminSessionRequestAdmission;
-use App\Application\AccessControl\AdminSessionAdmission;
+use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\AdminSessionRequestAdmission;
+use App\Adapter\Services\AdminSessions;
+use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
 use Closure;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
