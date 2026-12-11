@@ -21,9 +21,9 @@ consistent authentication, authorization, validation, CQRS dispatch, and JSend r
 - Global and route middleware ordering for trusted proxies/hosts, CORS/Origin, content negotiation, request IDs,
   authentication, throttling, validation, authorization, transaction scope, and exception handling.
 - Named `/api/v1` routes matching the published shared account contract and container-resolved single-action handlers. Each operation pairs an
-  invokable Action with its named Responder, including `InvitePendingUserAction` →
-  `InvitePendingUserResponder`; Actions translate transport input into package commands/queries and Responders
-  alone own HTTP presentation.
+  Action with its named Responder, including `InvitePendingUserAction` → `InvitePendingUserResponder`.
+  The serving route explicitly registers `[Action::class, 'handle']`, not an implicit `__invoke()`;
+  `handle()` translates validated input for package commands/queries and the paired `respond()` owns HTTP presentation.
 - Form Request or equivalent validation conventions, authorization policy/gate boundaries, resource lookup
   order that avoids information leaks, idempotency where required, and conflict semantics.
 - Central exception-to-JSend mapping for validation, unauthenticated, forbidden, missing resource, conflict,
@@ -47,7 +47,7 @@ consistent authentication, authorization, validation, CQRS dispatch, and JSend r
 
 ## References
 
-- [Laravel controllers and single-action handlers](https://laravel.com/framework/docs/13.x/controllers)
+- [Laravel controllers and route registration](https://laravel.com/docs/13.x/controllers)
 
 ## Resolution boundary
 
@@ -81,7 +81,8 @@ mutation checks and never serialize application permission checks with a request
   installation alone is not integration. Reuse one application policy for alternate callers and keep target checks
   separate from the presence of a Permission. Do not treat a post-binding check as proof of early denial.
 - Keep trusted host/proxy configuration, safe correlation, and centralized no-store JSON/JSend handling around the
-  API. Named Actions translate input and invoke the existing package boundary; named Responders own HTTP shape.
+  API. Register each serving route as `[Action::class, 'handle']`. The named Action's `handle()` translates input
+  and invokes the existing package boundary; the paired named Responder's `respond()` owns HTTP presentation.
   Verify exact client-consumed headers, safe 401/403/409 behavior, and handling of an uncertain committed result.
 
 ### Accepted: signing key rotation

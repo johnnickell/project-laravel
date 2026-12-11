@@ -18,7 +18,9 @@ use Fight\Common\Domain\Repository\Pagination;
 use Fight\Common\Domain\Repository\ResultSet;
 use SensitiveParameter;
 
-/** Trusted in-process entry. The composed authentication provider, not the call payload, supplies identity. */
+/**
+ * Trusted in-process entry. The composed authentication provider, not the call payload, supplies identity.
+ */
 final readonly class AdminSessions
 {
     public function __construct(
@@ -27,8 +29,9 @@ final readonly class AdminSessions
         private Clock $clock,
         private TransactionalUnitOfWork $transaction,
         private EventDispatcher $events,
-        private AuditEvidenceRepository $audit,
-    ) {}
+        private AuditEvidenceRepository $audit
+    ) {
+    }
 
     /** @return ResultSet<SessionView> */
     public function list(UserId $target, Pagination $page): ResultSet
@@ -47,7 +50,7 @@ final readonly class AdminSessions
             $this->audit,
             $target,
             $session,
-            $reason,
+            $reason
         );
     }
 }

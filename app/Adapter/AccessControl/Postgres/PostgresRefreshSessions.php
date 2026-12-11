@@ -27,7 +27,9 @@ final readonly class PostgresRefreshSessions implements RefreshSessionRepository
                       and history_ordinal is not null order by history_ordinal)) as history
         SQL;
 
-    public function __construct(private Connection $connection) {}
+    public function __construct(private Connection $connection)
+    {
+    }
 
     public function getById(RefreshSessionId $id): ?RefreshSession
     {
@@ -63,7 +65,7 @@ final readonly class PostgresRefreshSessions implements RefreshSessionRepository
             $instant,
             $instant,
             $pagination->perPage(),
-            $pagination->offset(),
+            $pagination->offset()
         ]);
         $sessions = ArrayList::of(RefreshSession::class);
         foreach ($rows as $row) {
@@ -94,11 +96,6 @@ final readonly class PostgresRefreshSessions implements RefreshSessionRepository
             ->update(['revoked' => true, 'revision' => $replacement->getRevision()]) === 1;
     }
 
-    private function records(): Builder
-    {
-        return $this->connection->table('access_refresh_sessions as s')->useWritePdo()->select('s.*')->selectRaw(self::DIGESTS);
-    }
-
     private static function hydrateOne(?stdClass $row): ?RefreshSession
     {
         return $row === null ? null : self::hydrate($row);
@@ -106,6 +103,11 @@ final readonly class PostgresRefreshSessions implements RefreshSessionRepository
 
     private static function hydrate(stdClass $row): RefreshSession
     {
-        return StoredRefreshSession::hydrate((new RefreshSessionRecord)->setRawAttributes((array) $row));
+        return StoredRefreshSession::hydrate(new RefreshSessionRecord()->setRawAttributes((array) $row));
+    }
+
+    private function records(): Builder
+    {
+        return $this->connection->table('access_refresh_sessions as s')->useWritePdo()->select('s.*')->selectRaw(self::DIGESTS);
     }
 }

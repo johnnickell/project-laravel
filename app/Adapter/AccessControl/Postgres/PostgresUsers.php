@@ -17,7 +17,9 @@ use LogicException;
 
 final readonly class PostgresUsers implements UserRepository
 {
-    public function __construct(private Connection $connection) {}
+    public function __construct(private Connection $connection)
+    {
+    }
 
     public function getById(UserId $id): ?User
     {
@@ -27,15 +29,6 @@ final readonly class PostgresUsers implements UserRepository
     public function getByEmail(EmailAddress $email): ?User
     {
         return $this->find('canonical_email', $email->canonical());
-    }
-
-    private function find(string $field, string $value): ?User
-    {
-        $row = $this->connection->table('access_users as u')->useWritePdo()->select('u.*')->selectRaw(
-            'to_json(array(select role_id from access_user_roles where user_id = u.id order by role_id)) as role_ids',
-        )->where($field, $value)->first();
-
-        return $row === null ? null : StoredUser::hydrate((new UserRecord)->setRawAttributes((array) $row));
     }
 
     public function hasRoleAssignment(RoleId $roleId): never
@@ -107,5 +100,14 @@ final readonly class PostgresUsers implements UserRepository
     public function addWithRoleAssignments(User $user, array $expectedRoles): never
     {
         throw new LogicException('Operation is not supported by admin session authority.');
+    }
+
+    private function find(string $field, string $value): ?User
+    {
+        $row = $this->connection->table('access_users as u')->useWritePdo()->select('u.*')->selectRaw(
+            'to_json(array(select role_id from access_user_roles where user_id = u.id order by role_id)) as role_ids'
+        )->where($field, $value)->first();
+
+        return $row === null ? null : StoredUser::hydrate(new UserRecord()->setRawAttributes((array) $row));
     }
 }

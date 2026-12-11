@@ -81,7 +81,7 @@ final class AdminSessionPersistenceTest extends TestCase
         }
         $migration = require __DIR__.'/../../database/migrations/2026_09_01_000001_create_access_control_authority.php';
         $migration->up($this->primary);
-        (new AdminSessionAuthoritySeeder)->run($this->primary);
+        new AdminSessionAuthoritySeeder()->run($this->primary);
         $this->now = new DateTimeImmutable('2026-10-24T12:00:00.123456+00:00');
         $this->role = new PostgresRoles($this->primary)->getByName(RoleName::fromString(Role::SUPER_ADMIN_NAME));
         $this->actor = $this->user('actor', admin: true);
@@ -152,11 +152,11 @@ final class AdminSessionPersistenceTest extends TestCase
         $before = PHP_INT_MAX - 1;
         $id = $this->seedSession($this->target);
         $this->primary->table('access_users')->where('id', $this->actor->toString())->update([
-            'authentication_version' => $version,
+            'authentication_version'            => $version,
             'authentication_authority_revision' => $version - 1,
             'authorization_assignment_revision' => $version - 2,
             'email_change_reservation_revision' => $version - 3,
-            'canonical_email_revision' => $version - 4,
+            'canonical_email_revision'          => $version - 4
         ]);
         $this->primary->table('access_refresh_sessions')->where('id', $this->actorSession->toString())
             ->update(['authentication_version' => $version]);
@@ -164,7 +164,7 @@ final class AdminSessionPersistenceTest extends TestCase
         $user = new PostgresUsers($this->other)->getById($this->actor);
         self::assertSame([$version, $version - 1, $version - 2, $version - 3, $version - 4], [
             $user->getAuthenticationVersion(), $user->getAuthenticationAuthorityRevision(), $user->getAuthorizationAssignmentRevision(),
-            $user->getEmailChangeReservationRevision(), $user->getCanonicalEmailRevision(),
+            $user->getEmailChangeReservationRevision(), $user->getCanonicalEmailRevision()
         ]);
         $sessions = new PostgresRefreshSessions($this->other);
         self::assertSame($version, $sessions->getById($this->actorSession)->getAuthenticationVersion());
@@ -382,7 +382,7 @@ final class AdminSessionPersistenceTest extends TestCase
         $auth->method('getAuthenticationContext')->willReturn(new AuthenticationContext($this->actor, $this->actorSession, $claimedVersion));
         $clock = self::createStub(Clock::class);
         $clock->method('now')->willReturn($this->now);
-        $events = new SimpleEventDispatcher;
+        $events = new SimpleEventDispatcher();
         $events->addHandler(ClassName::underscore(AllEvents::class), function (EventMessage $message) use ($connection, $failPublication): void {
             $event = $message->payload();
             self::assertInstanceOf(RefreshSessionRevoked::class, $event);
@@ -419,10 +419,10 @@ final class AdminSessionPersistenceTest extends TestCase
         self::assertSame(['session_id' => $id->toString(), 'before' => $before, 'after' => $after, 'reason' => $reason], $evidence->getFacts()->toArray());
         self::assertCount(1, $this->events);
         self::assertSame([
-            'actor_id' => $this->actor->toString(),
-            'user_id' => $this->target->toString(),
+            'actor_id'           => $this->actor->toString(),
+            'user_id'            => $this->target->toString(),
             'refresh_session_id' => $id->toString(),
-            'revoked_at' => $this->now->format(DATE_ATOM),
+            'revoked_at'         => $this->now->format(DATE_ATOM)
         ], $this->events[0]->toArray());
     }
 
@@ -442,18 +442,18 @@ final class AdminSessionPersistenceTest extends TestCase
     {
         $id = UserId::generate();
         $this->primary->table('access_users')->insert([
-            'id' => $id->toString(),
-            'email' => $name.'@example.test',
-            'state' => UserState::ACTIVE->value,
-            'password_hash' => password_hash(bin2hex(random_bytes(16)), PASSWORD_BCRYPT, ['cost' => 4]),
-            'pending_email' => 'pending-'.$name.'@example.test',
-            'authentication_version' => 3,
+            'id'                                => $id->toString(),
+            'email'                             => $name.'@example.test',
+            'state'                             => UserState::ACTIVE->value,
+            'password_hash'                     => password_hash(bin2hex(random_bytes(16)), PASSWORD_BCRYPT, ['cost' => 4]),
+            'pending_email'                     => 'pending-'.$name.'@example.test',
+            'authentication_version'            => 3,
             'authentication_authority_revision' => 4,
             'authorization_assignment_revision' => 5,
             'email_change_reservation_revision' => 6,
-            'canonical_email_revision' => 7,
-            'created_at' => $this->now->format('Y-m-d H:i:s.uP'),
-            'updated_at' => $this->now->modify('+1 second')->format('Y-m-d H:i:s.uP'),
+            'canonical_email_revision'          => 7,
+            'created_at'                        => $this->now->format('Y-m-d H:i:s.uP'),
+            'updated_at'                        => $this->now->modify('+1 second')->format('Y-m-d H:i:s.uP')
         ]);
         if ($admin) {
             $this->primary->table('access_user_roles')->insert(['user_id' => $id->toString(), 'role_id' => $this->role->getId()->toString()]);
@@ -469,17 +469,17 @@ final class AdminSessionPersistenceTest extends TestCase
         $created = $this->now->modify('-1 hour')->format('Y-m-d H:i:s.uP');
         $rotated = $history === [] ? null : $this->now->format('Y-m-d H:i:s.uP');
         $this->primary->table('access_refresh_sessions')->insert([
-            'id' => $id->toString(),
-            'user_id' => $owner->toString(),
-            'created_at' => $created,
-            'last_activity_at' => $rotated ?? $created,
-            'rotated_at' => $rotated,
-            'idle_expires_at' => $this->now->modify($expired ? '+0 seconds' : '+1 day')->format('Y-m-d H:i:s.uP'),
-            'absolute_expires_at' => $this->now->modify('+2 days')->format('Y-m-d H:i:s.uP'),
+            'id'                     => $id->toString(),
+            'user_id'                => $owner->toString(),
+            'created_at'             => $created,
+            'last_activity_at'       => $rotated ?? $created,
+            'rotated_at'             => $rotated,
+            'idle_expires_at'        => $this->now->modify($expired ? '+0 seconds' : '+1 day')->format('Y-m-d H:i:s.uP'),
+            'absolute_expires_at'    => $this->now->modify('+2 days')->format('Y-m-d H:i:s.uP'),
             'authentication_version' => 3,
-            'remembered' => true,
-            'revoked' => $revoked,
-            'revision' => count($history),
+            'remembered'             => true,
+            'revoked'                => $revoked,
+            'revision'               => count($history)
         ]);
         $this->primary->table('access_session_digests')->insert(['session_id' => $id->toString(), 'digest' => ($credential ?? self::credential())->digest()]);
         foreach ($history as $ordinal => $used) {

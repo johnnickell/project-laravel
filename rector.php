@@ -11,7 +11,7 @@ return RectorConfig::configure()
         __DIR__.'/database',
         __DIR__.'/routes',
         __DIR__.'/scripts',
-        __DIR__.'/tests',
+        __DIR__.'/tests'
     ])
     ->withPhpSets(php85: true)
     ->withImportNames(removeUnusedImports: true)

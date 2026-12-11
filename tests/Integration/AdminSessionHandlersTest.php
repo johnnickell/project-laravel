@@ -37,9 +37,9 @@ final class AdminSessionHandlersTest extends TestCase
                 $fixture->grant();
 
                 return $work();
-            }),
+            })
         );
-        $events = new SimpleEventDispatcher;
+        $events = new SimpleEventDispatcher();
         $observed = [];
         $events->addHandler(ClassName::underscore(AllEvents::class), static function (EventMessage $event) use (&$observed): void {
             self::assertSame(0, DB::transactionLevel());
@@ -62,10 +62,10 @@ final class AdminSessionHandlersTest extends TestCase
         self::assertCount(1, $observed);
         self::assertInstanceOf(RefreshSessionRevoked::class, $observed[0]);
         self::assertSame([
-            'actor_id' => $actor->getId()->toString(),
-            'user_id' => $target->getId()->toString(),
+            'actor_id'           => $actor->getId()->toString(),
+            'user_id'            => $target->getId()->toString(),
             'refresh_session_id' => $session->getId()->toString(),
-            'revoked_at' => $fixture->now->format(DATE_ATOM),
+            'revoked_at'         => $fixture->now->format(DATE_ATOM)
         ], $observed[0]->toArray());
 
         $secondTarget = $fixture->user('other-target');

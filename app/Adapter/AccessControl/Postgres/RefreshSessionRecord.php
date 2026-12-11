@@ -26,26 +26,22 @@ final class RefreshSessionRecord extends Model
 {
     #[Override]
     public $incrementing = false;
-
     #[Override]
     public $timestamps = false;
 
     #[Override]
     protected $keyType = 'string';
-
     #[Override]
     protected $table = 'access_refresh_sessions';
-
     #[Override]
     protected $hidden = ['digest', 'history'];
-
     /** @var array<string, string> */
     #[Override]
     protected $casts = [
-        'history' => 'array',
+        'history'                => 'array',
         'authentication_version' => 'integer',
-        'remembered' => 'boolean',
-        'revision' => 'integer',
-        'revoked' => 'boolean',
+        'remembered'             => 'boolean',
+        'revision'               => 'integer',
+        'revoked'                => 'boolean'
     ];
 }

@@ -21,7 +21,7 @@ final class StoredPermission extends Permission
             PermissionTier::from($row->tier),
             $row->managed,
             new DateTimeImmutable($row->created_at),
-            new DateTimeImmutable($row->updated_at),
+            new DateTimeImmutable($row->updated_at)
         );
     }
 }

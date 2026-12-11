@@ -15,7 +15,9 @@ use stdClass;
 
 final readonly class PostgresPermissions implements PermissionRepository
 {
-    public function __construct(private Connection $connection) {}
+    public function __construct(private Connection $connection)
+    {
+    }
 
     public function getById(PermissionId $id): ?Permission
     {
@@ -29,7 +31,9 @@ final readonly class PostgresPermissions implements PermissionRepository
         return $row === null ? null : self::hydrate($row);
     }
 
-    /** @param list<PermissionId> $ids
+    /**
+     * @param  list<PermissionId>  $ids
+     *
      * @return list<Permission>
      */
     public function getByIds(array $ids): array
@@ -37,11 +41,6 @@ final readonly class PostgresPermissions implements PermissionRepository
         return $this->connection->table('access_permissions')->useWritePdo()
             ->whereIn('id', array_map(static fn (PermissionId $id): string => $id->toString(), $ids))
             ->get()->map(self::hydrate(...))->values()->all();
-    }
-
-    private static function hydrate(stdClass $row): Permission
-    {
-        return StoredPermission::hydrate((new PermissionRecord)->setRawAttributes((array) $row));
     }
 
     public function add(Permission $permission): never
@@ -72,5 +71,10 @@ final readonly class PostgresPermissions implements PermissionRepository
     public function remove(Permission $permission): never
     {
         throw new LogicException('Operation is not supported by admin session authority.');
+    }
+
+    private static function hydrate(stdClass $row): Permission
+    {
+        return StoredPermission::hydrate(new PermissionRecord()->setRawAttributes((array) $row));
     }
 }

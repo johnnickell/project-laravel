@@ -17,7 +17,9 @@ use LogicException;
 /** @internal Repository view for the real revoke handler's transaction. */
 final readonly class AdminRevocationSessions implements RefreshSessionRepository
 {
-    public function __construct(private RefreshSessionRepository $sessions, private UserId $actor) {}
+    public function __construct(private RefreshSessionRepository $sessions, private UserId $actor)
+    {
+    }
 
     public function getById(RefreshSessionId $id): ?RefreshSession
     {

@@ -20,7 +20,9 @@ use stdClass;
 
 final readonly class PostgresRoles implements RoleRepository
 {
-    public function __construct(private Connection $connection) {}
+    public function __construct(private Connection $connection)
+    {
+    }
 
     public function getById(RoleId $id): ?Role
     {
@@ -34,35 +36,15 @@ final readonly class PostgresRoles implements RoleRepository
         return $row === null ? null : self::hydrate($row);
     }
 
-    /** @param list<RoleId> $ids
+    /**
+     * @param  list<RoleId>  $ids
+     *
      * @return list<Role>
      */
     public function getByIds(array $ids): array
     {
         return $this->records()->whereIn('id', array_map(static fn (RoleId $id): string => $id->toString(), $ids))
             ->get()->map(self::hydrate(...))->values()->all();
-    }
-
-    private function records(): Builder
-    {
-        return $this->connection->table('access_roles as r')->useWritePdo()->select('r.*')->selectRaw(
-            'to_json(array(select permission_id from access_role_permissions where role_id = r.id order by permission_id)) as permission_ids',
-        );
-    }
-
-    private static function hydrate(stdClass $data): Role
-    {
-        $row = (new RoleRecord)->setRawAttributes((array) $data);
-
-        return Role::reconstitute(
-            RoleId::fromString($row->id),
-            RoleName::fromString($row->name),
-            array_map(PermissionId::fromString(...), $row->permission_ids),
-            $row->managed,
-            new DateTimeImmutable($row->created_at),
-            new DateTimeImmutable($row->updated_at),
-            RoleRevision::fromString($row->incarnation.':'.$row->revision),
-        );
     }
 
     public function add(Role $role): never
@@ -108,5 +90,27 @@ final readonly class PostgresRoles implements RoleRepository
     public function remove(Role $role): never
     {
         throw new LogicException('Operation is not supported by admin session authority.');
+    }
+
+    private static function hydrate(stdClass $data): Role
+    {
+        $row = new RoleRecord()->setRawAttributes((array) $data);
+
+        return Role::reconstitute(
+            RoleId::fromString($row->id),
+            RoleName::fromString($row->name),
+            array_map(PermissionId::fromString(...), $row->permission_ids),
+            $row->managed,
+            new DateTimeImmutable($row->created_at),
+            new DateTimeImmutable($row->updated_at),
+            RoleRevision::fromString($row->incarnation.':'.$row->revision)
+        );
+    }
+
+    private function records(): Builder
+    {
+        return $this->connection->table('access_roles as r')->useWritePdo()->select('r.*')->selectRaw(
+            'to_json(array(select permission_id from access_role_permissions where role_id = r.id order by permission_id)) as permission_ids'
+        );
     }
 }

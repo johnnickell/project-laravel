@@ -19,19 +19,16 @@ final class PermissionRecord extends Model
 {
     #[Override]
     public $incrementing = false;
-
     #[Override]
     public $timestamps = false;
 
     #[Override]
     protected $keyType = 'string';
-
     #[Override]
     protected $table = 'access_permissions';
-
     /** @var array<string, string> */
     #[Override]
     protected $casts = [
-        'managed' => 'boolean',
+        'managed' => 'boolean'
     ];
 }

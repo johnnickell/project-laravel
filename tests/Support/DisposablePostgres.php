@@ -21,15 +21,15 @@ final class DisposablePostgres
 
         // Do not inherit the default connection, DB_URL, credentials or cached database config.
         $connection = $app->make(DatabaseManager::class)->build([
-            'name' => $name,
-            'driver' => 'pgsql',
-            'host' => $host,
-            'port' => 5432,
+            'name'     => $name,
+            'driver'   => 'pgsql',
+            'host'     => $host,
+            'port'     => 5432,
             'database' => $database,
             'username' => 'fight_test',
             'password' => 'local-disposable-test-only',
-            'charset' => 'utf8',
-            'prefix' => '',
+            'charset'  => 'utf8',
+            'prefix'   => ''
         ]);
         $identity = $connection->selectOne("select current_database() as db, current_user as username, current_setting('cluster_name') as cluster");
         if ($identity?->db !== $database || $identity->username !== 'fight_test' || $identity->cluster !== 'fight_disposable_test') {

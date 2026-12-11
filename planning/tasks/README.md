@@ -37,5 +37,5 @@ execution or select an implementation worktree.
 | [TASK-00023](00023-TASK.md) | Administer Users, Role Assignments, and Sessions | ready-for-agent | [TICKET-00016](../tickets/00016-TICKET.md) | [TASK-00022](00022-TASK.md) |
 | [TASK-00024](00024-TASK.md) | Issue and Recover Ordinary and Elevated Invitations | ready-for-agent | [TICKET-00016](../tickets/00016-TICKET.md) | [TASK-00023](00023-TASK.md) |
 | [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | needs-info | — | — |
-| [TASK-00026](00026-TASK.md) | Repair Laravel formatting and architecture checks for owned PHP | ready-for-agent | — | — |
+| [TASK-00026](00026-TASK.md) | Repair Laravel formatting and architecture checks for owned PHP | done | — | — |
 <!-- /planning:index -->

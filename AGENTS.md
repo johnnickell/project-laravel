@@ -41,6 +41,8 @@ verifiable vertical slices. Use the repository-owned `./bin/build`, `./bin/phpun
 
 Fight Common and Fight AccessControl are consumed only as Composer packages. Do not copy their Domain or Application source, and do not add a Fight Laravel package or framework adapter. Laravel owns its providers, container, routing, middleware, handlers, HTTP, security, persistence, queues, realtime, presentation, and operational composition.
 
+For maintained PHP changes and reviews, use the [PHP checks and boundary guide](docs/engineering/PHP_CHECKS.md).
+
 Use `var/cache/` for Laravel and developer-tool cache artifacts. `.runs/` is ignored scratch space and must not be staged. Create feature branches from `develop`; do not commit directly to `develop`.
 
 ## Run and Worktree Isolation

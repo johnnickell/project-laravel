@@ -53,7 +53,7 @@ final class FightServiceProvider extends ServiceProvider
                 $sessions,
                 new PostgresRoles($connection),
                 new PostgresPermissions($connection),
-                $clock,
+                $clock
             );
 
             return new AdminSessions(
@@ -62,7 +62,7 @@ final class FightServiceProvider extends ServiceProvider
                 $clock,
                 new LaravelTransactionalUnitOfWork($connection),
                 $app->make(EventDispatcher::class),
-                new PostgresAudit($connection),
+                new PostgresAudit($connection)
             );
         });
 
@@ -73,7 +73,7 @@ final class FightServiceProvider extends ServiceProvider
             return new HmacAuthenticator(
                 self::requiredSecurityValue($config, 'fight.security.hmac.public', 'FIGHT_HMAC_PUBLIC'),
                 self::requiredSecurityValue($config, 'fight.security.hmac.private', 'FIGHT_HMAC_PRIVATE'),
-                (int) $config->get('fight.security.hmac.time_tolerance', 300),
+                (int) $config->get('fight.security.hmac.time_tolerance', 300)
             );
         });
         $this->app->singleton(RequestService::class, static function (Container $app): HmacRequestService {
@@ -82,7 +82,7 @@ final class FightServiceProvider extends ServiceProvider
 
             return new HmacRequestService(
                 self::requiredSecurityValue($config, 'fight.security.hmac.public', 'FIGHT_HMAC_PUBLIC'),
-                self::requiredSecurityValue($config, 'fight.security.hmac.private', 'FIGHT_HMAC_PRIVATE'),
+                self::requiredSecurityValue($config, 'fight.security.hmac.private', 'FIGHT_HMAC_PRIVATE')
             );
         });
         $this->app->singleton(TokenEncoder::class, static function (Container $app): JwtEncoder {
@@ -91,7 +91,7 @@ final class FightServiceProvider extends ServiceProvider
 
             return new JwtEncoder(
                 self::requiredSecurityValue($config, 'fight.security.jwt.secret', 'FIGHT_JWT_SECRET'),
-                (string) $config->get('fight.security.jwt.algorithm', 'HS256'),
+                (string) $config->get('fight.security.jwt.algorithm', 'HS256')
             );
         });
         $this->app->singleton(TokenDecoder::class, static function (Container $app): JwtDecoder {
@@ -100,7 +100,7 @@ final class FightServiceProvider extends ServiceProvider
 
             return new JwtDecoder(
                 self::requiredSecurityValue($config, 'fight.security.jwt.secret', 'FIGHT_JWT_SECRET'),
-                (string) $config->get('fight.security.jwt.algorithm', 'HS256'),
+                (string) $config->get('fight.security.jwt.algorithm', 'HS256')
             );
         });
     }
