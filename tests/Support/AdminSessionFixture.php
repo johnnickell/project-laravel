@@ -41,34 +41,22 @@ use PHPUnit\Framework\MockObject\Stub;
 final class AdminSessionFixture
 {
     public readonly DateTimeImmutable $now;
-
     public readonly RoleId $roleId;
-
     public ?AuthenticationContext $identity = null;
-
     public ?Role $role = null;
-
     /** @var array<string, User> */
     public array $users = [];
-
     /** @var array<string, RefreshSession> */
     public array $sessions = [];
-
     /** @var array<string, Permission> */
     public array $permissions = [];
-
     public int $pageReads = 0;
-
     public int $writes = 0;
-
     public bool $rejectReplacement = false;
-
     public readonly AdminSessionAdmission $admission;
 
     private readonly RefreshSessionRepository $repository;
-
     private readonly Clock $clock;
-
     private readonly AuditEvidenceRepository $audit;
 
     /** @param Closure(class-string): Stub $stub */
@@ -86,20 +74,20 @@ final class AdminSessionFixture
         $permissions = $stub(PermissionRepository::class);
         $permissions->method('getByIds')->willReturnCallback(fn (array $ids): array => array_values(array_filter(
             $this->permissions,
-            static fn (Permission $permission): bool => in_array($permission->getId(), $ids, true),
+            static fn (Permission $permission): bool => in_array($permission->getId(), $ids, true)
         )));
         $permissions->method('getByName')->willReturnCallback(
-            fn (PermissionName $name): ?Permission => $this->permissions[$name->toString()] ?? null,
+            fn (PermissionName $name): ?Permission => $this->permissions[$name->toString()] ?? null
         );
         $authentication = $stub(AuthenticationContextProvider::class);
         $authentication->method('getAuthenticationContext')->willReturnCallback(
-            fn (): AuthenticationContext => $this->identity ?? throw new PrincipalResolutionException('Fixture authentication is absent.'),
+            fn (): AuthenticationContext => $this->identity ?? throw new PrincipalResolutionException('Fixture authentication is absent.')
         );
         $this->clock = $stub(Clock::class);
         $this->clock->method('now')->willReturn($this->now);
         $this->repository = $stub(RefreshSessionRepository::class);
         $this->repository->method('getById')->willReturnCallback(
-            fn (RefreshSessionId $id): ?RefreshSession => $this->sessions[$id->toString()] ?? null,
+            fn (RefreshSessionId $id): ?RefreshSession => $this->sessions[$id->toString()] ?? null
         );
         $this->repository->method('getByUserId')->willReturnCallback($this->page(...));
         $this->repository->method('replace')->willReturnCallback($this->replace(...));
@@ -133,7 +121,7 @@ final class AdminSessionFixture
             $this->now->modify('+1 hour'),
             $this->now->modify('+1 day'),
             $user->getAuthenticationVersion(),
-            false,
+            false
         );
 
         return $this->sessions[$session->getId()->toString()] = $session;
@@ -154,7 +142,7 @@ final class AdminSessionFixture
             $this->roleId,
             RoleName::fromString(Role::SUPER_ADMIN_NAME),
             array_map(static fn (Permission $grant) => $grant->getId(), $permissions),
-            $this->now,
+            $this->now
         );
     }
 
@@ -169,7 +157,7 @@ final class AdminSessionFixture
         $this->pageReads++;
         $sessions = array_values(array_filter(
             $this->sessions,
-            static fn (RefreshSession $session): bool => $session->getUserId()->equals($id) && $session->isUsableAt($at),
+            static fn (RefreshSession $session): bool => $session->getUserId()->equals($id) && $session->isUsableAt($at)
         ));
         $page = ArrayList::of(RefreshSession::class);
         foreach (array_slice($sessions, ($pagination->page() - 1) * $pagination->perPage(), $pagination->perPage()) as $session) {

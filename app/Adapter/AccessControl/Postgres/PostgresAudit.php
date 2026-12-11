@@ -15,7 +15,9 @@ use SensitiveParameter;
 
 final readonly class PostgresAudit implements AuditEvidenceRepository
 {
-    public function __construct(private Connection $connection) {}
+    public function __construct(private Connection $connection)
+    {
+    }
 
     public function add(#[SensitiveParameter] AuditEvidence $evidence): void
     {
@@ -29,7 +31,7 @@ final readonly class PostgresAudit implements AuditEvidenceRepository
             if ($insert !== false && $insert->execute([$evidence->getId()->toString(), json_encode($evidence->toArray(), JSON_THROW_ON_ERROR)])) {
                 return;
             }
-        } catch (PDOException|JsonException) {
+        } catch (PDOException | JsonException) {
             // A PostgreSQL error can include row contents. Do not retain it as a public exception cause.
         }
 

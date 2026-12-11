@@ -30,10 +30,10 @@ final class FightServiceProviderTest extends TestCase
         $config = new Repository([
             'fight' => ['security' => [
                 'hmac' => ['public' => 'unit-client', 'private' => str_repeat('c', 64)],
-                'jwt' => ['secret' => str_repeat('b', 64)],
-            ]],
+                'jwt'  => ['secret' => str_repeat('b', 64)]
+            ]]
         ]);
-        $app = new Application;
+        $app = new Application();
         $app->instance('config', $config);
         new FightServiceProvider($app)->register();
 
@@ -42,7 +42,7 @@ final class FightServiceProviderTest extends TestCase
 
     public function test_provider_refuses_blank_credentials_without_booting_the_kernel(): void
     {
-        $app = new Application;
+        $app = new Application();
         $app->instance('config', new Repository(['fight.security.jwt.secret' => '   ']));
         new FightServiceProvider($app)->register();
 

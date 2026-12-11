@@ -37,7 +37,7 @@ final readonly class AdminSessionAdmission
         RefreshSessionRepository $sessions,
         RoleRepository $roles,
         private PermissionRepository $permissions,
-        Clock $clock,
+        Clock $clock
     ) {
         $this->principals = new AuthoritativePrincipalResolver($users, $sessions, $roles, $permissions, $clock); // @phpstan-ignore method.internalClass, new.internalClass (Documented v0.11.1 User composition.)
     }
@@ -96,7 +96,7 @@ final readonly class AdminSessionAdmission
             || ! array_any(
                 $principal->getPermissions(),
                 static fn (PrincipalPermission $permission): bool => $permission->getName()->equals($required)
-                    && $permission->getPermissionId()->equals($definition->getId()),
+                    && $permission->getPermissionId()->equals($definition->getId())
             )
         ) {
             throw new LogicException('The managed session permission definition is inconsistent.');

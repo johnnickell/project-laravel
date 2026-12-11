@@ -27,7 +27,7 @@ final class StoredRefreshSession extends RefreshSession
             $row->authentication_version,
             $row->remembered,
             $row->revision,
-            $row->revoked,
+            $row->revoked
         );
     }
 }

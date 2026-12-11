@@ -60,7 +60,7 @@ final class AdminSessionsTest extends TestCase
         self::assertFalse($view->isCurrent());
         self::assertSame([
             'session_id', 'user_id', 'created_at', 'last_activity_at', 'idle_expires_at', 'absolute_expires_at',
-            'remembered', 'current',
+            'remembered', 'current'
         ], array_keys($view->toArray()));
         $this->denies(fn () => $entry->revoke($target->getId(), $session->getId(), $this->reason()));
         self::assertSame($session, $this->fixture->sessions[$session->getId()->toString()]);
@@ -177,7 +177,7 @@ final class AdminSessionsTest extends TestCase
         $transaction = $this->transaction();
         $events = $this->createMock(EventDispatcher::class);
         $events->expects($this->once())->method('trigger')->with($this->callback(
-            static fn (RefreshSessionRevoked $event): bool => $event->getRefreshSessionId()->equals($session->getId()),
+            static fn (RefreshSessionRevoked $event): bool => $event->getRefreshSessionId()->equals($session->getId())
         ));
         $entry = $this->fixture->entry($transaction, $events);
 
@@ -300,7 +300,7 @@ final class AdminSessionsTest extends TestCase
 
         self::assertSame(
             ['actor' => $actor->getId(), 'currentSession' => $session->getId()],
-            $this->fixture->admission->admit(ListActiveSessions::class, $target),
+            $this->fixture->admission->admit(ListActiveSessions::class, $target)
         );
     }
 
@@ -316,8 +316,8 @@ final class AdminSessionsTest extends TestCase
         $this->expectExceptionMessage('Unsupported operation in admin revocation.');
 
         match ($method) {
-            'getByUserId' => $scope->getByUserId($actor, new DateTimeImmutable, new Pagination(1, 5)),
-            'getAllActiveByUserId' => $scope->getAllActiveByUserId($actor, new DateTimeImmutable),
+            'getByUserId' => $scope->getByUserId($actor, new DateTimeImmutable(), new Pagination(1, 5)),
+            'getAllActiveByUserId' => $scope->getAllActiveByUserId($actor, new DateTimeImmutable()),
             default => $scope->{$method}(RefreshCredential::fromString(str_repeat('ab', 32))),
         };
     }

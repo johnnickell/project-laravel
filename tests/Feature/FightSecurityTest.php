@@ -28,7 +28,7 @@ final class FightSecurityTest extends TestCase
         string $service,
         string $key,
         string|int|null $value,
-        string $environmentVariable,
+        string $environmentVariable
     ): void {
         config(['fight.security.'.$key => $value]);
 
@@ -89,7 +89,7 @@ final class FightSecurityTest extends TestCase
             $signed->getHeaders(),
             $signed->getBody(),
             $signed->getProtocolVersion(),
-            ['REQUEST_TIME' => (int) $signed->getHeaderLine('X-Timestamp') + 6],
+            ['REQUEST_TIME' => (int) $signed->getHeaderLine('X-Timestamp') + 6]
         );
 
         $this->expectException(AuthException::class);

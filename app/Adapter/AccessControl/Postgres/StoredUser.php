@@ -30,7 +30,7 @@ final class StoredUser extends User
             $row->authorization_assignment_revision,
             $row->pending_email === null ? null : EmailAddress::fromString($row->pending_email),
             $row->email_change_reservation_revision,
-            $row->canonical_email_revision,
+            $row->canonical_email_revision
         );
     }
 }

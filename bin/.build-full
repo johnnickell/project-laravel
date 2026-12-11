@@ -72,11 +72,11 @@ container_environment() {
 ./bin/runtime docker run --rm \
     $(container_environment) \
     --volume "$root:/app" --workdir /app "$build_image" sh -ec '
-        env -u APP_CONFIG_CACHE php vendor/bin/pint --test
+        env -u APP_CONFIG_CACHE php vendor/bin/pint --test . scripts/artisan
         php vendor/bin/phpcs
         php vendor/bin/phpstan analyse --no-progress
-        php vendor/bin/deptrac analyse --fail-on-uncovered --report-uncovered --no-cache
-        unassigned=$(php vendor/bin/deptrac debug:unassigned --no-cache --no-ansi)
+        php vendor/bin/deptrac analyse --config-file=deptrac.php --fail-on-uncovered --report-uncovered --no-cache
+        unassigned=$(php vendor/bin/deptrac debug:unassigned --config-file=deptrac.php --no-cache --no-ansi)
         printf "%s\n" "$unassigned"
         if [ "$unassigned" != "There are no unassigned tokens." ]; then
             echo "Deptrac found unassigned production code." >&2

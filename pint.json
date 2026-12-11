@@ -1,5 +1,17 @@
 {
-    "exclude": [
-        "var"
-    ]
+    "preset": "laravel",
+    "exclude": [".runs", "bootstrap/cache", "client/node_modules", "node_modules", "public/build", "storage/framework", "var", "vendor"],
+    "notName": ["*.blade.php"],
+    "rules": {
+        "binary_operator_spaces": false,
+        "class_attributes_separation": false,
+        "class_definition": false,
+        "declare_strict_types": true,
+        "new_expression_parentheses": {"use_parentheses": false},
+        "new_with_parentheses": true,
+        "phpdoc_separation": false,
+        "single_line_empty_body": false,
+        "trailing_comma_in_multiline": false,
+        "types_spaces": false
+    }
 }

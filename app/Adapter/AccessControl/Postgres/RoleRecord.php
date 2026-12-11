@@ -21,21 +21,18 @@ final class RoleRecord extends Model
 {
     #[Override]
     public $incrementing = false;
-
     #[Override]
     public $timestamps = false;
 
     #[Override]
     protected $keyType = 'string';
-
     #[Override]
     protected $table = 'access_roles';
-
     /** @var array<string, string> */
     #[Override]
     protected $casts = [
         'permission_ids' => 'array',
-        'managed' => 'boolean',
-        'revision' => 'integer',
+        'managed'        => 'boolean',
+        'revision'       => 'integer'
     ];
 }

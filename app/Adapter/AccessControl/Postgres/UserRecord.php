@@ -26,27 +26,23 @@ final class UserRecord extends Model
 {
     #[Override]
     public $incrementing = false;
-
     #[Override]
     public $timestamps = false;
 
     #[Override]
     protected $keyType = 'string';
-
     #[Override]
     protected $table = 'access_users';
-
     #[Override]
     protected $hidden = ['password_hash'];
-
     /** @var array<string, string> */
     #[Override]
     protected $casts = [
-        'authentication_version' => 'integer',
+        'authentication_version'            => 'integer',
         'authentication_authority_revision' => 'integer',
-        'role_ids' => 'array',
+        'role_ids'                          => 'array',
         'authorization_assignment_revision' => 'integer',
         'email_change_reservation_revision' => 'integer',
-        'canonical_email_revision' => 'integer',
+        'canonical_email_revision'          => 'integer'
     ];
 }

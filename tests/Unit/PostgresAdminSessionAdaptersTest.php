@@ -54,12 +54,19 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         $role = RoleId::generate();
         $id = UserId::generate();
         $row = (object) [
-            'id' => $id->toString(), 'email' => 'user@example.test', 'state' => 'pending_activation',
-            'created_at' => self::INSTANT, 'updated_at' => self::INSTANT,
-            'password_hash' => null, 'pending_email' => null,
-            'authentication_version' => 2, 'authentication_authority_revision' => 4,
-            'role_ids' => json_encode([$role->toString()], JSON_THROW_ON_ERROR),
-            'authorization_assignment_revision' => 5, 'email_change_reservation_revision' => 6, 'canonical_email_revision' => 7,
+            'id'                                => $id->toString(),
+            'email'                             => 'user@example.test',
+            'state'                             => 'pending_activation',
+            'created_at'                        => self::INSTANT,
+            'updated_at'                        => self::INSTANT,
+            'password_hash'                     => null,
+            'pending_email'                     => null,
+            'authentication_version'            => 2,
+            'authentication_authority_revision' => 4,
+            'role_ids'                          => json_encode([$role->toString()], JSON_THROW_ON_ERROR),
+            'authorization_assignment_revision' => 5,
+            'email_change_reservation_revision' => 6,
+            'canonical_email_revision'          => 7
         ];
         $connection = $this->connection('select');
         $connection->method('select')->willReturnOnConsecutiveCalls([$row], []);
@@ -81,9 +88,14 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         $revision = RoleRevision::initial()->next();
         [$incarnation, $sequence] = explode(':', $revision->toString());
         $row = (object) [
-            'id' => $id->toString(), 'name' => 'ROLE_FIXTURE', 'managed' => true,
+            'id'             => $id->toString(),
+            'name'           => 'ROLE_FIXTURE',
+            'managed'        => true,
             'permission_ids' => json_encode([$permission->toString()], JSON_THROW_ON_ERROR),
-            'created_at' => self::INSTANT, 'updated_at' => self::INSTANT, 'incarnation' => $incarnation, 'revision' => (int) $sequence,
+            'created_at'     => self::INSTANT,
+            'updated_at'     => self::INSTANT,
+            'incarnation'    => $incarnation,
+            'revision'       => (int) $sequence
         ];
         $connection = $this->connection('select');
         $connection->method('select')->willReturnOnConsecutiveCalls([$row], [$row], []);
@@ -102,8 +114,12 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         $id = PermissionId::generate();
         $connection = $this->connection('select');
         $connection->method('select')->willReturnOnConsecutiveCalls([(object) [
-            'id' => $id->toString(), 'name' => 'READ_SESSIONS', 'managed' => true, 'tier' => 'SUPER_ADMIN_ONLY',
-            'created_at' => self::INSTANT, 'updated_at' => self::INSTANT,
+            'id'         => $id->toString(),
+            'name'       => 'READ_SESSIONS',
+            'managed'    => true,
+            'tier'       => 'SUPER_ADMIN_ONLY',
+            'created_at' => self::INSTANT,
+            'updated_at' => self::INSTANT
         ]], []);
         $repo = new PostgresPermissions($connection);
 
@@ -122,11 +138,19 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         $owner = UserId::generate();
         $now = new DateTimeImmutable(self::INSTANT);
         $session = (object) [
-            'id' => $id->toString(), 'user_id' => $owner->toString(), 'digest' => $credential->digest(), 'history' => '[]',
-            'created_at' => self::INSTANT, 'last_activity_at' => self::INSTANT, 'rotated_at' => null,
-            'idle_expires_at' => $now->modify('+1 hour')->format('Y-m-d H:i:s.uP'),
-            'absolute_expires_at' => $now->modify('+1 day')->format('Y-m-d H:i:s.uP'),
-            'authentication_version' => 3, 'remembered' => true, 'revision' => 7, 'revoked' => false,
+            'id'                     => $id->toString(),
+            'user_id'                => $owner->toString(),
+            'digest'                 => $credential->digest(),
+            'history'                => '[]',
+            'created_at'             => self::INSTANT,
+            'last_activity_at'       => self::INSTANT,
+            'rotated_at'             => null,
+            'idle_expires_at'        => $now->modify('+1 hour')->format('Y-m-d H:i:s.uP'),
+            'absolute_expires_at'    => $now->modify('+1 day')->format('Y-m-d H:i:s.uP'),
+            'authentication_version' => 3,
+            'remembered'             => true,
+            'revision'               => 7,
+            'revoked'                => false
         ];
         $connection = $this->connection('select');
         $connection->method('select')->willReturnCallback(static fn (string $sql, array $bindings): array => match (true) {
@@ -154,7 +178,7 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         $connection = $this->connection('update');
         $connection->expects(self::once())->method('update')->with(
             'update "access_refresh_sessions" set "revoked" = ?, "revision" = ? where "id" = ? and "user_id" = ? and "revision" = ?',
-            [true, 1, $session->getId()->toString(), $session->getUserId()->toString(), 0],
+            [true, 1, $session->getId()->toString(), $session->getUserId()->toString(), 0]
         )->willReturn(0);
         $repo = new PostgresRefreshSessions($connection);
 
@@ -177,7 +201,7 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         $evidence = self::evidence();
         $statement = self::createMock(PDOStatement::class);
         $statement->expects(self::once())->method('execute')->with([
-            $evidence->getId()->toString(), json_encode($evidence->toArray(), JSON_THROW_ON_ERROR),
+            $evidence->getId()->toString(), json_encode($evidence->toArray(), JSON_THROW_ON_ERROR)
         ])->willReturn(true);
 
         new PostgresAudit($this->auditConnection($statement))->add($evidence);
@@ -198,7 +222,7 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
 
     public function test_admin_composition_resolves_on_postgres_without_opening_a_connection(): void
     {
-        $app = new Application;
+        $app = new Application();
         $app->instance(Connection::class, $this->connection('select'));
         $app->instance(AuthenticationContextProvider::class, self::createStub(AuthenticationContextProvider::class));
         $app->instance(Clock::class, self::createStub(Clock::class));
@@ -210,7 +234,7 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
 
     public function test_non_postgres_connection_is_refused_before_resolving_authentication(): void
     {
-        $app = new Application;
+        $app = new Application();
         $app->instance(Connection::class, new Connection(null));
         new FightServiceProvider($app)->register();
         $this->expectExceptionMessage('Admin session authority requires PostgreSQL.');
@@ -235,24 +259,42 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         $role = Role::define(RoleId::generate(), RoleName::fromString('ROLE_FIXTURE'), [], $at);
         $permission = Permission::define(PermissionId::generate(), PermissionName::fromString('FIXTURE'), $at);
         $refused = [
-            PostgresUsers::class => [
-                'hasRoleAssignment' => [$role->getId()], 'validateRecoveryAuthority' => [$user],
-                'replaceAuthenticationAuthority' => [$user, $user], 'replaceAuthenticationAuthorityAndAddRefreshSession' => [$user, $user, self::session()],
-                'validateRoleAssignmentReference' => [$role->getId()], 'replaceRoleAssignments' => [$user, $user],
-                'replaceEmailChangeReservation' => [$user, $user], 'replaceEmailChangeConfirmation' => [$user, $user],
-                'replacePendingInvitationEmail' => [$user, $user], 'replacePendingRegistration' => [$user, $user],
-                'replaceLifecycleState' => [$user, $user], 'getAll' => [$page], 'add' => [$user], 'addWithRoleAssignments' => [$user, [$role]],
+            PostgresUsers::class           => [
+                'hasRoleAssignment'                                  => [$role->getId()],
+                'validateRecoveryAuthority'                          => [$user],
+                'replaceAuthenticationAuthority'                     => [$user, $user],
+                'replaceAuthenticationAuthorityAndAddRefreshSession' => [$user, $user, self::session()],
+                'validateRoleAssignmentReference'                    => [$role->getId()],
+                'replaceRoleAssignments'                             => [$user, $user],
+                'replaceEmailChangeReservation'                      => [$user, $user],
+                'replaceEmailChangeConfirmation'                     => [$user, $user],
+                'replacePendingInvitationEmail'                      => [$user, $user],
+                'replacePendingRegistration'                         => [$user, $user],
+                'replaceLifecycleState'                              => [$user, $user],
+                'getAll'                                             => [$page],
+                'add'                                                => [$user],
+                'addWithRoleAssignments'                             => [$user, [$role]]
             ],
-            PostgresRoles::class => [
-                'add' => [$role], 'getAll' => [$page], 'getManaged' => [], 'getContainingPermission' => [$permission->getId()],
-                'validatePermissionReference' => [$permission->getId()], 'validateCustomPermissionGrant' => [$permission],
-                'validateCurrent' => [$role], 'replace' => [$role, $role], 'remove' => [$role],
+            PostgresRoles::class           => [
+                'add'                           => [$role],
+                'getAll'                        => [$page],
+                'getManaged'                    => [],
+                'getContainingPermission'       => [$permission->getId()],
+                'validatePermissionReference'   => [$permission->getId()],
+                'validateCustomPermissionGrant' => [$permission],
+                'validateCurrent'               => [$role],
+                'replace'                       => [$role, $role],
+                'remove'                        => [$role]
             ],
-            PostgresPermissions::class => [
-                'add' => [$permission], 'getAll' => [$page], 'getManaged' => [], 'hasFeatureReference' => [$permission->getId()],
-                'replace' => [$permission, $permission], 'remove' => [$permission],
+            PostgresPermissions::class     => [
+                'add'                 => [$permission],
+                'getAll'              => [$page],
+                'getManaged'          => [],
+                'hasFeatureReference' => [$permission->getId()],
+                'replace'             => [$permission, $permission],
+                'remove'              => [$permission]
             ],
-            PostgresRefreshSessions::class => ['getAllActiveByUserId' => [$user->getId(), $at]],
+            PostgresRefreshSessions::class => ['getAllActiveByUserId' => [$user->getId(), $at]]
         ];
         foreach ($refused as $repository => $methods) {
             foreach ($methods as $method => $arguments) {
@@ -291,7 +333,7 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
             $at->modify('+1 hour'),
             $at->modify('+1 day'),
             1,
-            false,
+            false
         );
     }
 
@@ -305,7 +347,7 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
             AuditAction::SESSION_ADMINISTRATIVELY_REVOKED,
             new DateTimeImmutable(self::INSTANT),
             new AuditSessionRevocation(RefreshSessionId::generate(), 0, 1, $reason),
-            null,
+            null
         );
     }
 }

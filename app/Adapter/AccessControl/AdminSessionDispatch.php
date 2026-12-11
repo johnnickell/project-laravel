@@ -34,7 +34,9 @@ use Throwable;
 /** @internal The actual authorization port stays with the operation that creates it. */
 final readonly class AdminSessionDispatch implements SessionAdministrationAuthorization
 {
-    private function __construct(private UserId $actor, private UserId $target) {}
+    private function __construct(private UserId $actor, private UserId $target)
+    {
+    }
 
     /** @return ResultSet<SessionView> */
     public static function list(
@@ -42,7 +44,7 @@ final readonly class AdminSessionDispatch implements SessionAdministrationAuthor
         RefreshSessionRepository $sessions,
         Clock $clock,
         UserId $target,
-        Pagination $page,
+        Pagination $page
     ): ResultSet {
         ['actor' => $actor, 'currentSession' => $currentSession] = $admission->admit(ListActiveSessions::class, $target);
         $handler = new ListActiveSessionsHandler($sessions, $clock, new self($actor, $target));
@@ -59,21 +61,21 @@ final readonly class AdminSessionDispatch implements SessionAdministrationAuthor
         AuditEvidenceRepository $audit,
         UserId $target,
         RefreshSessionId $session,
-        #[SensitiveParameter] SessionRevocationReason $reason,
+        #[SensitiveParameter] SessionRevocationReason $reason
     ): void {
         ['actor' => $actor, 'currentSession' => $currentSession] = $admission->admit(RevokeSession::class, $target);
-        $outcome = new RevocationEvents;
+        $outcome = new RevocationEvents();
         $handler = new RevokeSessionHandler(
             new AdminRevocationSessions($sessions, $actor),
             $clock,
             new self($actor, $target),
             $transaction,
             $outcome,
-            $audit,
+            $audit
         );
         try {
             $handler->handle(CommandMessage::create(new RevokeSession($actor, $currentSession, $session, $reason)));
-        } catch (ResourceNotFound|RuleViolation|PermissionDenied) {
+        } catch (ResourceNotFound | RuleViolation | PermissionDenied) {
             throw new PermissionDenied('Session administration rejected.');
         }
 

@@ -28,6 +28,7 @@
         "phpstan/phpstan": "^2.1",
         "phpunit/phpunit": "^12.5.12",
         "rector/rector": "^2.5",
+        "slevomat/coding-standard": "^8.27",
         "squizlabs/php_codesniffer": "^4.0"
     },
     "autoload": {
@@ -88,6 +89,7 @@
         "preferred-install": "dist",
         "sort-packages": true,
         "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": false,
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
         }
