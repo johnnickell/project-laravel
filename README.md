@@ -59,15 +59,16 @@ Composer locks Fight Common **1.5.3** and Fight AccessControl **0.11.1** from pu
 local composition; do not copy package Domain/Application code or introduce a Fight Laravel package.
 [TASK-00014](planning/tasks/00014-TASK.md) records the exact lock and the trusted in-process admin session
 admission boundary. [Admin session persistence](docs/engineering/ADMIN_SESSION_PERSISTENCE.md) describes how the
-real handlers use PostgreSQL and commit revocation together with restricted audit. There are no protected HTTP
-routes in this slice. The [1.4/0.8 handoff](planning/wayfinder/fight-package-baseline-1.4-0.8.md) describes the
-earlier baseline. No complete-platform support certification is promised.
+real handlers use PostgreSQL and commit revocation together with restricted audit. [TASK-00017](planning/tasks/00017-TASK.md)
+adds two protected routes to list and revoke another user's sessions. The [1.4/0.8 handoff](planning/wayfinder/fight-package-baseline-1.4-0.8.md)
+describes the earlier baseline. No complete-platform support certification is promised.
 
 The existing credential boundary requires explicit `FIGHT_HMAC_PUBLIC`, hex-encoded `FIGHT_HMAC_PRIVATE`, and
 hex-encoded `FIGHT_JWT_SECRET` when those services are used. Use independent secure keys of the required length
 for the selected algorithm. Missing credentials fail closed; `.env.example` intentionally has no defaults.
-The homepage needs none of them. These integrations do not constitute API authentication, authorization, token
-lifecycle enforcement, or HMAC replay prevention; no new security endpoint is exposed.
+The homepage needs none of them. The protected session routes use separate `FIGHT_ACCESS_*` bearer verification
+settings and fresh permission checks. They do not issue tokens or set cookies. Persistent HMAC replay prevention
+and the account workspace are outside this slice.
 
 Tests prove the homepage, retained credential/key/time-window behavior, and the default Laravel transaction
 connection's commit/rollback outcomes. The gate enforces exact **100% statement coverage of `app/`**, without

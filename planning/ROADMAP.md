@@ -6,7 +6,7 @@
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00025](tasks/00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | needs-info | — |
-| Ready Frontier | [TASK-00017](tasks/00017-TASK.md) | Deliver the Protected Admin Session API | ready-for-agent | — |
+| Ready Frontier | [TASK-00018](tasks/00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | ready-for-agent | — |
 <!-- /planning:execution -->
 
 The [TASK Board](tasks/BOARD.md) owns execution order; validate routing with offline `./bin/planning-check`.
@@ -78,16 +78,12 @@ entrypoint finding is addressed by the current disposable-command lifecycle chan
    [TICKET-00011](tickets/00011-TICKET.md): exact Unit-only versus all-suite coverage, Covers annotations, PHPCS
    standard, production-install inspection and explicit CI setup/lifecycle. Both scopes remain preserved;
    neither is ready for TASK decomposition until the policy is settled. TICKET-00006's prerequisite is now satisfied.
-3. Reuse the shared non-HTTP admission boundary from [TICKET-00008](tickets/00008-TICKET.md) for the approved
-   admin session list/revoke journey. [TICKET-00009](tickets/00009-TICKET.md) supplies the accepted PostgreSQL
-   persistence and transaction proof for [TICKET-00010](tickets/00010-TICKET.md). The general successor gate does
-   not block that HTTP work. Use the current build and exact Unit-only evidence. The approved
-   [WF-009 handoff](wayfinder/tickets/WF-009-capability-spine-handoff.md) routes the full adoption through
-   [TICKET-00015](tickets/00015-TICKET.md) and [TICKET-00016](tickets/00016-TICKET.md).
-   [TASK-00017](tasks/00017-TASK.md) owns the HTTP proof. [TICKET-00015](tickets/00015-TICKET.md) and [TICKET-00016](tickets/00016-TICKET.md) have approved
-   workspace and administration TASKs. The bounded adoption is decomposed; the TASK Board routes execution.
-   Future MCP can reuse authorization, but no MCP server
-   or full-platform rollout is part of the first proof.
+3. The first protected API proof in [TICKET-00010](tickets/00010-TICKET.md) uses the shared admission from
+   [TICKET-00008](tickets/00008-TICKET.md) and atomic PostgreSQL revocation audit from
+   [TICKET-00009](tickets/00009-TICKET.md). The [WF-009 handoff](wayfinder/tickets/WF-009-capability-spine-handoff.md)
+   routes the remaining bounded adoption through the approved workspace and administration TASKs in
+   [TICKET-00015](tickets/00015-TICKET.md) and [TICKET-00016](tickets/00016-TICKET.md). The TASK Board routes
+   execution. Future MCP can reuse authorization; no MCP server or full-platform rollout is part of this proof.
 4. Revisit Common 2.0 only after its owning migration authority exists. No application release version is selected.
 
 ## Planning Frontier

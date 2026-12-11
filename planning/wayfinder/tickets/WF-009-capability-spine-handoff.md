@@ -89,7 +89,7 @@ adding a duplicate requirement. Keep the general build rewrite and wider realtim
 
 [TASK-00014](../../tasks/00014-TASK.md) owns admission. [TASK-00015](../../tasks/00015-TASK.md) and
 [TASK-00016](../../tasks/00016-TASK.md) own PostgreSQL setup and the persistence proof.
-[TASK-00017](../../tasks/00017-TASK.md) owns the first HTTP proof. Keep runtime qualification in implementation
-evidence. TICKET-00015 and TICKET-00016 have approved workspace and administration TASKs. Decomposition is complete
-for the bounded adoption; it does not cover the wider deferred capabilities. Next: `/skill:next` for Board-based
-execution routing. No implementation or package change has started.
+[TASK-00017](../../tasks/00017-TASK.md#accepted-implementation-checkpoint) records the accepted first HTTP proof.
+TICKET-00015 and TICKET-00016 retain the approved workspace and administration TASKs. Decomposition is complete
+for the bounded adoption; it does not cover the wider deferred capabilities. Use the
+[TASK Board](../../tasks/BOARD.md) for execution routing.

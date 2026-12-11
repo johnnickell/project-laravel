@@ -3,7 +3,7 @@
 **Labels:** `wayfinder:grilling`, `area:security`, `area:http`
 **Mode:** HITL
 **Status:** Closed
-**Gate:** HTTP and admission boundaries and first journey accepted; consumer proof pending
+**Gate:** HTTP and admission boundaries accepted; first journey verified in TASK-00017
 **Map:** [Complete Laravel AccessControl API and SPA](../complete-access-control-api-and-spa-map.md)
 **Depends on:** [WF-002](WF-002-access-control-capability-inventory.md), [WF-003](WF-003-openapi-and-release-handshake.md), [WF-004](WF-004-persistence-and-transaction-model.md)
 
@@ -108,6 +108,9 @@ response/event. Prove a new request after permission loss is denied, and refuse 
 without leaking its existence or changing state. The application boundary is also exercised outside HTTP with
 trusted actor context, not a test-only production route. Do not require mail or new public registration for this
 first protected slice. Invitation issuance/recovery remains a separate delivery proof.
+
+[TASK-00017](../../tasks/00017-TASK.md#accepted-implementation-checkpoint) records independent Review and QA
+for the first serving journey. This does not qualify the wider cookie, sign-in, refresh or account flows.
 
 ### Full skeleton acceptance remains required
 
