@@ -26,8 +26,8 @@ Use the
 [Laravel workflow binding](../agents/workflow-binding.md) and [implementation routing](../CONVENTIONS.md#implementation-routing)
 for capability resolution, recommendations and authority limits. The API/SPA Wayfinder is closed; requirements reconciliation and decomposition are separate
 from current TASK execution.
-Separately, the maintainer must reconcile
-[TICKET-00007](../tickets/00007-TICKET.md)/[TICKET-00011](../tickets/00011-TICKET.md) gate policies before those TASKs.
+Separately, the maintainer accepted the [successor-gate policy](../tickets/00011-TICKET.md#approved-gate-policy).
+See the Roadmap for decomposition; no successor-gate TASKs have been created.
 The workspace and administration TASKs under [TICKET-00015](../tickets/00015-TICKET.md) and
 [TICKET-00016](../tickets/00016-TICKET.md) are approved. The bounded account adoption is fully decomposed;
 execution still follows the ready order below.

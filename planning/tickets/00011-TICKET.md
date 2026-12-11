@@ -2,32 +2,38 @@
 id: TICKET-00011
 epic: EPIC-00001
 title: Establish the Lean Laravel Pre-Submit Quality Gate
-status: needs-info
+status: ready-for-agent
 blocked_by: TICKET-00006
 ---
 
 # Establish the Lean Laravel Pre-Submit Quality Gate
 
-## Migration and decision gate
+## Migration history
 
 This is the complete non-archived lean-gate requirement merged into develop by PR #9 at
 `b1d540c0170e7aa686793b5047f768715aaa0079`, formerly T-00006 under PRD-00002. The reviewed feature branch
 already used T-00006 for package adoption. Under the maintainer's complete migration/collision-correction
-request, this requirement receives the next unused identity T-00011 and belongs to EPIC-00001. Its original
-scope, exclusions and unchecked criteria are preserved below; none is silently discarded or implemented.
+request, the requirement moved to EPIC-00001 and eventually became TICKET-00011.
 See the [migration mapping](../MIGRATION.md) for immutable provenance.
+The migration held decomposition until the maintainer reconciled this requirement with
+[TICKET-00007](00007-TICKET.md). Package adoption remains a prerequisite; this decision does not change
+TASK-00001's scope.
 
-The source was `ready-for-agent` under the old executable-ticket lifecycle. It is now `needs-info` because it
-collides semantically with [TICKET-00007](00007-TICKET.md): direct Unit-only exact coverage and Covers attributes versus
-all-suite statement coverage with separately reported unit evidence; removal of clean production-install
-inspection; installed `FightCommon` PHPCS rules versus the existing compatible local rules; and CI-only gate
-invocation versus explicit CI setup/startup/cleanup. The human must reconcile these requirements before either
-successor-gate TICKET is accepted for TASK decomposition. No lean-gate implementation TASK is invented.
-Package adoption remains a prerequisite; this policy decision does not retroactively alter TASK-00001's scope.
+## Approved gate policy
+
+- Direct Unit tests alone must reach exact 100% statement coverage of owned production PHP. Other suites
+  still run, but their coverage does not satisfy the Unit threshold.
+- Use the `FightCommon` PHPCS standard shipped by the installed Composer package. Laravel owns its scan
+  paths and exclusions and keeps Pint as its formatter.
+- Do not add a separate clean production-install check. The ordinary build uses installed dependencies,
+  including development tools such as PHPUnit.
+- Hosted CI installs required dependencies, runs `composer install` with development dependencies, then
+  invokes `scripts/build.php` directly, not the Docker-based `./bin/build` wrapper. Local developers keep
+  the Compose wrapper defined in TICKET-00007. The PHP script is the shared gate.
 
 ## Outcome
 
-Replace the historical certification-oriented gate with one Laravel-owned, lean `./bin/build` gate. This is the
+Replace the historical certification-oriented gate with one Laravel-owned PHP build script. This is the
 local successor to Fight Common [T-00087](https://github.com/johnnickell/fight-common/blob/develop/planning/tickets/00087-TICKET.md)
 and [ADR 0026](https://github.com/johnnickell/fight-common/blob/develop/planning/adr/0026-lean-pre-submit-and-release-qualification.md).
 
@@ -35,7 +41,7 @@ and [ADR 0026](https://github.com/johnnickell/fight-common/blob/develop/planning
 
 - Require `johnnickell/fight-common:^1.2` and the installed `FightCommon` PHPCS standard; keep repository-owned
   scan paths and exclusions.
-- Make `./bin/build` the sole local and hosted pre-submit gate. It runs each retained Unit, Integration,
+- Make `scripts/build.php` the shared local and hosted pre-submit gate. It runs each retained Unit, Integration,
   Functional, frontend, and browser suite exactly once, plus Composer validation, syntax/formatting, PHPCS,
   PHPStan, Deptrac, and Rector dry-run.
 - Direct Unit tests alone prove exact 100% statement coverage of owned production code with `#[CoversClass]`.
@@ -49,7 +55,7 @@ and [ADR 0026](https://github.com/johnnickell/fight-common/blob/develop/planning
   inspection, auxiliary locks/digests, and Fight Common feature-certification journeys from ordinary builds.
 - Remove broad Fight Common feature journeys that do not protect Laravel-owned behavior.
 - Do not test build scripts, CI, configuration, coverage tooling, receipts, certification-only fixtures, or
-  documentation. Hosted CI invokes `./bin/build` only; its status remains separate delivery evidence.
+  documentation. Hosted CI results remain separate delivery evidence.
 
 ## Use cases and contracts
 
@@ -61,11 +67,14 @@ and [ADR 0026](https://github.com/johnnickell/fight-common/blob/develop/planning
 
 Preserve native framework boundaries, credentials and runtime/cache ownership. No new business actor/target,
 permission or API entrypoint is introduced. Do not manufacture tests to satisfy a coverage denominator. Resolve
-the proving seams with TICKET-00007 before implementation; no source or gate changes are authorized by this migration.
+the split with TICKET-00007 during TASK decomposition so shared gate work is planned once. This decision does
+not authorize source or workflow changes.
 
 ## Acceptance Criteria
 
-- [ ] `./bin/build` is the sole ordered local and hosted pre-submit gate and executes every retained suite once.
+- [ ] `scripts/build.php` runs the same ordered checks locally and in hosted CI and executes every retained
+      suite once. CI installs required dependencies, including `composer install` with development dependencies,
+      then invokes the script directly; it does not call `./bin/build`.
 - [ ] The installed package constraint and `FightCommon` standard, local paths/exclusions, Composer validation,
       formatting, PHPStan, Deptrac, Rector dry-run, and exact Unit-only coverage are enforced.
 - [ ] Unit tests use `#[CoversClass]`; retained Integration/Functional/frontend/browser boundary and journey tests
@@ -78,7 +87,8 @@ the proving seams with TICKET-00007 before implementation; no source or gate cha
 ## Verification
 
 - Run focused retained suites while changing them, then `./bin/build` for the implementation verdict.
-- Confirm hosted CI calls `./bin/build` only and record hosted status separately from local evidence.
+- Confirm hosted CI installs dependencies and calls `scripts/build.php` directly. Record hosted status
+  separately from local evidence.
 
 ## TASKs
 
@@ -88,6 +98,5 @@ None.
 
 ## Progress
 
-Requirements migrated, not delivered or rejected. No checkboxes are newly completed. Human reconciliation with
-TICKET-00007 is next; requirement blockers and missing decisions remain visible. Publication of this planning
-correction does not approve a gate rewrite or substitute integration coverage for the requested Unit-only result.
+Requirements accepted for TASK decomposition. No TASKs were created, no acceptance checkboxes are complete,
+and the current build and CI are unchanged.
