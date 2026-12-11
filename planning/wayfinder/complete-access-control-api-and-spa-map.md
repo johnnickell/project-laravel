@@ -38,7 +38,7 @@ requirements reconciliation. Closure is not completion of TICKET or TASK decompo
   pass, not by merging documents. Keep the generated artifact private and out of Git. Swagger requires a current
   Super Admin-only documentation permission; Try it out keeps each operation's normal admission. Laravel-owned
   frontend code may import generated types from the wire contract; it does not generate a second runtime client.
-- Laravel owns providers, container composition, routing, middleware, invokable HTTP handlers, persistence,
+- Laravel owns providers, container composition, routing, middleware, HTTP handlers, persistence,
   queues, realtime, presentation, and local operations. Fight Common and Fight AccessControl remain Composer
   packages and retain their Domain/Application source.
 - The published shared React package supplies reusable frontend code. The accepted Symfony integration supplies
@@ -67,6 +67,7 @@ requirements reconciliation. Closure is not completion of TICKET or TASK decompo
    audit and delivery intent. Real account-handler and mappings proof remains pending.
 5. **[HTTP and security conventions](tickets/WF-005-http-and-security-conventions.md) is closed.** Preserve the
    shared `/api/v1` wire and request-start admission, with bounded previous-key verification for planned rotation.
+   Register each serving route as `[Action::class, 'handle']` and pair it with a named Responder's `respond()`.
    Admin session list/revoke is the first foundation proof; all approved skeleton account journeys remain required.
 6. **[Queues, scheduling, and mail](tickets/WF-006-queues-scheduling-and-mail.md) is closed.** Persist invitation
    and reset work in PostgreSQL, enqueue promptly after commit for Horizon's one-job workers, and use minute cron

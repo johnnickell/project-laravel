@@ -81,7 +81,8 @@ mutation checks and never serialize application permission checks with a request
   installation alone is not integration. Reuse one application policy for alternate callers and keep target checks
   separate from the presence of a Permission. Do not treat a post-binding check as proof of early denial.
 - Keep trusted host/proxy configuration, safe correlation, and centralized no-store JSON/JSend handling around the
-  API. Named Actions translate input and invoke the existing package boundary; named Responders own HTTP shape.
+  API. Register each serving route as `[Action::class, 'handle']`. The named Action's `handle()` translates input
+  and invokes the existing package boundary; the paired named Responder's `respond()` owns HTTP presentation.
   Verify exact client-consumed headers, safe 401/403/409 behavior, and handling of an uncertain committed result.
 
 ### Accepted: signing key rotation
