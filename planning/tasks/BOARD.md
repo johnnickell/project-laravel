@@ -42,7 +42,7 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | needs-info | — |
-| Ready Frontier | [TASK-00018](00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | ready-for-agent | — |
+| Ready Frontier | [TASK-00027](00027-TASK.md) | Align Laravel Adapter namespaces with their framework roles | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Wayfinder Review
@@ -60,6 +60,7 @@ No TASKs.
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
+| 7 | [TASK-00027](00027-TASK.md) | Align Laravel Adapter namespaces with their framework roles | — | ready-for-agent | [TASK-00017](00017-TASK.md) | — |
 | 8 | [TASK-00018](00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00017](00017-TASK.md) | — |
 
 ## Waiting

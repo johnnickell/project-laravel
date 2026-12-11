@@ -6,7 +6,7 @@
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00025](tasks/00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | needs-info | — |
-| Ready Frontier | [TASK-00018](tasks/00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | ready-for-agent | — |
+| Ready Frontier | [TASK-00027](tasks/00027-TASK.md) | Align Laravel Adapter namespaces with their framework roles | ready-for-agent | — |
 <!-- /planning:execution -->
 
 The [TASK Board](tasks/BOARD.md) owns execution order; validate routing with offline `./bin/planning-check`.
