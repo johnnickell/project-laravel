@@ -2,7 +2,7 @@
 id: TICKET-00007
 epic: EPIC-00001
 title: Verify the Application Through a Running Compose Stack
-status: needs-info
+status: ready-for-agent
 blocked_by: TICKET-00006
 ---
 
@@ -10,16 +10,14 @@ blocked_by: TICKET-00006
 
 ## Problem and outcome
 
-The existing build provisions images, installs dependencies, and runs package certification. Developers and CI
-need explicit setup followed by one predictable, read-only-in-intent application quality verdict inside an
-already running Compose stack. This direction was accepted, but TASK decomposition now waits on reconciliation
-with the concurrent develop-side lean-gate requirement preserved as TICKET-00011.
+Separate local Compose setup from application verification. Developers run a thin wrapper against the
+running stack; hosted CI runs the same PHP build script directly after installing its dependencies.
 
 ## Scope
 
 - In scope: thin `./bin/build` Compose exec wrapper; `scripts/build.php` named fail-fast phases; consistent
   repository-owned setup/lifecycle/focused-check commands; Pint-compatible standards and inward-dependency
-  enforcement; one all-suite Pest/coverage execution; actual frontend checks; explicit CI setup/cleanup;
+  enforcement; one execution of each suite with Unit-only coverage; actual frontend checks; explicit CI setup;
   `var/cache/` artifacts; direct operational verification and developer documentation.
 - Out of scope: package certification, tooling/configuration/meta-tests, synthetic invalid fixtures, automatic
   provisioning inside `build`, a new package, speculative frontend harnesses, and the complete future
@@ -29,8 +27,8 @@ with the concurrent develop-side lean-gate requirement preserved as TICKET-00011
 
 | Use case | Commands | Queries | Events | Expected effects |
 | --- | --- | --- | --- | --- |
-| Prepare a development or CI stack explicitly | Repository lifecycle/setup commands; no business commands | Service readiness inspection; no business query | N/A: no business facts | Dependencies and a running service suitable for verification |
-| Verify application changes | One canonical build command | Quality tools inspect owned artifacts | N/A: no business facts | Fail-fast named verdict, coverage report, permitted caches/build artifacts |
+| Prepare the local stack explicitly | Repository lifecycle/setup commands; no business commands | Service readiness inspection; no business query | N/A: no business facts | Dependencies and a running service suitable for verification |
+| Verify application changes | Local `./bin/build`; hosted `scripts/build.php` directly | Quality tools inspect owned artifacts | N/A: no business facts | Fail-fast named verdict, coverage report, permitted caches/build artifacts |
 | Run verification without a required service | Same build entrypoint | Readiness precondition | N/A | Clear failure without starting services, installing dependencies, or building images |
 
 ## Validation and permissions
@@ -47,26 +45,26 @@ phase uses the read-only check, not `--write`.
 
 - [ ] `./bin/build` is a thin noninteractive Docker Compose exec wrapper for `scripts/build.php` in the running
       application stack and fails clearly when required service/setup prerequisites are unavailable.
-- [ ] PHP syntax, Pint, compatible PHPCS, PHPStan, Deptrac, Rector dry-run, and appropriate frontend checks run
-      as named, fail-fast phases. Additional PHP rules agree with Pint; no competing formatter policy is imported.
-- [ ] Every configured application suite executes once through Pest; exact 100% owned-production statement
-      coverage is enforced from the same execution, with unit evidence distinguished from combined coverage.
+- [ ] PHP syntax, Pint, the package-shipped `FightCommon` PHPCS standard, PHPStan, Deptrac, Rector dry-run,
+      and appropriate frontend checks run as named, fail-fast phases.
+- [ ] Every configured application suite executes once through Pest. Direct Unit tests alone must reach exact
+      100% statement coverage of owned production PHP; other suites do not count toward that threshold.
 - [ ] No image builds, dependency installs/updates/audits, implicit stack startup, support lanes, or certification
       receipts remain in the pre-submit gate. No wrappers/tools/configuration tests are added to the product suite.
 - [ ] The gate retains planning validation and the homepage/application smoke contract. Cache artifacts remain
       under `var/cache/`; source and locks do not change as a build side effect.
-- [ ] CI performs explicit setup/startup, invokes the same gate, and cleans its resources on success or failure.
-      Direct local and exact-head hosted results are recorded separately.
+- [ ] Hosted CI installs required dependencies, including `composer install` with development dependencies,
+      then runs `scripts/build.php` directly without calling `./bin/build`. Local and exact-head hosted results
+      are recorded separately.
 - [ ] Setup, focused verification, full verification, failure, and shutdown instructions match observed behavior.
       Verify them directly rather than constructing a test suite for the wrappers or orchestrator.
 
 ## Decisions and dependencies
 
-**Newly integrated decision:** [TICKET-00011](00011-TICKET.md) preserves PR #9's non-archived lean-gate requirements,
-including direct Unit-only exact coverage/Covers attributes and installed FightCommon PHPCS rules. Its CI and
-production-install boundaries also differ from this record. Human reconciliation must settle those criteria
-before either ticket is decision-complete. Both scopes remain intact; migration does not select a winner or
-silently weaken coverage. Status is `needs-info`, not a claim that the earlier direction was never approved.
+The maintainer accepted the [shared gate policy](00011-TICKET.md#approved-gate-policy): Unit-only coverage,
+package-shipped PHPCS rules, no separate clean production-install check, and direct hosted invocation of the
+PHP build script after dependency setup. This ticket owns the local Compose wrapper and lifecycle; coordinate
+decomposition with TICKET-00011 so shared gate work is planned once.
 
 The build direction is approved in [EPIC-00001](../epics/00001-EPIC.md). Deliver after
 [TICKET-00006](00006-TICKET.md) removes package-certification obligations. Coordinate the bounded running-service,
@@ -85,6 +83,5 @@ None.
 
 ## Progress
 
-Earlier requirement direction accepted; TICKET-00006 is terminal, but the TICKET-00011 policy reconciliation above remains open.
-No TASKs, build rewrite, CI changes, or runtime changes have been implemented. The migration correction changes
-planning readiness only, not the current canonical gate.
+Requirements accepted for TASK decomposition. TICKET-00006 is terminal. No TASKs were created and the current
+build and CI are unchanged.

@@ -53,9 +53,8 @@ private project context under the provider's `docs/engineering/PROJECT_CONTEXT.m
   in `var/cache/`. Use offline `./bin/planning-check --write` and `./bin/planning-check` for authorized planning
   changes. Do not import the provider's application commands, services, build passes or CI defaults.
 - Preserve the current exact 100% statement gate over all owned `app/` source and the separate
-  [Unit-only line policy and enforcement gap](domain.md#test-quality-and-suite-balance). Do not settle the
-  successor gate in this binding; [TICKET-00007](../tickets/00007-TICKET.md) and [TICKET-00011](../tickets/00011-TICKET.md)
-  own its unresolved policy.
+  [Unit-only line policy and enforcement gap](domain.md#test-quality-and-suite-balance). The
+  [approved successor-gate policy](../tickets/00011-TICKET.md#approved-gate-policy) is planned, not implemented.
 - Preserve required hosted and public-contract proof for the applicable target and TASK; report the tested
   revision separately from local verification and independent verdicts. Use the TASK's explicit proof rules,
   not an optional-hosted default. For explicit adopters, use

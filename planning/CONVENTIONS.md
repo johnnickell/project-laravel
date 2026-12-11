@@ -287,7 +287,8 @@ historical TASKs. Original acceptance bodies, source references, counts and host
 
 TICKET-00003 remains the EPIC-00003-linked Common 2.0 requirement, `needs-info` until its upstream artifacts exist.
 Do not create an executable TASK before accepting its requirements. TICKET-00011 preserves the concurrent develop-side
-lean-gate requirement formerly named T-00006; reconcile its policy with TICKET-00007 before successor-gate decomposition.
+lean-gate requirement formerly named T-00006; see its [approved policy](tickets/00011-TICKET.md#approved-gate-policy)
+for successor-gate decomposition with TICKET-00007.
 The old `tickets/BOARD.md` is removed; only `tasks/BOARD.md` routes execution. No archive or new completion follows
 from conversion. Archived records, if present during a future migration, are not moved as an implicit side effect.
 
