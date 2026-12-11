@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Adapter\AccessControl\AdminSessions;
+use App\Adapter\AccessControl\Http\AdminSessionRequestAdmission;
+use App\Adapter\AccessControl\Http\ApiFailurePresentation;
+use App\Adapter\AccessControl\Http\BearerAuthentication;
+use App\Adapter\AccessControl\Http\RedactedHttpDiagnostics;
+use App\Adapter\AccessControl\Http\SystemClock;
 use App\Adapter\AccessControl\Postgres\PostgresAudit;
 use App\Adapter\AccessControl\Postgres\PostgresPermissions;
 use App\Adapter\AccessControl\Postgres\PostgresRefreshSessions;
@@ -17,6 +22,10 @@ use Fight\Common\Adapter\Auth\Hmac\HmacAuthenticator;
 use Fight\Common\Adapter\Auth\Hmac\HmacRequestService;
 use Fight\Common\Adapter\Auth\Security\JwtDecoder;
 use Fight\Common\Adapter\Auth\Security\JwtEncoder;
+use Fight\Common\Adapter\Http\Error\SafeHttpDiagnostics;
+use Fight\Common\Adapter\Http\Error\SafeHttpProjector;
+use Fight\Common\Adapter\Http\Laravel\SafeLaravelExceptionHandler;
+use Fight\Common\Adapter\Messaging\Event\Sync\SimpleEventDispatcher;
 use Fight\Common\Adapter\Persistence\Laravel\LaravelTransactionalUnitOfWork;
 use Fight\Common\Adapter\ServiceContainer\Laravel\PersistenceServiceProvider;
 use Fight\Common\Application\Auth\Authenticator;
@@ -26,6 +35,7 @@ use Fight\Common\Application\Auth\Security\TokenEncoder;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Container\Container;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Database\Connection;
 use Illuminate\Support\ServiceProvider;
 use RuntimeException;
@@ -39,30 +49,39 @@ final class FightServiceProvider extends ServiceProvider
     {
         $this->app->register(PersistenceServiceProvider::class);
 
+        $this->app->singletonIf(Clock::class, SystemClock::class);
+        $this->app->singletonIf(EventDispatcher::class, SimpleEventDispatcher::class);
+        $this->app->bindIf(AuthenticationContextProvider::class, BearerAuthentication::class);
+        $this->app->singleton(SafeHttpDiagnostics::class, RedactedHttpDiagnostics::class);
+        $this->app->singleton(SafeHttpProjector::class, ApiFailurePresentation::class);
+        $this->app->singleton(ExceptionHandler::class, SafeLaravelExceptionHandler::class);
+
+        $this->app->bind(AdminSessionAdmission::class, static function (Container $app, array $parameters): AdminSessionAdmission {
+            $connection = $app->make(Connection::class);
+
+            return new AdminSessionAdmission(
+                $parameters['authentication'] ?? $app->make(AuthenticationContextProvider::class),
+                new PostgresUsers($connection),
+                new PostgresRefreshSessions($connection),
+                new PostgresRoles($connection),
+                new PostgresPermissions($connection),
+                $app->make(Clock::class)
+            );
+        });
         $this->app->bind(AdminSessions::class, static function (Container $app): AdminSessions {
             $connection = $app->make(Connection::class);
             if ($connection->getDriverName() !== 'pgsql') {
                 throw new RuntimeException('Admin session authority requires PostgreSQL.');
             }
 
-            $clock = $app->make(Clock::class);
-            $sessions = new PostgresRefreshSessions($connection);
-            $admission = new AdminSessionAdmission(
-                $app->make(AuthenticationContextProvider::class),
-                new PostgresUsers($connection),
-                $sessions,
-                new PostgresRoles($connection),
-                new PostgresPermissions($connection),
-                $clock
-            );
-
             return new AdminSessions(
-                $admission,
-                $sessions,
-                $clock,
+                $app->make(AdminSessionAdmission::class),
+                new PostgresRefreshSessions($connection),
+                $app->make(Clock::class),
                 new LaravelTransactionalUnitOfWork($connection),
                 $app->make(EventDispatcher::class),
-                new PostgresAudit($connection)
+                new PostgresAudit($connection),
+                $app->bound(AdminSessionRequestAdmission::class) ? $app->make(AdminSessionRequestAdmission::class) : null
             );
         });
 

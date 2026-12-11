@@ -129,4 +129,4 @@ The trusted actor, Permissions and admission/target boundary are traced to the r
 the clean-audit planning baseline and the single-TASK split. [TASK-00014](../tasks/00014-TASK.md) records
 the independently accepted consumer implementation and its non-HTTP verification. This completes the sole TASK
 for this TICKET. Real PostgreSQL persistence and atomic audit remain with [TICKET-00009](00009-TICKET.md);
-actual serving Kernel, route ordering and response mapping remain with [TICKET-00010](00010-TICKET.md).
+[TICKET-00010](00010-TICKET.md) records the serving Kernel, route ordering and response mapping proof.

@@ -2,7 +2,7 @@
 id: TICKET-00010
 epic: EPIC-00001
 title: Deliver a Real Permission-Protected API Slice
-status: ready-for-agent
+status: done
 blocked_by: TICKET-00008, TICKET-00009
 ---
 
@@ -102,11 +102,14 @@ No test-only production route. This proof does not replace [TICKET-00015](00015-
 <!-- planning:children -->
 | ID | Title | Status | Parent | Blocked by |
 | --- | --- | --- | --- | --- |
-| [TASK-00017](../tasks/00017-TASK.md) | Deliver the Protected Admin Session API | ready-for-agent | [TICKET-00010](00010-TICKET.md) | [TASK-00016](../tasks/00016-TASK.md) |
+| [TASK-00017](../tasks/00017-TASK.md) | Deliver the Protected Admin Session API | done | [TICKET-00010](00010-TICKET.md) | [TASK-00016](../tasks/00016-TASK.md) |
 <!-- /planning:children -->
 
 ## Progress
 
-The maintainer approved [TASK-00017](../tasks/00017-TASK.md) for the first HTTP proof. The application
-prerequisites are accepted. The DELETE Action owns reason validation through an attribute checked before
-`handle()`, including NUL rejection. No endpoints, MCP transport, or account workspace have been implemented.
+[TASK-00017](../tasks/00017-TASK.md#accepted-implementation-checkpoint) completes the sole TASK for this
+requirement. Independent Review and QA accepted both serving routes, safe response and refusal behavior, and
+the exact revocation with restricted audit on PostgreSQL. The DELETE Action declares reason validation before
+`handle()`, including NUL rejection. TASK-00014 retains the non-HTTP admission evidence. This is the first HTTP
+proof, not an MCP transport, token issuer or account workspace. TICKET-00015 and TICKET-00016 retain the wider
+account work.

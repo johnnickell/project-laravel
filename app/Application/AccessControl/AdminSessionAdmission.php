@@ -11,6 +11,7 @@ use Fight\AccessControl\Application\AccessControl\Authorization\Admission\Reques
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContextProvider;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthoritativePrincipalResolver;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\CurrentPrincipalProvider;
+use Fight\AccessControl\Application\AccessControl\Authorization\Service\SecurityContext;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\Authorization\AuthenticatedUserPrincipal;
 use Fight\AccessControl\Domain\AccessControl\Authorization\PrincipalPermission;
@@ -29,6 +30,9 @@ use LogicException;
 
 final readonly class AdminSessionAdmission
 {
+    public const string READ = 'READ_SESSIONS';
+    public const string REVOKE = 'DELETE_SESSIONS';
+
     private AuthoritativePrincipalResolver $principals; // @phpstan-ignore property.internalClass (Documented v0.11.1 User composition.)
 
     public function __construct(
@@ -45,29 +49,50 @@ final readonly class AdminSessionAdmission
     public static function declarationFor(string $operation): ?PermissionDeclaration
     {
         $permission = match ($operation) {
-            ListActiveSessions::class => 'READ_SESSIONS',
-            RevokeSession::class => 'DELETE_SESSIONS',
+            ListActiveSessions::class => self::READ,
+            RevokeSession::class => self::REVOKE,
             default => null,
         };
 
         return $permission === null ? null : new PermissionDeclaration(AdmissionMode::PROTECTED, [PermissionName::fromString($permission)]);
     }
 
+    /**
+     * Selects fresh User authority for one invocation of the package admission gate
+     */
+    public function authority(): RequestAuthority
+    {
+        return RequestAuthority::user(new CurrentPrincipalProvider($this->authentication, $this->principals));
+    }
+
     /** @return array{actor: UserId, currentSession: RefreshSessionId} */
     public function admit(string $operation, UserId $target): array
     {
         $declaration = self::declarationFor($operation);
-        $authority = RequestAuthority::user(new CurrentPrincipalProvider($this->authentication, $this->principals));
         try {
-            $context = new PermissionAdmission()->admit($declaration, $authority);
+            $context = new PermissionAdmission()->admit($declaration, $this->authority());
         } catch (PermissionDenied) {
             throw new PermissionDenied('Session administration rejected.');
         }
 
-        assert($context !== null && $declaration !== null);
+        assert($context !== null);
+
+        return $this->admitTarget($operation, $target, $context);
+    }
+
+    /**
+     * Checks the exact scope of a trusted, already admitted request without resolving grants again.
+     *
+     * @return array{actor: UserId, currentSession: RefreshSessionId}
+     */
+    public function admitTarget(string $operation, UserId $target, SecurityContext $context): array
+    {
         $principal = $context->getAuthenticatedAuthority();
-        assert($principal instanceof AuthenticatedUserPrincipal);
-        $this->assertManagedPermission($principal, $declaration->requirements[0]);
+        $required = self::declarationFor($operation)?->requirements[0] ?? null;
+        if (! $principal instanceof AuthenticatedUserPrincipal || $required === null || ! $context->hasPermission($required)) {
+            throw new LogicException('A matching admitted User operation is required.');
+        }
+        $this->assertManagedPermission($principal, $required);
 
         $actor = $principal->getUserId();
         if ($target->equals($actor)) {
@@ -75,7 +100,7 @@ final readonly class AdminSessionAdmission
         }
         $user = $this->users->getById($target);
         if ($user === null) {
-            throw new PermissionDenied('Session administration rejected.');
+            throw new AdminSessionUserMissing('Session administration rejected.');
         }
         if (! $target->equals($user->getId())) {
             throw new LogicException('The User repository returned a different target identity.');

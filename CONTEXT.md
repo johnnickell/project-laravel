@@ -15,13 +15,14 @@ JWT/HMAC credential selection. The trusted in-process admin session entry admits
 The real package handlers use [Laravel PostgreSQL adapters](docs/engineering/ADMIN_SESSION_PERSISTENCE.md).
 List reads current owner-scoped sessions; revoke commits the exact session update with restricted audit before
 publishing a success event. [TICKET-00009](planning/tickets/00009-TICKET.md) records the persistence and atomic
-audit proof, including the opt-in checkout-private test database. There are no protected AccessControl routes
-or persistent HMAC replay prevention in this slice. [TICKET-00010](planning/tickets/00010-TICKET.md) owns the
-serving Kernel proof.
+audit proof, including the opt-in checkout-private test database. The two serving admin session routes use verified
+bearer identity and fresh permission admission before protected inputs. [TICKET-00010](planning/tickets/00010-TICKET.md)
+records the Kernel proof. This slice does not issue tokens, implement persistent HMAC replay prevention or serve
+an account workspace.
 
 Support receipts, lowest/latest certification lanes, complete-provider inventories, and upstream-only/meta-tests
 are retired. Product tests cover the homepage, application credential selection and rejection, transactions on
-the SQLite test connection, and the non-HTTP session boundary. Exact coverage still includes all of `app/`;
+the SQLite test connection, and the shared HTTP and non-HTTP session boundary. Exact coverage still includes all of `app/`;
 combined coverage is not Unit-only, PostgreSQL, or durable-delivery evidence.
 
 `./bin/build` remains the existing self-provisioning local/hosted gate, minus certification. It still builds
