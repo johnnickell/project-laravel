@@ -27,6 +27,7 @@ use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserState;
+use Fight\Common\Adapter\Auth\Security\JwtEncoder;
 use Fight\Common\Adapter\Messaging\Event\Sync\SimpleEventDispatcher;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
@@ -40,6 +41,7 @@ use Fight\Common\Domain\Value\Internet\EmailAddress;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
+use Illuminate\Routing\Router;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
@@ -97,6 +99,152 @@ final class AdminSessionPersistenceTest extends TestCase
             $this->primary->disconnect();
         }
         parent::tearDown();
+    }
+
+    public function test_real_admin_session_routes_return_the_safe_page_and_commit_only_the_exact_revocation(): void
+    {
+        $token = $this->bearer();
+        $first = $this->seedSession($this->target);
+        $second = $this->seedSession($this->target);
+        $this->seedSession($this->target, revoked: true);
+        $this->seedSession($this->target, expired: true);
+        $wrong = $this->seedSession($this->user('wrong'));
+        $ids = [$first->toString(), $second->toString()];
+        sort($ids);
+        $path = '/api/v1/users/'.$this->target->toString().'/sessions';
+
+        $page = $this->get($path.'?page=2&per_page=1', $token)->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')->assertHeaderMissing('Set-Cookie');
+        $page->assertExactJson(['status' => 'success', 'data' => [
+            'page'          => 2,
+            'per_page'      => 1,
+            'total_records' => 2,
+            'total_pages'   => 2,
+            'records'       => [[
+                'session_id'          => $ids[1],
+                'browser_family'      => 'Unknown',
+                'device_class'        => 'unknown',
+                'created_at'          => '2026-10-24T11:00:00+00:00',
+                'last_activity_at'    => '2026-10-24T11:00:00+00:00',
+                'idle_expires_at'     => '2026-10-25T12:00:00+00:00',
+                'absolute_expires_at' => '2026-10-26T12:00:00+00:00',
+                'remembered'          => true,
+                'current'             => false
+            ]]
+        ]]);
+        foreach (['page=2&page=3', 'per_page=101', 'page=1001', 'sort=id'] as $invalid) {
+            $this->get($path.'?'.$invalid, $token)->assertBadRequest();
+        }
+        $this->get('/api/v1/users/'.$this->actor->toString().'/sessions', $token)->assertForbidden();
+        $this->get('/api/v1/users/'.UserId::generate()->toString().'/sessions', $token)->assertForbidden();
+
+        $payload = ['reason' => '  '.self::REASON.'  '];
+        $conflict = ['status' => 'fail', 'data' => ['message' => 'State conflict.']];
+        foreach ([$wrong, $this->actorSession, RefreshSessionId::generate()] as $unavailable) {
+            $this->deleteJson($path.'/'.$unavailable->toString(), $payload, $token)->assertConflict()->assertExactJson($conflict);
+        }
+        $this->deleteJson($path.'/'.$first->toString(), ['reason' => "not allowed\0here"], $token)->assertBadRequest();
+        $missingUser = '/api/v1/users/'.UserId::generate()->toString().'/sessions/'.$first->toString();
+        $this->deleteJson($missingUser, $payload, $token)->assertConflict()->assertExactJson($conflict);
+        $self = '/api/v1/users/'.$this->actor->toString().'/sessions/'.$this->actorSession->toString();
+        $this->deleteJson($self, $payload, $token)->assertForbidden();
+        self::assertSame(0, $this->other->table('access_restricted_audit')->count());
+        self::assertSame(0, new PostgresRefreshSessions($this->other)->getById($wrong)->getRevision());
+        self::assertSame([], $this->events);
+
+        $this->deleteJson($path.'/'.$first->toString(), $payload, $token)->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')->assertHeaderMissing('Set-Cookie')
+            ->assertExactJson(['status' => 'success', 'data' => null]);
+        $this->deleteJson($path.'/'.$first->toString(), $payload, $token)->assertConflict()->assertExactJson($conflict);
+        $this->get($path, $token)->assertOk()->assertJsonPath('data.total_records', 1)
+            ->assertJsonPath('data.records.0.session_id', $second->toString());
+        $this->assertCommitted($first);
+    }
+
+    public function test_permission_removed_during_binding_does_not_cancel_the_admitted_request(): void
+    {
+        $token = $this->bearer();
+        $id = $this->seedSession($this->target);
+        $later = $this->seedSession($this->target);
+        $path = '/api/v1/users/'.$this->target->toString().'/sessions';
+        $bindings = 0;
+        $this->app->make(Router::class)->bind('userId', function (string $value) use (&$bindings): string {
+            $bindings++;
+            $this->removeGrant('DELETE_SESSIONS');
+
+            return $value;
+        });
+
+        $this->deleteJson($path.'/'.$id->toString(), ['reason' => self::REASON], $token)->assertOk();
+        $this->deleteJson($path.'/'.$later->toString(), [], $token)->assertForbidden();
+        self::assertSame(1, $bindings);
+        $this->assertCommitted($id);
+        self::assertSame(0, new PostgresRefreshSessions($this->other)->getById($later)->getRevision());
+        $this->get($path, $token)->assertOk();
+    }
+
+    public function test_stale_bearer_and_missing_read_grant_deny_before_binding(): void
+    {
+        $token = $this->bearer();
+        $this->removeGrant('READ_SESSIONS');
+        $path = '/api/v1/users/'.$this->target->toString().'/sessions';
+        $id = $this->seedSession($this->target);
+        $later = $this->seedSession($this->target);
+        $router = $this->app->make(Router::class);
+        $router->bind('userId', static fn () => self::fail('Denied read reached route binding.'));
+        $this->get($path.'?page=invalid', $token)->assertForbidden();
+        $router->bind('userId', static fn (string $value): string => $value);
+        $this->deleteJson($path.'/'.$id->toString(), ['reason' => self::REASON], $token)->assertOk();
+
+        $router->bind('userId', static fn () => self::fail('Stale identity reached route binding.'));
+        $this->other->table('access_refresh_sessions')->where('id', $this->actorSession->toString())->update(['revoked' => true]);
+        $this->deleteJson($path.'/'.$later->toString(), ['reason' => self::REASON], $token)
+            ->assertUnauthorized()->assertHeader('WWW-Authenticate', 'Bearer');
+        $this->assertCommitted($id);
+        self::assertSame(0, new PostgresRefreshSessions($this->other)->getById($later)->getRevision());
+    }
+
+    public function test_event_failure_is_sanitized_after_committed_revocation(): void
+    {
+        $token = $this->bearer(failPublication: true);
+        $session = $this->seedSession($this->target);
+        $path = '/api/v1/users/'.$this->target->toString().'/sessions';
+
+        $this->deleteJson($path.'/'.$session->toString(), ['reason' => self::REASON], $token)
+            ->assertInternalServerError()->assertHeaderMissing('Retry-After')
+            ->assertExactJson(['status' => 'error', 'message' => 'Internal server error.']);
+        $this->assertCommitted($session);
+        $this->get($path, $token)->assertOk()->assertJsonPath('data.total_records', 0);
+    }
+
+    /** @return array<string, string> */
+    private function bearer(bool $failPublication = false): array
+    {
+        $this->entry($this->primary, $failPublication);
+        $key = bin2hex(random_bytes(32));
+        $issuer = 'https://issuer.example.test';
+        $this->app['config']->set('fight.security.access', ['active' => $key, 'issuer' => $issuer, 'audience' => 'admin-api']);
+        $token = new JwtEncoder($key)->encode([
+            'sub'          => $this->actor->toString(),
+            'sid'          => $this->actorSession->toString(),
+            'type'         => 'access',
+            'auth_version' => 3,
+            'iat'          => $this->now->getTimestamp(),
+            'iss'          => $issuer,
+            'aud'          => 'admin-api'
+        ], new DateTimeImmutable('@'.($this->now->getTimestamp() + 900)));
+
+        return ['Authorization' => 'Bearer '.$token];
+    }
+
+    private function removeGrant(string $permission): void
+    {
+        $this->other->transaction(function () use ($permission): void {
+            $this->other->table('access_role_permissions')->where('permission_id', function ($query) use ($permission): void {
+                $query->select('id')->from('access_permissions')->where('name', $permission);
+            })->delete();
+            $this->other->table('access_roles')->where('id', $this->role->getId()->toString())->increment('revision');
+        });
     }
 
     public function test_complete_authority_and_ordered_digests_round_trip(): void

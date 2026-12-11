@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Adapter\AccessControl;
 
 use App\Application\AccessControl\AdminSessionAdmission;
+use Fight\AccessControl\Application\AccessControl\Authorization\Service\SecurityContext;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\CommandHandler\RevokeSessionHandler;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\QueryHandler\ListActiveSessionsHandler;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\SessionAdministrationAuthorization;
@@ -44,9 +45,15 @@ final readonly class AdminSessionDispatch implements SessionAdministrationAuthor
         RefreshSessionRepository $sessions,
         Clock $clock,
         UserId $target,
-        Pagination $page
+        Pagination $page,
+        ?SecurityContext $admitted
     ): ResultSet {
-        ['actor' => $actor, 'currentSession' => $currentSession] = $admission->admit(ListActiveSessions::class, $target);
+        if ($admitted === null) {
+            $identity = $admission->admit(ListActiveSessions::class, $target);
+        } else {
+            $identity = $admission->admitTarget(ListActiveSessions::class, $target, $admitted);
+        }
+        ['actor' => $actor, 'currentSession' => $currentSession] = $identity;
         $handler = new ListActiveSessionsHandler($sessions, $clock, new self($actor, $target));
 
         return $handler->handle(QueryMessage::create(new ListActiveSessions($actor, $target, $currentSession, $page)));
@@ -61,9 +68,15 @@ final readonly class AdminSessionDispatch implements SessionAdministrationAuthor
         AuditEvidenceRepository $audit,
         UserId $target,
         RefreshSessionId $session,
-        #[SensitiveParameter] SessionRevocationReason $reason
+        #[SensitiveParameter] SessionRevocationReason $reason,
+        ?SecurityContext $admitted
     ): void {
-        ['actor' => $actor, 'currentSession' => $currentSession] = $admission->admit(RevokeSession::class, $target);
+        if ($admitted === null) {
+            $identity = $admission->admit(RevokeSession::class, $target);
+        } else {
+            $identity = $admission->admitTarget(RevokeSession::class, $target, $admitted);
+        }
+        ['actor' => $actor, 'currentSession' => $currentSession] = $identity;
         $outcome = new RevocationEvents();
         $handler = new RevokeSessionHandler(
             new AdminRevocationSessions($sessions, $actor),
@@ -76,7 +89,7 @@ final readonly class AdminSessionDispatch implements SessionAdministrationAuthor
         try {
             $handler->handle(CommandMessage::create(new RevokeSession($actor, $currentSession, $session, $reason)));
         } catch (ResourceNotFound | RuleViolation | PermissionDenied) {
-            throw new PermissionDenied('Session administration rejected.');
+            throw new RevocationTargetRejected('Session administration rejected.');
         }
 
         try {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Adapter\AccessControl;
 
 use App\Application\AccessControl\AdminSessionAdmission;
+use Fight\AccessControl\Application\AccessControl\Authorization\Service\SecurityContext;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\SessionView;
@@ -19,7 +20,7 @@ use Fight\Common\Domain\Repository\ResultSet;
 use SensitiveParameter;
 
 /**
- * Trusted in-process entry. The composed authentication provider, not the call payload, supplies identity.
+ * Shared package entry. Only the serving HTTP adapter uses the already-admitted methods.
  */
 final readonly class AdminSessions
 {
@@ -36,11 +37,42 @@ final readonly class AdminSessions
     /** @return ResultSet<SessionView> */
     public function list(UserId $target, Pagination $page): ResultSet
     {
-        return AdminSessionDispatch::list($this->admission, $this->sessions, $this->clock, $target, $page);
+        return AdminSessionDispatch::list($this->admission, $this->sessions, $this->clock, $target, $page, null);
+    }
+
+    /**
+     * Continues this HTTP call with the snapshot from the serving Permission middleware
+     *
+     * @return ResultSet<SessionView>
+     */
+    public function listAdmitted(UserId $target, Pagination $page, SecurityContext $admitted): ResultSet
+    {
+        return AdminSessionDispatch::list($this->admission, $this->sessions, $this->clock, $target, $page, $admitted);
     }
 
     public function revoke(UserId $target, RefreshSessionId $session, #[SensitiveParameter] SessionRevocationReason $reason): void
     {
+        $this->dispatchRevoke($target, $session, $reason, null);
+    }
+
+    /**
+     * Continues this HTTP call with the snapshot from the serving Permission middleware
+     */
+    public function revokeAdmitted(
+        UserId $target,
+        RefreshSessionId $session,
+        #[SensitiveParameter] SessionRevocationReason $reason,
+        SecurityContext $admitted
+    ): void {
+        $this->dispatchRevoke($target, $session, $reason, $admitted);
+    }
+
+    private function dispatchRevoke(
+        UserId $target,
+        RefreshSessionId $session,
+        #[SensitiveParameter] SessionRevocationReason $reason,
+        ?SecurityContext $admitted
+    ): void {
         AdminSessionDispatch::revoke(
             $this->admission,
             $this->sessions,
@@ -50,7 +82,8 @@ final readonly class AdminSessions
             $this->audit,
             $target,
             $session,
-            $reason
+            $reason,
+            $admitted
         );
     }
 }

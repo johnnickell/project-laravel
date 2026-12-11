@@ -33,6 +33,7 @@
         <env name="DB_DATABASE" value=":memory:" force="true"/>
         <env name="DB_URL" value="" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
+        <env name="LOG_CHANNEL" value="&quot;null&quot;" force="true"/>
         <env name="FIGHT_HMAC_PUBLIC" value="fight-laravel-test" force="true"/>
         <env name="FIGHT_HMAC_PRIVATE" value="3ee576b06374b012d0b9926d2bc57e9e5b3c062d2b520d8ebc2147c63d96bfca" force="true"/>
         <env name="FIGHT_JWT_SECRET" value="9d2d9e03eeb8f35567aa03dc6fbe8a616d6058d653bbaf4c4f9a3f005b16a639" force="true"/>

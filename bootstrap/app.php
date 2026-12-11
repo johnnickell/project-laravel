@@ -2,20 +2,31 @@
 
 declare(strict_types=1);
 
+use App\Adapter\AccessControl\Http\ApiTransport;
+use App\Adapter\AccessControl\Http\ValidateRevocationReason;
+use Fight\AccessControl\Adapter\Middleware\Laravel\PermissionMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\LoadConfiguration;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Middleware\HandleCors;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 
 $app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up'
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->prepend(ApiTransport::class);
+        $middleware->remove(HandleCors::class);
+        $middleware->trimStrings(except: [static fn (Request $request): bool => $request->is('api/v1/*')]);
+        $middleware->convertEmptyStringsToNull(except: [static fn (Request $request): bool => $request->is('api/v1/*')]);
+        $middleware->prependToPriorityList(SubstituteBindings::class, PermissionMiddleware::class);
+        $middleware->appendToPriorityList(SubstituteBindings::class, ValidateRevocationReason::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
