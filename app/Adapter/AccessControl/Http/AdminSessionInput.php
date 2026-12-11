@@ -4,30 +4,18 @@ declare(strict_types=1);
 
 namespace App\Adapter\AccessControl\Http;
 
-use Fight\AccessControl\Application\AccessControl\Authorization\Service\SecurityContext;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\InvalidInput;
 use Fight\Common\Domain\Exception\DomainException;
 use Fight\Common\Domain\Repository\Pagination;
 use Illuminate\Http\Request;
-use LogicException;
 
 /**
  * Maps checked route and query input after Permission admission
  */
 final class AdminSessionInput
 {
-    public static function admitted(Request $request): SecurityContext
-    {
-        $context = $request->attributes->get(SecurityContext::class);
-        if (! $context instanceof SecurityContext) {
-            throw new LogicException('The route has no admitted User operation.');
-        }
-
-        return $context;
-    }
-
     public static function user(string $value): UserId
     {
         try {

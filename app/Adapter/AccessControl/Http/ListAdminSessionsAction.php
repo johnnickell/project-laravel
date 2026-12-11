@@ -22,10 +22,10 @@ final readonly class ListAdminSessionsAction
     #[RequiresPermission(AdminSessionAdmission::READ)]
     public function handle(Request $request, string $userId): JSendResponse
     {
-        return $this->responder->respond($this->sessions->listAdmitted(
-            AdminSessionInput::user($userId),
-            AdminSessionInput::pagination($request),
-            AdminSessionInput::admitted($request)
+        return $this->responder->respond($this->sessions->listForRequest(
+            $request,
+            $userId,
+            AdminSessionInput::pagination($request)
         ));
     }
 }

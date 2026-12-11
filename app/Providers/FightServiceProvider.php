@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Adapter\AccessControl\AdminSessions;
+use App\Adapter\AccessControl\Http\AdminSessionRequestAdmission;
 use App\Adapter\AccessControl\Http\ApiFailurePresentation;
 use App\Adapter\AccessControl\Http\BearerAuthentication;
 use App\Adapter\AccessControl\Http\RedactedHttpDiagnostics;
@@ -79,7 +80,8 @@ final class FightServiceProvider extends ServiceProvider
                 $app->make(Clock::class),
                 new LaravelTransactionalUnitOfWork($connection),
                 $app->make(EventDispatcher::class),
-                new PostgresAudit($connection)
+                new PostgresAudit($connection),
+                $app->bound(AdminSessionRequestAdmission::class) ? $app->make(AdminSessionRequestAdmission::class) : null
             );
         });
 

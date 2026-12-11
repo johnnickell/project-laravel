@@ -35,12 +35,7 @@ final readonly class RevokeAdminSessionAction
         }
 
         try {
-            $this->sessions->revokeAdmitted(
-                AdminSessionInput::user($userId),
-                AdminSessionInput::session($sessionId),
-                $reason,
-                AdminSessionInput::admitted($request)
-            );
+            $this->sessions->revokeForRequest($request, $userId, $sessionId, $reason);
         } catch (RevocationTargetRejected | AdminSessionUserMissing) {
             throw new StateConflict();
         }

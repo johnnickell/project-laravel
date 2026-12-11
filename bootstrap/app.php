@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Adapter\AccessControl\Http\AdminSessionRequestAdmission;
 use App\Adapter\AccessControl\Http\ApiTransport;
 use App\Adapter\AccessControl\Http\ValidateRevocationReason;
-use Fight\AccessControl\Adapter\Middleware\Laravel\PermissionMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\LoadConfiguration;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -25,7 +25,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->remove(HandleCors::class);
         $middleware->trimStrings(except: [static fn (Request $request): bool => $request->is('api/v1/*')]);
         $middleware->convertEmptyStringsToNull(except: [static fn (Request $request): bool => $request->is('api/v1/*')]);
-        $middleware->prependToPriorityList(SubstituteBindings::class, PermissionMiddleware::class);
+        $middleware->prependToPriorityList(SubstituteBindings::class, AdminSessionRequestAdmission::class);
         $middleware->appendToPriorityList(SubstituteBindings::class, ValidateRevocationReason::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

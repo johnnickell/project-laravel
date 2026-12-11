@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Adapter\AccessControl\AdminSessions;
+use App\Adapter\AccessControl\Http\AdminSessionRequestAdmission;
 use App\Application\AccessControl\AdminSessionAdmission;
 use Closure;
 use DateTimeImmutable;
@@ -95,9 +96,12 @@ final class AdminSessionFixture
         $this->admission = new AdminSessionAdmission($authentication, $users, $this->repository, $roles, $permissions, $this->clock);
     }
 
-    public function entry(TransactionalUnitOfWork $transaction, EventDispatcher $events): AdminSessions
-    {
-        return new AdminSessions($this->admission, $this->repository, $this->clock, $transaction, $events, $this->audit);
+    public function entry(
+        TransactionalUnitOfWork $transaction,
+        EventDispatcher $events,
+        ?AdminSessionRequestAdmission $httpAdmission = null
+    ): AdminSessions {
+        return new AdminSessions($this->admission, $this->repository, $this->clock, $transaction, $events, $this->audit, $httpAdmission);
     }
 
     public function user(string $name, bool $admin = false): User

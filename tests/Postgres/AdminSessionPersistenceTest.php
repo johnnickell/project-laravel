@@ -14,6 +14,7 @@ use DateInterval;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContextProvider;
+use Fight\AccessControl\Application\AccessControl\Authorization\Service\SecurityContext;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditAction;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
@@ -168,14 +169,18 @@ final class AdminSessionPersistenceTest extends TestCase
         $later = $this->seedSession($this->target);
         $path = '/api/v1/users/'.$this->target->toString().'/sessions';
         $bindings = 0;
-        $this->app->make(Router::class)->bind('userId', function (string $value) use (&$bindings): string {
+        $admittedRequest = null;
+        $this->app->make(Router::class)->bind('userId', function (string $value) use (&$bindings, &$admittedRequest): string {
             $bindings++;
+            $admittedRequest = $this->app->make('request');
             $this->removeGrant('DELETE_SESSIONS');
 
             return $value;
         });
 
         $this->deleteJson($path.'/'.$id->toString(), ['reason' => self::REASON], $token)->assertOk();
+        self::assertNotNull($admittedRequest);
+        self::assertFalse($admittedRequest->attributes->has(SecurityContext::class));
         $this->deleteJson($path.'/'.$later->toString(), [], $token)->assertForbidden();
         self::assertSame(1, $bindings);
         $this->assertCommitted($id);
