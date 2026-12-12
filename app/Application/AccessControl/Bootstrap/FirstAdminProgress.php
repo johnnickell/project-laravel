@@ -34,7 +34,7 @@ final readonly class FirstAdminProgress
 {
     public const string ROLE_ID = '16aef4ef-f7d7-4a5b-8b7f-b9194c619e3e';
 
-    public function __construct(private QueryBus $queries, private UserRepository $users)
+    public function __construct(private QueryBus $queryBus, private UserRepository $users)
     {
     }
 
@@ -83,7 +83,7 @@ final readonly class FirstAdminProgress
 
     public function invited(UserId $id): bool
     {
-        $status = $this->queries->fetch(new FindInvitationDeliveryStatus($id));
+        $status = $this->queryBus->fetch(new FindInvitationDeliveryStatus($id));
 
         return $status instanceof InvitationDeliveryStatusView && $status->getUserId()->equals($id)
             && $status->getOrigin() === ActivationOrigin::PRIVATE_INVITATION;
@@ -92,7 +92,7 @@ final readonly class FirstAdminProgress
     /** @param list<ManagedPolicyChangeAction> $allowed */
     public function assertPolicy(ManagedPolicy $policy, array $allowed): void
     {
-        $plan = $this->queries->fetch(new PreviewManagedPolicy($policy));
+        $plan = $this->queryBus->fetch(new PreviewManagedPolicy($policy));
         if (
             ! $plan instanceof ManagedPolicyPlan
             || count($plan->getRoles()) !== count($policy->getRoles())

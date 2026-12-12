@@ -9,7 +9,7 @@ use App\Adapter\Http\Action\Api\V1\Users\Sessions\RevokeAdminSessionAction;
 use App\Adapter\Http\Input\Api\V1\Users\Sessions\AdminSessionInput;
 use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\AdminSessionRequestAdmission;
 use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\ValidateAdminSessionInput;
-use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\ValidateRevocationReason;
+use App\Adapter\Http\Middleware\Api\V1\ValidateInput;
 use App\Adapter\Http\Responder\Api\V1\Users\Sessions\ListAdminSessionsResponder;
 use App\Adapter\Http\Responder\Api\V1\Users\Sessions\RevokeAdminSessionResponder;
 use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
@@ -18,12 +18,12 @@ use Fight\AccessControl\Application\AccessControl\Authorization\Admission\Permis
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Command\RevokeSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\ListActiveSessions;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
-use Fight\AccessControl\Domain\AccessControl\RefreshSession\SessionRevocationReason;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\InvalidInput;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
+use Fight\Common\Application\Validation\Data\ApplicationData;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
@@ -49,22 +49,44 @@ final class AdminSessionHttpTest extends TestCase
     }
 
     #[TestWith(['', 1, 25])]
-    #[TestWith(['?per_page=100&page=1000', 1000, 100])]
+    #[TestWith(['?per_p%61ge=100&page=%31%30%30%30', 1000, 100])]
     public function test_pagination_defaults_to_the_contract_and_accepts_its_upper_limits(string $query, int $page, int $size): void
     {
-        $input = AdminSessionInput::pagination(Request::create('/'.$query));
+        [$request] = $this->serving('user', query: $query);
+        new ValidateInput()->handle($request, static function (Request $request) use ($page, $size): Response {
+            $input = AdminSessionInput::pagination($request->attributes->get(ApplicationData::class));
+            self::assertSame([$page, $size], [$input->page(), $input->perPage()]);
 
-        self::assertSame([$page, $size], [$input->page(), $input->perPage()]);
+            return new Response();
+        }, 'query');
+        self::assertFalse($request->attributes->has(ApplicationData::class));
     }
 
     #[TestWith(['?page=1&p%61ge=2'])]
     #[TestWith(['?page[]=1'])]
     #[TestWith(['?page=0'])]
+    #[TestWith(['?page=01'])]
     #[TestWith(['?per_page=101'])]
     public function test_invalid_pagination_does_not_use_php_query_collapsing(string $query): void
     {
+        [$request] = $this->serving('user', query: $query);
         $this->expectException(InvalidInput::class);
-        AdminSessionInput::pagination(Request::create('/'.$query));
+        new ValidateInput()->handle($request, static fn () => self::fail('Invalid pagination was accepted.'), 'query');
+    }
+
+    public function test_validation_passes_through_without_a_declaration(): void
+    {
+        $request = Request::create('/');
+        $response = new Response();
+        self::assertSame($response, new ValidateInput()->handle($request, static fn (): Response => $response, 'query'));
+        self::assertFalse($request->attributes->has(ApplicationData::class));
+    }
+
+    public function test_unknown_declared_input_source_stops_before_the_action(): void
+    {
+        [$request] = $this->serving('user');
+        $this->expectExceptionMessage('Unknown validation input source.');
+        new ValidateInput()->handle($request, static fn () => self::fail('Invalid wiring reached the Action.'), 'unknown');
     }
 
     #[TestWith(['user'])]
@@ -82,7 +104,7 @@ final class AdminSessionHttpTest extends TestCase
         $admission->handle($request, static fn (): Response => new Response());
 
         $this->expectExceptionMessage('The route has no matching active session admission.');
-        $this->input($admission)->handle($request, static fn () => self::fail('Admission escaped the request.'), 'list');
+        $this->list($admission, $request, static fn () => self::fail('Admission escaped the request.'));
     }
 
     public function test_list_without_validated_input_stops_before_dispatch(): void
@@ -92,9 +114,10 @@ final class AdminSessionHttpTest extends TestCase
     }
 
     #[TestWith([null, 'list', 'A user route parameter is required.'])]
+    #[TestWith(['user', 'list', 'The route has no validated admin session input.', false])]
     #[TestWith(['user', 'unknown', 'Unknown admin session input declaration.'])]
     #[TestWith(['user', 'revoke', 'The route has no validated revocation input.'])]
-    public function test_miswired_validation_cannot_reach_the_action(?string $user, string $operation, string $error): void
+    public function test_miswired_validation_cannot_reach_the_action(?string $user, string $operation, string $error, bool $validated = true): void
     {
         [, $admission] = $this->serving('user');
         $request = Request::create('/');
@@ -105,6 +128,9 @@ final class AdminSessionHttpTest extends TestCase
         }
         $request->setRouteResolver(static fn (): Route => $route);
 
+        if ($validated) {
+            $request->attributes->set(ApplicationData::class, new ApplicationData([]));
+        }
         $this->expectExceptionMessage($error);
         $this->input($admission)->handle($request, static fn () => self::fail('Invalid wiring reached the Action.'), $operation);
     }
@@ -119,7 +145,7 @@ final class AdminSessionHttpTest extends TestCase
         $response = $admission->handle($request, function (Request $request) use ($admission, $action): Response {
             $this->fixture->identity = null;
 
-            return $this->input($admission)->handle($request, $action->handle(...), 'list');
+            return $this->list($admission, $request, $action->handle(...));
         });
         $data = json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR)['data'];
 
@@ -144,6 +170,7 @@ final class AdminSessionHttpTest extends TestCase
         $sessionId = $this->fixture->session($target)->getId()->toString();
         [$request, $admission] = $this->serving($userId, $sessionId);
         $this->expectExceptionMessage('The route has no matching active session admission.');
+        $request->attributes->set(ApplicationData::class, new ApplicationData([]));
         $admission->handle($request, fn (Request $request): Response => $this->input($admission)->handle($request, $this->listAction()->handle(...), 'list'));
     }
 
@@ -180,14 +207,14 @@ final class AdminSessionHttpTest extends TestCase
         $action = $this->revokeAction();
 
         $response = $this->revoke($admission, $request, static function (Request $request) use ($action): Response {
-            self::assertSame('End old session', $request->attributes->get(SessionRevocationReason::class)->toString());
+            self::assertSame('End old session', $request->attributes->get(RevokeSession::class)->getReason()?->toString());
 
             return $action->handle($request);
         });
 
         self::assertSame('{"status":"success","data":null}', $response->getContent());
         self::assertSame(1, $this->fixture->writes);
-        self::assertFalse($request->attributes->has(SessionRevocationReason::class));
+        self::assertFalse($request->attributes->has(ApplicationData::class));
     }
 
     public function test_rejected_session_target_becomes_a_generic_conflict(): void
@@ -229,42 +256,47 @@ final class AdminSessionHttpTest extends TestCase
     #[TestWith(['{"reason":"\\x"}'])]
     #[TestWith(['{"different":"text"}'])]
     #[TestWith(['{"reason":"valid"}', 'text/plain'])]
-    public function test_invalid_reason_stops_before_the_action(string $body, string $type = 'application/json'): void
+    #[TestWith(['{"reason":"valid"}', 'application/json', '?page=1'])]
+    public function test_invalid_reason_stops_before_the_action(string $body, string $type = 'application/json', string $query = ''): void
     {
-        $request = Request::create('/', 'DELETE', server: ['CONTENT_TYPE' => $type], content: $body);
+        $target = $this->fixture->user('target');
+        $session = $this->fixture->session($target);
+        [$request, $admission] = $this->serving($target->getId()->toString(), $session->getId()->toString(), $body, $query);
+        $request->headers->set('Content-Type', $type);
         $this->expectException(InvalidInput::class);
-        new ValidateRevocationReason()->handle($request, static fn () => self::fail('Invalid reason reached the Action.'));
+        $this->revoke($admission, $request, static fn () => self::fail('Invalid reason reached the Action.'));
     }
 
     public function test_reason_limit_counts_unicode_characters_and_rejects_longer_text(): void
     {
         $content = str_repeat('雪', 500);
-        $headers = ['CONTENT_TYPE' => 'application/json'];
-        $valid = Request::create('/', 'DELETE', server: $headers, content: json_encode(['reason' => $content], JSON_THROW_ON_ERROR));
-        $validator = new ValidateRevocationReason();
+        [$valid] = $this->serving('user', 'session', json_encode(['reason' => $content], JSON_THROW_ON_ERROR));
+        $validator = new ValidateInput();
         $validator->handle($valid, static function (Request $request) use ($content): Response {
-            self::assertSame($content, $request->attributes->get(SessionRevocationReason::class)->toString());
+            self::assertSame($content, $request->attributes->get(ApplicationData::class)->get('reason'));
 
             return new Response();
-        });
+        }, 'json-field');
 
-        $invalid = Request::create('/', 'DELETE', server: $headers, content: json_encode(['reason' => $content.'雪'], JSON_THROW_ON_ERROR));
+        [$invalid] = $this->serving('user', 'session', json_encode(['reason' => $content.'雪'], JSON_THROW_ON_ERROR));
         $this->expectException(InvalidInput::class);
-        $validator->handle($invalid, static fn () => self::fail('The oversized reason was accepted.'));
+        $validator->handle($invalid, static fn () => self::fail('The oversized reason was accepted.'), 'json-field');
     }
 
     /** @return array{Request, AdminSessionRequestAdmission} */
-    private function serving(string $userId, ?string $sessionId = null, ?string $body = null): array
+    private function serving(string $userId, ?string $sessionId = null, ?string $body = null, string $query = ''): array
     {
         $path = '/users/'.$userId.'/sessions';
         $request = Request::create(
-            $sessionId === null ? $path : $path.'/'.$sessionId,
+            ($sessionId === null ? $path : $path.'/'.$sessionId).$query,
             $sessionId === null ? 'GET' : 'DELETE',
             server: ['CONTENT_TYPE' => 'application/json'],
             content: $body
         );
-        $list = new Route(['GET'], '/users/{userId}/sessions', ['uses' => ListAdminSessionsAction::class.'@handle']);
-        $revoke = new Route(['DELETE'], '/users/{userId}/sessions/{sessionId}', ['uses' => RevokeAdminSessionAction::class.'@handle']);
+        $listAction = ListAdminSessionsAction::class.'@handle';
+        $revokeAction = RevokeAdminSessionAction::class.'@handle';
+        $list = new Route(['GET'], '/users/{userId}/sessions', ['uses' => $listAction, 'controller' => $listAction]);
+        $revoke = new Route(['DELETE'], '/users/{userId}/sessions/{sessionId}', ['uses' => $revokeAction, 'controller' => $revokeAction]);
         $route = ($sessionId === null ? $list : $revoke)->bind($request);
         $request->setRouteResolver(static fn (): Route => $route);
         $router = self::createStub(Router::class);
@@ -295,11 +327,22 @@ final class AdminSessionHttpTest extends TestCase
     }
 
     /** @param Closure(Request): Response $next */
+    private function list(AdminSessionRequestAdmission $admission, Request $request, Closure $next): Response
+    {
+        return new ValidateInput()->handle(
+            $request,
+            fn (Request $request): Response => $this->input($admission)->handle($request, $next, 'list'),
+            'query'
+        );
+    }
+
+    /** @param Closure(Request): Response $next */
     private function revoke(AdminSessionRequestAdmission $admission, Request $request, Closure $next): Response
     {
-        return $admission->handle($request, fn (Request $request): Response => new ValidateRevocationReason()->handle(
+        return $admission->handle($request, fn (Request $request): Response => new ValidateInput()->handle(
             $request,
-            fn (Request $request): Response => $this->input($admission)->handle($request, $next, 'revoke')
+            fn (Request $request): Response => $this->input($admission)->handle($request, $next, 'revoke'),
+            'json-field'
         ));
     }
 }

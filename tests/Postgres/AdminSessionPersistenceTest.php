@@ -121,6 +121,7 @@ final class AdminSessionPersistenceTest extends TestCase
         sort($ids);
         $path = '/api/v1/users/'.$this->target->toString().'/sessions';
 
+        $this->head($path.'?page=2&per_page=1', $token)->assertOk()->assertContent('');
         $page = $this->get($path.'?page=2&per_page=1', $token)->assertOk()
             ->assertHeader('Cache-Control', 'no-store, private')->assertHeaderMissing('Set-Cookie');
         $page->assertExactJson(['status' => 'success', 'data' => [

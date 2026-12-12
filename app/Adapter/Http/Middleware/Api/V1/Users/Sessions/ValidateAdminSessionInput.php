@@ -11,8 +11,8 @@ use App\Application\AccessControl\Admission\RefreshSession\AdmittedSessionOperat
 use Closure;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Command\RevokeSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\ListActiveSessions;
-use Fight\AccessControl\Domain\AccessControl\RefreshSession\SessionRevocationReason;
 use Fight\Common\Application\Error\Exception\StateConflict;
+use Fight\Common\Application\Validation\Data\ApplicationData;
 use Illuminate\Http\Request;
 use LogicException;
 use Symfony\Component\HttpFoundation\Response;
@@ -37,9 +37,13 @@ final readonly class ValidateAdminSessionInput
         if (! is_string($userId)) {
             throw new LogicException('A user route parameter is required.');
         }
+        $input = $request->attributes->get(ApplicationData::class);
+        if (! $input instanceof ApplicationData) {
+            throw new LogicException('The route has no validated admin session input.');
+        }
         $message = match ($operation) {
-            'list' => $this->list($request, $userId),
-            'revoke' => $this->revoke($request, $userId, $sessionId),
+            'list'   => $this->list($request, $userId, $input),
+            'revoke' => $this->revoke($request, $userId, $sessionId, $input),
             default => throw new LogicException('Unknown admin session input declaration.'),
         };
         $key = $message::class;
@@ -51,9 +55,9 @@ final readonly class ValidateAdminSessionInput
         }
     }
 
-    private function list(Request $request, string $userId): ListActiveSessions
+    private function list(Request $request, string $userId, ApplicationData $input): ListActiveSessions
     {
-        $pagination = AdminSessionInput::pagination($request);
+        $pagination = AdminSessionInput::pagination($input);
         $context = $this->requests->take($request, ListActiveSessions::class, $userId);
         $target = AdminSessionInput::user($userId);
         ['actor' => $actor, 'currentSession' => $currentSession] = $this->admission->admitTarget(ListActiveSessions::class, $target, $context);
@@ -61,12 +65,13 @@ final readonly class ValidateAdminSessionInput
         return new ListActiveSessions($actor, $target, $currentSession, $pagination);
     }
 
-    private function revoke(Request $request, string $userId, mixed $sessionId): RevokeSession
+    private function revoke(Request $request, string $userId, mixed $sessionId, ApplicationData $input): RevokeSession
     {
-        $reason = $request->attributes->get(SessionRevocationReason::class);
-        if (! $reason instanceof SessionRevocationReason || ! is_string($sessionId)) {
+        $value = $input->get('reason');
+        if (! is_string($value) || ! is_string($sessionId)) {
             throw new LogicException('The route has no validated revocation input.');
         }
+        $reason = AdminSessionInput::reason($value);
         $target = AdminSessionInput::user($userId);
         $session = AdminSessionInput::session($sessionId);
         $context = $this->requests->take($request, RevokeSession::class, $userId, $sessionId);

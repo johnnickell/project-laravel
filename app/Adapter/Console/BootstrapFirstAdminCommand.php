@@ -30,7 +30,7 @@ final class BootstrapFirstAdminCommand extends Command
     #[Override]
     protected $description = 'Invite the first administrator from a trusted operator shell';
 
-    public function handle(Connection $connection, CommandBus $commands, FirstAdminProgress $progress): int
+    public function handle(Connection $connection, CommandBus $commandBus, FirstAdminProgress $progress): int
     {
         if (! $this->laravel->runningInConsole() || ! $this->option('confirm-bootstrap')) {
             $this->error('Explicit operator confirmation is required.');
@@ -73,7 +73,7 @@ final class BootstrapFirstAdminCommand extends Command
                     return self::FAILURE;
                 }
                 $this->line('Bootstrap reservation: '.$id->toString());
-                $state = $this->advanceReservation($commands, $progress, $id, $email);
+                $state = $this->advanceReservation($commandBus, $progress, $id, $email);
             } finally {
                 $pdo->query('select pg_advisory_unlock(61835, 178)');
             }
@@ -90,8 +90,12 @@ final class BootstrapFirstAdminCommand extends Command
         return self::FAILURE;
     }
 
-    private function advanceReservation(CommandBus $commands, FirstAdminProgress $progress, UserId $id, EmailAddress $email): string
-    {
+    private function advanceReservation(
+        CommandBus $commandBus,
+        FirstAdminProgress $progress,
+        UserId $id,
+        EmailAddress $email
+    ): string {
         $role = RoleId::fromString(FirstAdminProgress::ROLE_ID);
         $actor = SystemId::generate();
         try {
@@ -100,10 +104,10 @@ final class BootstrapFirstAdminCommand extends Command
             }
             $policy = FirstAdminProgress::policy($role);
             $progress->assertPolicy($policy, [ManagedPolicyChangeAction::CREATE, ManagedPolicyChangeAction::UNCHANGED]);
-            $commands->execute(new ReconcileManagedPolicy($policy, $actor));
+            $commandBus->execute(new ReconcileManagedPolicy($policy, $actor));
             $progress->assertPolicy($policy, [ManagedPolicyChangeAction::UNCHANGED]);
             if ($progress->candidate($id) === null) {
-                $commands->execute(new InvitePendingUser($actor, $id, $email));
+                $commandBus->execute(new InvitePendingUser($actor, $id, $email));
             }
             $user = $progress->candidate($id);
             if (
@@ -115,7 +119,7 @@ final class BootstrapFirstAdminCommand extends Command
             if ($progress->administratorAssigned($role)) {
                 return $user->hasRole($role) ? 'committed' : 'refused';
             }
-            $commands->execute(new AssignRoleToUser($actor, $id, $role));
+            $commandBus->execute(new AssignRoleToUser($actor, $id, $role));
         } catch (Throwable) {
             // A package transaction can commit before dispatch reports a failure.
         }

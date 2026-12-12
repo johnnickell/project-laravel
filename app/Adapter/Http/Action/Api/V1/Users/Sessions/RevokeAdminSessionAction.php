@@ -6,12 +6,13 @@ namespace App\Adapter\Http\Action\Api\V1\Users\Sessions;
 
 use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\AdminSessionRequestAdmission;
 use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\ValidateAdminSessionInput;
-use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\ValidateRevocationReason;
+use App\Adapter\Http\Middleware\Api\V1\ValidateInput;
 use App\Adapter\Http\Responder\Api\V1\Users\Sessions\RevokeAdminSessionResponder;
 use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
 use Fight\AccessControl\Application\AccessControl\Authorization\Attribute\RequiresPermission;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Command\RevokeSession;
 use Fight\Common\Adapter\Http\Laravel\JSendResponse;
+use Fight\Common\Application\Attribute\Validation;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Error\Exception\RuleViolation;
@@ -26,13 +27,16 @@ use LogicException;
  */
 final readonly class RevokeAdminSessionAction
 {
-    public function __construct(private CommandBus $commands, private RevokeAdminSessionResponder $responder)
+    public function __construct(private CommandBus $commandBus, private RevokeAdminSessionResponder $responder)
     {
     }
 
     #[RequiresPermission(AdminSessionAdmission::REVOKE)]
     #[Middleware(AdminSessionRequestAdmission::class)]
-    #[Middleware(ValidateRevocationReason::class)]
+    #[Middleware(ValidateInput::class.':json-field')]
+    #[Validation(formName: 'admin_session_revoke', rules: [
+        ['field' => 'reason', 'label' => 'Reason', 'rules' => 'required|type[string]|max_length[500]']
+    ])]
     #[Middleware(ValidateAdminSessionInput::class.':revoke')]
     public function handle(Request $request): JSendResponse
     {
@@ -41,7 +45,7 @@ final readonly class RevokeAdminSessionAction
             throw new LogicException('The route has no validated session revocation input.');
         }
         try {
-            $this->commands->execute($command);
+            $this->commandBus->execute($command);
         } catch (ResourceNotFound | RuleViolation | PermissionDenied) {
             throw new StateConflict();
         }
