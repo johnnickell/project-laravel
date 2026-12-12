@@ -44,7 +44,7 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 <!-- planning:next -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
-| Ready Frontier | [TASK-00032](00032-TASK.md) | Simplify Laravel Session and First-Admin Entrypoints | ready-for-agent | — |
+| Ready Frontier | [TASK-00033](00033-TASK.md) | Prevent the main Laravel API mount from holding isolated cleanup | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Wayfinder Review
@@ -62,6 +62,7 @@ No TASKs.
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
+| 1 | [TASK-00033](00033-TASK.md) | Prevent the main Laravel API mount from holding isolated cleanup | — | ready-for-agent | — | — |
 | 8 | [TASK-00032](00032-TASK.md) | Simplify Laravel Session and First-Admin Entrypoints | — | ready-for-agent | [TASK-00030](00030-TASK.md) | — |
 
 ## Waiting
