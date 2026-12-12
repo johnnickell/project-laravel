@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Adapter\Persistence\UnavailableAgents;
-use App\Providers\FirstAdminServiceProvider;
+use App\Adapter\Persistence\Repository\EloquentAgentRepository;
+use App\Adapter\Providers\FirstAdminServiceProvider;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\DeliverUserInvitationHandler;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUserInvitation;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\ExpireInvitationDelivery;
 use Fight\AccessControl\Domain\AccessControl\Agent\Agent;
-use Fight\AccessControl\Domain\AccessControl\Agent\AgentCredentialId;
 use Fight\AccessControl\Domain\AccessControl\Agent\AgentId;
 use Fight\AccessControl\Domain\AccessControl\Agent\AgentName;
+use Fight\AccessControl\Domain\AccessControl\AgentCredentialOperation\Exception\AgentOperationRejectedException;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
-use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Messaging\Command\AsynchronousCommandBus;
 use Fight\Common\Application\Messaging\Command\CommandBus;
@@ -23,7 +22,7 @@ use Fight\Common\Application\Messaging\Command\CommandHandler;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
-use Fight\Common\Domain\Repository\Pagination;
+use Illuminate\Database\Connection;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Facade;
 use Laravel\Horizon\SupervisorCommandString;
@@ -71,20 +70,16 @@ final class FirstAdminCompositionTest extends TestCase
     }
 
     #[DataProvider('agentOperations')]
-    public function test_agent_authority_cannot_be_used_or_silently_skipped(string $operation, array $arguments): void
+    public function test_agent_writes_fail_closed_without_an_operation_cohort(string $operation, array $arguments): void
     {
-        $this->expectExceptionMessage('Agent authority is not installed.');
-        new UnavailableAgents()->$operation(...$arguments);
+        $this->expectException(AgentOperationRejectedException::class);
+        new EloquentAgentRepository(self::createStub(Connection::class))->$operation(...$arguments);
     }
 
     public static function agentOperations(): iterable
     {
         $id = AgentId::generate();
         yield ['getOperationContract', []];
-        yield ['getById', [$id]];
-        yield ['getByCredentialId', [AgentCredentialId::generate()]];
-        yield ['getAll', [new Pagination(1, 1)]];
-        yield ['hasPermissionAssignment', [PermissionId::generate()]];
         yield ['rename', [$id, AgentName::fromString('fixture'), static fn () => throw new LogicException('Unexpected mutation')]];
         yield ['validatePermissionAssignments', [[]]];
         $agent = new ReflectionClass(Agent::class)->newInstanceWithoutConstructor();

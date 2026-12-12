@@ -33,7 +33,6 @@ return static function (DeptracConfig $config): void {
             $domain = Layer::withName('Domain')->collectors($namespace('App\\Domain')),
             $application = Layer::withName('Application')->collectors($namespace('App\\Application')),
             $adapter = Layer::withName('Adapter')->collectors($namespace('App\\Adapter')),
-            $composition = Layer::withName('Composition')->collectors($namespace('App\\Providers')),
             $common = Layer::withName('Fight Common')->collectors($namespace('Fight\\Common')),
             $accessDomain = Layer::withName('AccessControl Domain')->collectors($namespace('Fight\\AccessControl\\Domain')),
             $accessApplication = Layer::withName('AccessControl Application')->collectors($namespace('Fight\\AccessControl\\Application')),
@@ -49,7 +48,6 @@ return static function (DeptracConfig $config): void {
         ->rulesets(
             Ruleset::forLayer($domain)->accesses($domain, $common, $accessDomain, $php),
             Ruleset::forLayer($application)->accesses($application, $domain, $common, $accessDomain, $accessApplication, $psr, $php),
-            Ruleset::forLayer($adapter)->accesses($adapter, $application, $domain, $common, $accessDomain, $accessApplication, $accessAdapter, $psr, $framework, $php, $thirdParty),
-            Ruleset::forLayer($composition)->accesses($composition, $adapter, $application, $domain, $common, $accessDomain, $accessApplication, $accessAdapter, $psr, $framework, $php, $thirdParty)
+            Ruleset::forLayer($adapter)->accesses($adapter, $application, $domain, $common, $accessDomain, $accessApplication, $accessAdapter, $psr, $framework, $php, $thirdParty)
         );
 };

@@ -22,7 +22,7 @@ final class BootstrapFirstAdminCommand extends Command
     #[Override]
     protected $description = 'Invite the first administrator from a trusted operator shell';
 
-    public function handle(Connection $db, BootstrapFirstAdmin $bootstrap): int
+    public function handle(Connection $connection, BootstrapFirstAdmin $bootstrap): int
     {
         if (! $this->laravel->runningInConsole() || ! $this->option('confirm-bootstrap')) {
             $this->error('Explicit operator confirmation is required.');
@@ -39,23 +39,23 @@ final class BootstrapFirstAdminCommand extends Command
             return self::INVALID;
         }
         try {
-            if ($db->getDriverName() !== 'pgsql' || $db->transactionLevel() !== 0) {
+            if ($connection->getDriverName() !== 'pgsql' || $connection->transactionLevel() !== 0) {
                 $this->error('Bootstrap requires a dedicated PostgreSQL console session.');
 
                 return self::FAILURE;
             }
             // Use the same backend across the independently committed package steps.
-            $pdo = $db->getPdo();
+            $pdo = $connection->getPdo();
             if ((int) $pdo->query('select pg_try_advisory_lock(61835, 178)::int')->fetchColumn() !== 1) {
                 $this->error('Another first-admin bootstrap is in progress.');
 
                 return self::FAILURE;
             }
             try {
-                $table = $db->table('access_first_admin')->useWritePdo();
-                $reservation = $table->first();
-                if ($resume === null && $reservation === null && ! $db->table('access_users')->useWritePdo()->exists()) {
-                    $table->insert(['singleton' => true, 'user_id' => $id->toString(), 'email' => $email->canonical()]);
+                $reservations = $connection->table('access_first_admin')->useWritePdo();
+                $reservation = $reservations->first();
+                if ($resume === null && $reservation === null && ! $connection->table('access_users')->useWritePdo()->exists()) {
+                    $reservations->insert(['singleton' => true, 'user_id' => $id->toString(), 'email' => $email->canonical()]);
                 } elseif (
                     $resume === null || $reservation === null || $reservation->user_id !== $id->toString()
                     || $reservation->email !== $email->canonical()

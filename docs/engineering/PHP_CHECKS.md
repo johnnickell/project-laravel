@@ -14,13 +14,13 @@ php_check vendor/bin/pint --test . scripts/artisan
 php_check vendor/bin/phpcs
 php_check vendor/bin/deptrac analyse --config-file=deptrac.php --fail-on-uncovered --report-uncovered --no-cache
 php_check vendor/bin/deptrac debug:unassigned --config-file=deptrac.php --no-cache --no-ansi
-php_check vendor/bin/deptrac debug:layer Composition --config-file=deptrac.php --no-cache --no-ansi
+php_check vendor/bin/deptrac debug:layer Adapter --config-file=deptrac.php --no-cache --no-ansi
 ```
 
 | Check | Source and expected result |
 | --- | --- |
 | Pint and PHPCS | Maintained `.php` files across the checkout, including Laravel scaffolding, configuration, providers, routes, public PHP, migrations, tests and tools, plus the explicit extensionless `scripts/artisan`. Both must exit 0. `vendor/`, Git metadata, `node_modules/`, local scratch/caches and regenerated output are not source. Blade templates use Blade syntax; review PHP expressions in `resources/views/home.blade.php` separately. |
-| Deptrac | Class-like dependencies reported by Deptrac from `app/` (`App\` in Composer). No vendor, tests, migrations, bootstrap or route files are scanned as production source; review their composition separately. Analysis must exit 0 with no violations or uncovered dependencies. `debug:unassigned` must print `There are no unassigned tokens.` The Composition layer must include `App\Providers\FightServiceProvider`. |
+| Deptrac | Class-like dependencies reported by Deptrac from `app/` (`App\` in Composer). No vendor, tests, migrations, bootstrap or route files are scanned as production source; review their composition separately. Analysis must exit 0 with no violations or uncovered dependencies. `debug:unassigned` must print `There are no unassigned tokens.` The Adapter layer must include both `App\Adapter\Providers` service providers. |
 | Coverage | `./bin/coverage` runs the existing exact 100% gate over all `app/`, with no exclusions inside it, using PCOV and all configured suites (`Unit`, `Integration`, `Feature`). This does not establish Unit-only coverage or exercise the opt-in PostgreSQL suite. Use the separate check below for Unit-only evidence. |
 
 [Pint](../../pint.json) is the formatter; [PHPCS](../../phpcs.xml) checks the locked Fight Common standard. Pint
@@ -41,7 +41,7 @@ changing just the return type to `\Psr\Log\LogLevel` should fail. Delete the pro
 ## Where owned classes live
 
 Use Laravel roles under `App\Adapter` and bounded contexts under `App\Application` and `App\Domain`.
-Keep Laravel container and framework composition in `App\Providers`; Deptrac checks it as a separate layer.
+Keep Laravel container and framework composition in `App\Adapter\Providers`; Deptrac checks it as Adapter.
 
 - HTTP Actions, Responders and middleware use `App\Adapter\Http\{Action,Responder,Middleware}\{Api,Mcp,Web}`.
   Add the version when the surface has one, then the static URL groups in order. Skip route parameters.
@@ -58,16 +58,41 @@ Keep Laravel container and framework composition in `App\Providers`; Deptrac che
   provider, not Laravel middleware. `Http/Input/Api/V1/Users/Sessions` holds the shared input mapper.
   `Http/Error` contains the globally bound failure presentation and redacted diagnostics. The public Blade
   homepage is registered in `routes/web.php`; it does not need an API-style Action or Responder.
-- Eloquent records live in [`Adapter/Models`](../../app/Adapter/Models). SQL repositories, record hydration
-  and the session repository decorator belong in `Adapter/Persistence`, with database-specific code in `Postgres`.
-  The shared HTTP and non-HTTP invocation service `AdminSessions` lives in `Adapter/Services`.
-  Its event bridge and rejection type live in `Adapter/Events` and `Adapter/Exceptions`; the shared time source
-  belongs in `Adapter/Clock`, not the HTTP transport. The unused `App\Models\User` auth fallback is existing
-  Laravel configuration, not an owned model or part of admin-session authentication.
+- Eloquent records live in [`Adapter/Models`](../../app/Adapter/Models) and repository implementations live in
+  [`Adapter/Persistence/Repository`](../../app/Adapter/Persistence/Repository). Rebuild domain objects through
+  the package contracts. Keep Eloquent models, paginator types and row shapes inside Adapter. Explain why
+  each raw SQL exception is needed. The unused `App\Models\User` auth fallback is Laravel configuration,
+  not an owned model or part of admin-session authentication.
 - Application uses bounded context, responsibility, then aggregate, such as
   `App\Application\AccessControl\Admission\RefreshSession`. Domain groups the aggregate, typed identity,
   values, repository port and messages under the owning bounded context. There is no owned Domain aggregate
   yet. Composer packages keep ownership of their published contracts.
+
+## Messages and handlers
+
+Use names that describe the responsibility (`$connection`, `$permissionRepository`, `$commandMessage`), not
+accidental abbreviations. Keep conventional terms such as `$id` and `$url`, and honor published parameter
+names when named callers depend on them.
+
+- Commands request change. At entry to an owned handler, extract the typed command from `payload()` and
+  use its accessors before the operation `try` block. Report failure exactly once using the supported
+  `CommandFailedEvent` and rethrow the original failure even if reporting fails. Required audit belongs in
+  the transaction; dispatch the success event after commit. A post-commit exception does not imply rollback.
+- Queries return typed Views from domain data. At entry extract the typed query from `payload()`. Do not
+  add a catch unless the query owns a specific recovery or translation behavior.
+- Subscribers extract the typed event from `payload()` at the start of their named subscriber method.
+  Keep subscriptions and effects separate from dispatch. The invitation worker decorator is a transport
+  boundary: it forwards the package envelope unchanged and sanitizes worker errors, while the published
+  handlers own typed extraction and failure reporting.
+- Unit-test each owned message, including accessors, validation, defaults and meaningful conversions.
+  For serializable messages, encode to JSON and reconstruct with the supported decoder. Assert expected
+  JSON keys and values separately from round-trip equality. Do not serialize sensitive synchronous inputs.
+
+The [locked Common and AccessControl versions](../../CONTEXT.md) supply the routed buses, message envelopes,
+subscriber contract and failure event. `execute()` and `fetch()` build in-process envelopes; neither needs
+JSON. `CommandFailedEvent` can hold its original Command, so do not forward, serialize or log it. Laravel
+owns no first-party Command, Query or Event payload in this slice; the two admin actions dispatch the
+published AccessControl types through the application buses.
 
 ## Boundary review
 
@@ -75,7 +100,7 @@ Keep Laravel container and framework composition in `App\Providers`; Deptrac che
 use itself, Fight Common, AccessControl Domain and PHP internals. Application may also use its own Application
 code, AccessControl Application and installed PSR interfaces (from Composer's optimized class map). A PSR
 namespace alone is not an interface. Adapter may also use its own Adapter code, AccessControl Adapter, Laravel
-and required third-party classes. Composition wires these layers; production layers cannot depend on providers.
+and required third-party classes. Providers compose these layers from Adapter; Domain and Application cannot depend on them.
 Composer packages keep ownership of their published Domain/Application contracts.
 
 Record a disposition for each applicable rule: **aligned**, **gap**, **scoped exception** or **unverified**.
@@ -84,12 +109,12 @@ clean tool run.
 
 | Rule | Current disposition and review step |
 | --- | --- |
-| Fight style and local exceptions | **Aligned** for the enforced formatting subset. Compare `config/fight.php` and `bootstrap/providers.php` before/after this repair. **Scoped exceptions:** snake-case methods in `tests/`; `public/index.php` and `scripts/artisan` both define the start constant and boot Laravel. **Gap:** the 120-column limit and required class/method docblocks are not enforced here. Review and migrate long calls in `AdminSessionAdmission.php` and incomplete commentary in `AdminSessions.php` without changing signatures or inventing redundant descriptions. |
-| SOLID, DDD, CQRS and hexagonal ownership | **Aligned** in the sampled direction from `Adapter/Persistence/Postgres/PostgresPermissions.php` to the package's permission port and from `Adapter/Services/AdminSessions.php` to `Application/AccessControl/Admission/RefreshSession/AdminSessionAdmission.php`. `app/Providers/FightServiceProvider.php` owns Laravel composition. Inspect namespace, imports, dependencies and tests; do not add local copies of package aggregates. |
-| Encapsulation, explicit injection, and helpers | **Aligned** for `AdminSessions`' private readonly injected dependencies. **Scoped exception:** `UserRecord.php` and its sibling Eloquent records use Laravel's visibility and record access contracts; do not privatize them or expose them as Domain values. **Gap:** `AdminSessionAdmission` constructs `PermissionAdmission` and the documented package principal resolver internally. Qualify injected equivalents against the trusted admission and lifetime tests before changing bindings. When using a namespaced Fight helper, import it with `use function`; inspect the calling file, not just the namespace. |
-| Permission, dispatch, and typed create ID | **Aligned** for the in-process target check in `AdminSessionAdmission` and the separate list/revoke grants; inspect `tests/Integration/AdminSessionHandlersTest.php`. **Gap:** `AdminSessions` invokes the package handlers directly rather than dispatching once through the applicable bus. Keep its per-operation authorization and committed event/error semantics if moving to bus wiring; do not add a second permission decision. The current entries do not create an aggregate. For new ordinary creates generate the owner's typed ID before dispatch and carry it in the command. `routes/console.php`'s `inspire` is framework scaffolding with no protected operation; the planned [first-admin CLI](../../planning/tasks/00018-TASK.md) uses trusted operator and first-admin eligibility, not an existing administrator grant. There is no local MCP entry to verify. |
+| Fight style and local exceptions | **Aligned** for the enforced formatting subset. **Scoped exceptions:** snake-case methods in `tests/`; `public/index.php` and `scripts/artisan` both define the start constant and boot Laravel. **Gap:** the 120-column limit and required class/method docblocks are not enforced here. |
+| SOLID, DDD, CQRS and hexagonal ownership | Follow an admin Action through Application admission and the configured bus to the package handler, then follow its repository port back to the Laravel adapter. Inspect the safe View separately from the Eloquent record. |
+| Encapsulation, explicit injection, and helpers | Check the private readonly collaborators in the admin Actions. **Scoped exception:** Eloquent records use Laravel property visibility and casting. Do not expose them as domain values. Import namespaced Fight helpers with `use function`. |
+| Permission, dispatch, and typed create ID | Keep separate list and revoke grants. Prove admission precedes dispatch and consumes one scope. For ordinary creates, generate the typed ID at entry. The first-admin CLI uses an explicit trusted operator and eligibility check, not an existing administrator grant. |
 | HTTP route, permission, input and response | **Scoped exception:** `routes/web.php` registers the public Blade homepage, not a CQRS API Action. **Aligned** for the two [TASK-00017](../../planning/tasks/00017-TASK.md) routes and their named responders. For API changes, inspect OpenAPI operation metadata, adapter validation, the actual route `[Action::class, 'handle']` and named Responder `respond()`. Check `RequiresPermission`, live route admission before protected binding/validation, and denial/dispatch behavior in real Kernel requests. On the selected prepared runtime, `./bin/artisan route:list --path=api/v1 -vv` should show each `Action@handle` and its middleware; it is not a substitute for request tests. |
-| Unit-only lines and suite balance | **Gap:** the canonical gate does not enforce a separate Unit-only result. `tests/Unit/AdminSessionsTest.php`, `FightServiceProviderTest.php` and `PostgresAdminSessionAdaptersTest.php` do not mirror one class per source path. Keep the unique authorization, transaction and adapter outcomes when splitting them. Measure Unit alone and inspect each class, including unexecuted source, not just the total. Use the [test quality guidance](../../planning/agents/domain.md#test-quality-and-suite-balance) to classify expanded cases by behavior and compare the rough 1000:100:10 balance without treating it as a quota. |
+| Unit-only lines and suite balance | **Gap:** the canonical gate does not enforce a separate Unit-only result. Measure Unit alone using all `app/` source, including unexecuted files. Use the [test quality guidance](../../planning/agents/domain.md#test-quality-and-suite-balance) for classification and suite balance. |
 | PHP for scripts | **Aligned** for `scripts/artisan` and `scripts/production-autoload-check.php`. **Gap:** `scripts/build.py` and `scripts/local_tooling/` still own Python lifecycle code. The successor gate has its own [requirements](../../planning/tickets/00007-TICKET.md); do not replace the scripts or alter runtime selection in a formatting repair. |
 
 For separate PCOV Unit evidence, run `./bin/coverage --testsuite=Unit --coverage-clover var/cache/phpunit/unit.xml`.

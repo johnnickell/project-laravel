@@ -123,7 +123,7 @@ sequenceDiagram
 - **1–5:** [Laravel admission](../../app/Adapter/Console/BootstrapFirstAdminCommand.php) and
   [bootstrap orchestration](../../app/Application/AccessControl/Bootstrap/BootstrapFirstAdmin.php)
   use separate package operations. The wakeup and worker can run before role assignment completes.
-- **6–10:** [Laravel composition](../../app/Providers/FirstAdminServiceProvider.php) binds the released handler
+- **6–10:** [Laravel composition](../../app/Adapter/Providers/FirstAdminServiceProvider.php) binds the released handler
   to [PostgreSQL storage](../../app/Adapter/Persistence/Postgres/PostgresActivationGrants.php) and
   [configured SMTP](../../app/Adapter/Mail/LaravelInvitationMail.php). Horizon replaces the child after the job.
 - **11–15:** The [minute schedule](../../routes/console.php) invokes [bounded recovery](../../app/Adapter/Console/RecoverInvitationsCommand.php).

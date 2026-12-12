@@ -64,7 +64,7 @@ final readonly class AdminSessionRequestAdmission
         });
     }
 
-    /** @internal Consumed by the shared entry, never accepted from its callers. */
+    /** @internal Consumed by the matched action, never accepted from its callers. */
     public function take(Request $request, string $operation, string $userId, ?string $sessionId = null): SecurityContext
     {
         $scope = $this->active[$request] ?? null;

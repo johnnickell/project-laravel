@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Adapter\Persistence\Postgres\PostgresActivationGrants;
+use App\Adapter\Models\ActivationGrantRecord;
 use App\Adapter\Persistence\Postgres\StoredActivationGrant;
+use App\Adapter\Persistence\Repository\EloquentActivationGrantRepository;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationCredential;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
@@ -14,19 +15,41 @@ use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDelive
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryFailure;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
+use Illuminate\Database\ConnectionResolver;
+use Illuminate\Database\ConnectionResolverInterface;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\PostgresConnection;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-final class PostgresActivationGrantsTest extends TestCase
+final class EloquentActivationGrantRepositoryTest extends TestCase
 {
+    private ?ConnectionResolverInterface $previousResolver;
+
+    protected function setUp(): void
+    {
+        $this->previousResolver = Model::getConnectionResolver();
+        $resolver = new ConnectionResolver(['test' => new PostgresConnection(null)]);
+        $resolver->setDefaultConnection('test');
+        Model::setConnectionResolver($resolver);
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->previousResolver === null) {
+            Model::unsetConnectionResolver();
+        } else {
+            Model::setConnectionResolver($this->previousResolver);
+        }
+    }
+
     public function test_insert_refuses_to_write_outside_the_package_transaction(): void
     {
         $db = new PostgresConnection(null);
         $this->expectException(LogicException::class);
 
-        new PostgresActivationGrants($db)->add(self::issued());
+        new EloquentActivationGrantRepository($db)->add(self::issued());
     }
 
     public function test_first_generation_is_unique_and_successor_operations_are_not_enabled(): void
@@ -34,7 +57,7 @@ final class PostgresActivationGrantsTest extends TestCase
         $db = $this->getMockBuilder(PostgresConnection::class)->setConstructorArgs([null])->onlyMethods(['affectingStatement', 'transactionLevel'])->getMock();
         $db->method('transactionLevel')->willReturn(1);
         $db->expects(self::exactly(2))->method('affectingStatement')->with(self::stringContains('on conflict do nothing'), self::isArray())->willReturnOnConsecutiveCalls(1, 0);
-        $repo = new PostgresActivationGrants($db);
+        $repo = new EloquentActivationGrantRepository($db);
         $grant = self::issued();
         self::assertTrue($repo->add($grant));
         self::assertFalse($repo->add($grant));
@@ -56,7 +79,7 @@ final class PostgresActivationGrantsTest extends TestCase
         $db->expects(self::never())->method('update');
         $grant = self::issued();
 
-        self::assertFalse(new PostgresActivationGrants($db)->replace($grant, $grant));
+        self::assertFalse(new EloquentActivationGrantRepository($db)->replace($grant, $grant));
     }
 
     public function test_replacement_rejects_a_fabricated_early_claim(): void
@@ -71,10 +94,10 @@ final class PostgresActivationGrantsTest extends TestCase
         $db = $this->updateConnection($grant);
         $db->expects(self::never())->method('update');
 
-        self::assertFalse(new PostgresActivationGrants($db)->replace($grant, StoredActivationGrant::hydrate($row)));
+        self::assertFalse(new EloquentActivationGrantRepository($db)->replace($grant, StoredActivationGrant::hydrate(new ActivationGrantRecord()->setRawAttributes((array) $row))));
         $fresh = $this->updateConnection($grant);
         $fresh->expects(self::never())->method('update');
-        self::assertFalse(new PostgresActivationGrants($fresh)->replace($grant, $grant));
+        self::assertFalse(new EloquentActivationGrantRepository($fresh)->replace($grant, $grant));
     }
 
     public function test_selects_only_exact_due_or_expired_rows_and_exposes_safe_discovery(): void
@@ -95,7 +118,7 @@ final class PostgresActivationGrantsTest extends TestCase
 
             return [(object) StoredActivationGrant::fields($grant)];
         });
-        $repo = new PostgresActivationGrants($db);
+        $repo = new EloquentActivationGrantRepository($db);
         $due = $repo->findDue(self::now(), 1)[0]->toArray();
         $expired = $repo->findExpired($grant->getExpiresAt(), 1)[0]->toArray();
         self::assertSame($id, $due['delivery_id']);
@@ -115,7 +138,7 @@ final class PostgresActivationGrantsTest extends TestCase
         $db = $this->updateConnection($stored);
         $db->expects(self::never())->method('update');
 
-        self::assertFalse(new PostgresActivationGrants($db)->replace($initial, $stored));
+        self::assertFalse(new EloquentActivationGrantRepository($db)->replace($initial, $stored));
     }
 
     public function test_terminal_failure_cannot_skip_package_backoff(): void
@@ -134,7 +157,7 @@ final class PostgresActivationGrantsTest extends TestCase
         $db = $this->updateConnection($claimed);
         $db->expects(self::never())->method('update');
 
-        self::assertFalse(new PostgresActivationGrants($db)->replace($claimed, StoredActivationGrant::hydrate($row)));
+        self::assertFalse(new EloquentActivationGrantRepository($db)->replace($claimed, StoredActivationGrant::hydrate(new ActivationGrantRecord()->setRawAttributes((array) $row))));
     }
 
     #[DataProvider('transitions')]
@@ -143,7 +166,7 @@ final class PostgresActivationGrantsTest extends TestCase
         $db = $this->updateConnection($expected);
         $db->expects(self::once())->method('update')->willReturn(1);
 
-        self::assertTrue(new PostgresActivationGrants($db)->replace($expected, $next));
+        self::assertTrue(new EloquentActivationGrantRepository($db)->replace($expected, $next));
     }
 
     public static function transitions(): iterable

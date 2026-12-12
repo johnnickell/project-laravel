@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Persistence\Postgres;
+namespace App\Adapter\Persistence\Repository;
 
 use App\Adapter\Models\RoleRecord;
+use App\Adapter\Persistence\Postgres\StoredActivationGrant;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\Permission\Permission;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
@@ -15,11 +16,10 @@ use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
 use Fight\Common\Domain\Repository\Pagination;
 use Illuminate\Database\Connection;
-use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Eloquent\Builder;
 use LogicException;
-use stdClass;
 
-final readonly class PostgresRoles implements RoleRepository
+final readonly class EloquentRoleRepository implements RoleRepository
 {
     public function __construct(private Connection $connection)
     {
@@ -44,15 +44,17 @@ final readonly class PostgresRoles implements RoleRepository
      */
     public function getByIds(array $ids): array
     {
-        return $this->records()->whereIn('id', array_map(static fn (RoleId $id): string => $id->toString(), $ids))
-            ->get()->map(self::hydrate(...))->values()->all();
+        $records = $this->records();
+        $records->getQuery()->whereIn('id', array_map(static fn (RoleId $id): string => $id->toString(), $ids));
+
+        return $records->get()->map(self::hydrate(...))->values()->all();
     }
 
     public function add(Role $role): void
     {
         [$incarnation, $revision] = explode(':', $role->getRevision()->toString());
         $id = $role->getId()->toString();
-        $this->connection->table('access_roles')->insert([
+        $this->query()->insert([
             'id'          => $id,
             'name'        => $role->getName()->toString(),
             'managed'     => $role->isManaged(),
@@ -79,9 +81,15 @@ final readonly class PostgresRoles implements RoleRepository
         return $this->records()->where('managed', true)->get()->map(self::hydrate(...))->values()->all();
     }
 
-    public function getContainingPermission(PermissionId $id): never
+    public function getContainingPermission(PermissionId $id): array
     {
-        throw new LogicException('Operation is not supported by admin session authority.');
+        $assignments = $this->connection->table('access_role_permissions')->select('role_id')
+            ->where('permission_id', $id->toString());
+
+        $records = $this->records();
+        $records->getQuery()->whereIn('id', $assignments)->orderBy('id');
+
+        return $records->get()->map(self::hydrate(...))->all();
     }
 
     public function validatePermissionReference(PermissionId $permissionId): never
@@ -96,7 +104,9 @@ final readonly class PostgresRoles implements RoleRepository
 
     public function validateCurrent(Role $expected): bool
     {
-        $row = $this->records()->where('r.id', $expected->getId()->toString())->lockForUpdate()->first();
+        $records = $this->records()->whereKey($expected->getId()->toString());
+        $records->getQuery()->lockForUpdate();
+        $row = $records->first();
 
         return $row !== null && self::hydrate($row)->hasSameState($expected);
     }
@@ -112,10 +122,8 @@ final readonly class PostgresRoles implements RoleRepository
         throw new LogicException('Operation is not supported by admin session authority.');
     }
 
-    private static function hydrate(stdClass $data): Role
+    private static function hydrate(RoleRecord $row): Role
     {
-        $row = new RoleRecord()->setRawAttributes((array) $data);
-
         return Role::reconstitute(
             RoleId::fromString($row->id),
             RoleName::fromString($row->name),
@@ -127,10 +135,21 @@ final readonly class PostgresRoles implements RoleRepository
         );
     }
 
+    /** @return Builder<RoleRecord> */
     private function records(): Builder
     {
-        return $this->connection->table('access_roles as r')->useWritePdo()->select('r.*')->selectRaw(
-            'to_json(array(select permission_id from access_role_permissions where role_id = r.id order by permission_id)) as permission_ids'
+        // Read role and permission membership from one authoritative statement snapshot.
+        $records = $this->query();
+        $records->getQuery()->select('access_roles.*')->selectRaw(
+            'to_json(array(select permission_id from access_role_permissions where role_id = access_roles.id order by permission_id)) as permission_ids'
         );
+
+        return $records;
+    }
+
+    /** @return Builder<RoleRecord> */
+    private function query(): Builder
+    {
+        return new Builder($this->connection->query()->useWritePdo())->setModel(new RoleRecord());
     }
 }

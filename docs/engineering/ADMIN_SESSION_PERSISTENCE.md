@@ -1,39 +1,53 @@
 # Admin session persistence
 
-The trusted in-process `AdminSessions` entry uses the selected Laravel PostgreSQL connection. Its caller
-supplies a trusted `AuthenticationContextProvider`, a `Clock` and an `EventDispatcher` through the container.
-The protected HTTP paths share that application boundary. Neither entry provisions users or sessions.
+HTTP and trusted in-process callers use the configured Fight Common buses. The Laravel entries admit the
+actual User, operation and target before dispatch; AccessControl owns the handlers. Neither entry provisions
+Users, sessions or Agents.
 
-### Protected request flow
+### Current protected request flow
 
-Existing implementation at `d4066e29969a5afc059e147273e4fe5d975e1bc4`. Arrows show runtime steps, not
-static dependencies. The non-HTTP path joins at the shared application policy and has no HTTP response.
+This view describes [TASK-00030](../../planning/tasks/00030-TASK.md) in the same source revision as this file.
+Arrows describe runtime calls, not static dependencies. The request ends through the existing safe JSend
+response; a trusted in-process caller receives the package result or exception instead.
 
 ```mermaid
 flowchart TD
-    route["GET or DELETE serving route"] -->|1. Authenticate and admit| perm["AdminSessionRequestAdmission + AccessControl PermissionMiddleware"]
-    perm -->|Refused| deny["Safe failure before protected binding or validation"]
-    perm -->|2. Keep admission for this request and route| action["Laravel binding and validation, then named Action"]
-    action -->|3. Consume admission once| shared["AdminSessions + AdminSessionAdmission target policy"]
-    caller["Trusted non-HTTP caller"] -->|Fresh admission| shared
-    shared -->|4a. List| list["AccessControl ListActiveSessionsHandler"]
-    shared -->|4b. Revoke| revoke["AccessControl RevokeSessionHandler"]
-    list -->|Read safe page and total| db[("Laravel PostgreSQL adapters")]
-    revoke -->|Exact owner and revision checks| tx["Common unit of work: revoke and restricted audit"]
-    tx -->|Atomic write| db
-    tx -->|After commit| event["AdminSessions publishes reason-free success fact"]
-    list -->|HTTP success via Action| response["Named Responder: safe JSend, no-store, no cookie"]
-    event -->|HTTP success via Action| response
+    route["GET or DELETE serving route"] -->|1. Authenticate and admit| middleware["AdminSessionRequestAdmission and package PermissionMiddleware"]
+    middleware -->|Refused| deny["Safe failure before protected binding or validation"]
+    middleware -->|2. Bind and validate| action["Named Laravel action"]
+    action -->|3. Consume matching request admission| target["AdminSessionAdmission: check target and revoke ownership"]
+    trusted["Trusted non-HTTP caller"] -->|3. Admit afresh, then check revoke ownership| target
+    target -->|4a. Fetch with QueryBus| query["AccessControl ListActiveSessionsHandler"]
+    target -->|4b. Execute with CommandBus| command["AccessControl RevokeSessionHandler"]
+    query -->|5a. Fetch owner-scoped page and total| database[("Eloquent on PostgreSQL")]
+    command -->|5b. Conditional update and restricted audit| transaction["Common unit of work on one connection"]
+    transaction -->|Atomic write| database
+    command -->|6. After commit| events["Configured dispatcher: RefreshSessionRevoked"]
 ```
 
 | Steps | Source trace |
 | --- | --- |
-| 1–2 | [`routes/api.php`](../../routes/api.php) binds the actual routes. [`bootstrap/app.php`](../../bootstrap/app.php) orders admission before protected bindings. [`AdminSessionRequestAdmission::handle()`](../../app/Adapter/Http/Middleware/Api/V1/Users/Sessions/AdminSessionRequestAdmission.php) checks the released middleware result and clears request scope on exit. |
-| 3 | [`AdminSessions`](../../app/Adapter/Services/AdminSessions.php) consumes the active HTTP result once or calls fresh admission for a trusted non-HTTP invocation. [`AdminSessionAdmission`](../../app/Application/AccessControl/Admission/RefreshSession/AdminSessionAdmission.php) owns the target policy. |
-| 4 | `AdminSessions` invokes the released handlers. [`FightServiceProvider`](../../app/Providers/FightServiceProvider.php) supplies the PostgreSQL repositories and Common transaction. [`ListAdminSessionsAction`](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/ListAdminSessionsAction.php) and [`RevokeAdminSessionAction`](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/RevokeAdminSessionAction.php) return their named responders' results. |
+| 1–2 | [The API routes](../../routes/api.php) bind both actions. [Bootstrap](../../bootstrap/app.php) orders admission before protected binding. [The route middleware](../../app/Adapter/Http/Middleware/Api/V1/Users/Sessions/AdminSessionRequestAdmission.php) keeps admission on the exact request and clears it on exit. |
+| 3 | [The list action](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/ListAdminSessionsAction.php) and [the revoke action](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/RevokeAdminSessionAction.php) consume the matching admission. [The shared policy](../../app/Application/AccessControl/Admission/RefreshSession/AdminSessionAdmission.php) rejects self-management and checks the route owner before revoke dispatch. Trusted callers use the same policy with their actual authentication provider. |
+| 4 | [The providers](../../app/Adapter/Providers) register the package handlers on the configured buses. [The operation scope](../../app/Application/AccessControl/Admission/RefreshSession/AdmittedSessionOperation.php) carries the admitted actor and operation to the synchronous handler once. It does not carry a target or recheck the grant. |
+| 5–6 | [The Eloquent session repository](../../app/Adapter/Persistence/Repository/EloquentRefreshSessionRepository.php) returns domain snapshots and replaces only the exact revocation successor. [The restricted audit repository](../../app/Adapter/Persistence/Repository/PostgresAuditEvidenceRepository.php) writes on the owning transaction. The package handler dispatches its events directly. |
 
-The source trace omits transport configuration and intermediate failure mapping. If publication fails after
-commit, return a safe server error and reconcile with a newly authorized read; do not replay the revoke blindly.
+The list uses `paginate()` with owner and usability filters and stable creation-time and ID order. The page and
+count use separate statements; newly visible rows never make the result exceed the earlier count, and an
+empty or out-of-range page keeps the total. Each data statement retains
+its own snapshot for session digests and for authority membership projections. PostgreSQL ordered array
+projections preserve that snapshot without separate relationship reads. The audit append uses prepared PDO
+to keep restricted values out of Laravel query listeners and query exceptions.
+
+The entry checks the requested owner once. The handler checks eligibility and authorization, then replaces
+only the expected ID, owner and revision. A required-audit failure rolls back both writes. A publication
+failure after commit leaves both durable; reconcile with a fresh authorized read, not a blind retry. HTTP
+validation rejects NUL in a reason. Trusted callers use the package reason type; if PostgreSQL cannot store
+audit data, the application error omits the reason.
+
+Ordinary failure events stay in-process. The locked package failure event can hold the original Command;
+never serialize it, forward it to a queue, or log its payload. Public responses and diagnostics omit the
+reason and raw failure details. The success event and list Views omit the reason.
 
 ### Original persistence proof
 
@@ -57,26 +71,6 @@ flowchart TD
     commit --> pub["Laravel dispatches the reason-free success event"]
     pub -->|Publication fails| durable["Revocation and audit remain committed"]
 ```
-
-Current source: [`AdminSessions`](../../app/Adapter/Services/AdminSessions.php) selects the package handlers
-and forwards the committed success event. [`FightServiceProvider`](../../app/Providers/FightServiceProvider.php)
-selects one connection for the repositories and Common transaction. The
-[`PostgresRefreshSessions`](../../app/Adapter/Persistence/Postgres/PostgresRefreshSessions.php) and
-[`PostgresAudit`](../../app/Adapter/Persistence/Postgres/PostgresAudit.php) adapters own the query, conditional
-update and restricted append. The view omits HTTP, deployment, database logging settings and external delivery.
-
-Revocation never checks the grant twice. The trusted entry passes the package's typed reason to the handler
-without HTTP input validation. The [revoke Action](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/RevokeAdminSessionAction.php)
-declares HTTP reason validation before `handle()`, including NUL (U+0000) rejection.
-
-Inside the transaction, the handler verifies the actual owner and session eligibility. Only the expected ID,
-owner and revision can advance. If the audit cannot be stored in PostgreSQL JSONB, for example because the
-reason contains NUL, the write rolls back and the application error omits the reason. A failed publication
-after commit does not roll back either record. After a publication error, reconcile current state under fresh
-admission rather than retrying blindly. The restricted audit append does not send its bindings through
-Laravel query listeners, and the entry does not dispatch the package's command-failure payload externally.
-Restrict database audit access; do not enable payload/parameter logging or row details for that storage
-in production diagnostics. The success event and list views do not contain the administrative reason.
 
 ## Explicit setup and verification
 

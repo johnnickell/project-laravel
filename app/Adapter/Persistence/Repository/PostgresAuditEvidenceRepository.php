@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Persistence\Postgres;
+namespace App\Adapter\Persistence\Repository;
 
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
@@ -13,7 +13,7 @@ use PDOException;
 use RuntimeException;
 use SensitiveParameter;
 
-final readonly class PostgresAudit implements AuditEvidenceRepository
+final readonly class PostgresAuditEvidenceRepository implements AuditEvidenceRepository
 {
     public function __construct(private Connection $connection)
     {

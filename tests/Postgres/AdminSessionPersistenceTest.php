@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Postgres;
 
-use App\Adapter\Persistence\Postgres\PostgresPermissions;
-use App\Adapter\Persistence\Postgres\PostgresRefreshSessions;
-use App\Adapter\Persistence\Postgres\PostgresRoles;
-use App\Adapter\Persistence\Postgres\PostgresUsers;
-use App\Adapter\Services\AdminSessions;
+use App\Adapter\Persistence\Repository\EloquentPermissionRepository;
+use App\Adapter\Persistence\Repository\EloquentRefreshSessionRepository;
+use App\Adapter\Persistence\Repository\EloquentRoleRepository;
+use App\Adapter\Persistence\Repository\EloquentUserRepository;
+use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
+use App\Application\AccessControl\Admission\RefreshSession\AdmittedSessionOperation;
 use Database\Seeders\AdminSessionAuthoritySeeder;
 use DateInterval;
 use DateTimeImmutable;
@@ -33,8 +34,12 @@ use Fight\Common\Adapter\Messaging\Event\Sync\SimpleEventDispatcher;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Fight\Common\Application\Error\Exception\StateConflict;
+use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
+use Fight\Common\Application\Messaging\Query\QueryBus;
+use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Event\AllEvents;
+use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use Fight\Common\Domain\Messaging\Event\EventMessage;
 use Fight\Common\Domain\Repository\Pagination;
 use Fight\Common\Domain\Utility\ClassName;
@@ -47,6 +52,7 @@ use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\Support\DisposablePostgres;
+use Tests\Support\TrustedAdminSessionCalls;
 use Tests\TestCase;
 
 final class AdminSessionPersistenceTest extends TestCase
@@ -71,6 +77,7 @@ final class AdminSessionPersistenceTest extends TestCase
 
     /** @var list<RefreshSessionRevoked> */
     private array $events = [];
+    private int $failures = 0;
 
     protected function setUp(): void
     {
@@ -86,7 +93,7 @@ final class AdminSessionPersistenceTest extends TestCase
         $migration->up($this->primary);
         new AdminSessionAuthoritySeeder()->run($this->primary);
         $this->now = new DateTimeImmutable('2026-10-24T12:00:00.123456+00:00');
-        $this->role = new PostgresRoles($this->primary)->getByName(RoleName::fromString(Role::SUPER_ADMIN_NAME));
+        $this->role = new EloquentRoleRepository($this->primary)->getByName(RoleName::fromString(Role::SUPER_ADMIN_NAME));
         $this->actor = $this->user('actor', admin: true);
         $this->actorSession = $this->seedSession($this->actor);
         $this->target = $this->user('target');
@@ -150,7 +157,7 @@ final class AdminSessionPersistenceTest extends TestCase
         $self = '/api/v1/users/'.$this->actor->toString().'/sessions/'.$this->actorSession->toString();
         $this->deleteJson($self, $payload, $token)->assertForbidden();
         self::assertSame(0, $this->other->table('access_restricted_audit')->count());
-        self::assertSame(0, new PostgresRefreshSessions($this->other)->getById($wrong)->getRevision());
+        self::assertSame(0, new EloquentRefreshSessionRepository($this->other)->getById($wrong)->getRevision());
         self::assertSame([], $this->events);
 
         $this->deleteJson($path.'/'.$first->toString(), $payload, $token)->assertOk()
@@ -184,7 +191,7 @@ final class AdminSessionPersistenceTest extends TestCase
         $this->deleteJson($path.'/'.$later->toString(), [], $token)->assertForbidden();
         self::assertSame(1, $bindings);
         $this->assertCommitted($id);
-        self::assertSame(0, new PostgresRefreshSessions($this->other)->getById($later)->getRevision());
+        self::assertSame(0, new EloquentRefreshSessionRepository($this->other)->getById($later)->getRevision());
         $this->get($path, $token)->assertOk();
     }
 
@@ -206,7 +213,7 @@ final class AdminSessionPersistenceTest extends TestCase
         $this->deleteJson($path.'/'.$later->toString(), ['reason' => self::REASON], $token)
             ->assertUnauthorized()->assertHeader('WWW-Authenticate', 'Bearer');
         $this->assertCommitted($id);
-        self::assertSame(0, new PostgresRefreshSessions($this->other)->getById($later)->getRevision());
+        self::assertSame(0, new EloquentRefreshSessionRepository($this->other)->getById($later)->getRevision());
     }
 
     public function test_event_failure_is_sanitized_after_committed_revocation(): void
@@ -258,7 +265,7 @@ final class AdminSessionPersistenceTest extends TestCase
         $old = self::credential();
         $previous = self::credential();
         $id = $this->seedSession($this->target, credential: $current, history: [$old, $previous]);
-        $users = new PostgresUsers($this->other);
+        $users = new EloquentUserRepository($this->other);
         $user = $users->getByEmail(EmailAddress::fromString('ACTOR@EXAMPLE.TEST'));
         self::assertSame($this->actor->toString(), $user->getId()->toString());
         self::assertSame('actor@example.test', $user->getEmail()->toString());
@@ -270,14 +277,14 @@ final class AdminSessionPersistenceTest extends TestCase
         self::assertSame([$this->role->getId()->toString()], array_map(static fn ($role): string => $role->toString(), $user->getRoleIds()));
         self::assertSame($this->primary->table('access_users')->where('id', $this->actor->toString())->value('password_hash'), $user->getPasswordHash()->toString());
         self::assertNull($users->getById(UserId::generate()));
-        self::assertTrue(new PostgresRoles($this->other)->getById($this->role->getId())->hasSameState($this->role));
-        $permissions = new PostgresPermissions($this->other);
+        self::assertTrue(new EloquentRoleRepository($this->other)->getById($this->role->getId())->hasSameState($this->role));
+        $permissions = new EloquentPermissionRepository($this->other);
         $permission = $permissions->getByName(PermissionName::fromString('READ_SESSIONS'));
         self::assertEquals($permission, $permissions->getById($permission->getId()));
         self::assertSame(PermissionTier::SUPER_ADMIN_ONLY, $permission->getTier());
         self::assertTrue($permission->isManaged());
         self::assertNull($permissions->getByName(PermissionName::fromString('MISSING')));
-        $sessions = new PostgresRefreshSessions($this->other);
+        $sessions = new EloquentRefreshSessionRepository($this->other);
         $session = $sessions->getById($id);
         self::assertSame($this->target->toString(), $session->getUserId()->toString());
         self::assertSame($id->toString(), $sessions->getByCredential($current)->getId()->toString());
@@ -314,12 +321,12 @@ final class AdminSessionPersistenceTest extends TestCase
         $this->primary->table('access_refresh_sessions')->where('id', $this->actorSession->toString())
             ->update(['authentication_version' => $version]);
         $this->primary->table('access_refresh_sessions')->where('id', $id->toString())->update(['revision' => $before]);
-        $user = new PostgresUsers($this->other)->getById($this->actor);
+        $user = new EloquentUserRepository($this->other)->getById($this->actor);
         self::assertSame([$version, $version - 1, $version - 2, $version - 3, $version - 4], [
             $user->getAuthenticationVersion(), $user->getAuthenticationAuthorityRevision(), $user->getAuthorizationAssignmentRevision(),
             $user->getEmailChangeReservationRevision(), $user->getCanonicalEmailRevision()
         ]);
-        $sessions = new PostgresRefreshSessions($this->other);
+        $sessions = new EloquentRefreshSessionRepository($this->other);
         self::assertSame($version, $sessions->getById($this->actorSession)->getAuthenticationVersion());
         self::assertSame($before, $sessions->getById($id)->getRevision());
         $reason = "Ligne 1\nRaison avec tabulation\t雪";
@@ -344,7 +351,7 @@ final class AdminSessionPersistenceTest extends TestCase
         $queries = $this->primary->getQueryLog();
         self::assertStringNotContainsString(self::REASON, json_encode($queries, JSON_THROW_ON_ERROR));
         self::assertMatchesRegularExpression('/\bupdate\b.*\baccess_refresh_sessions\b/i', implode(' ', array_column($queries, 'query')));
-        $session = new PostgresRefreshSessions($this->other)->getById($id);
+        $session = new EloquentRefreshSessionRepository($this->other)->getById($id);
         self::assertFalse($session->isRevoked());
         self::assertSame(0, $session->getRevision());
         self::assertSame(0, $this->other->table('access_restricted_audit')->count());
@@ -378,10 +385,10 @@ final class AdminSessionPersistenceTest extends TestCase
         try {
             $entry->revoke($this->target, $wrong, $this->reason());
             self::fail('Wrong owner was accepted.');
-        } catch (PermissionDenied $failure) {
-            self::assertSame('Session administration rejected.', $failure->getMessage());
+        } catch (StateConflict) {
+            self::assertSame(0, $this->failures);
         }
-        self::assertSame(0, new PostgresRefreshSessions($this->other)->getById($wrong)->getRevision());
+        self::assertSame(0, new EloquentRefreshSessionRepository($this->other)->getById($wrong)->getRevision());
         self::assertSame(0, $this->other->table('access_restricted_audit')->count());
         self::assertSame([], $this->events);
         $this->other->table('access_refresh_sessions')->where('id', $this->actorSession->toString())->update(['revoked' => true]);
@@ -414,7 +421,7 @@ final class AdminSessionPersistenceTest extends TestCase
             $entry->revoke($this->target, $later, $this->reason());
             self::fail('Removed grant survived a later admission.');
         } catch (PermissionDenied) {
-            self::assertFalse(new PostgresRefreshSessions($this->other)->getById($later)->isRevoked());
+            self::assertFalse(new EloquentRefreshSessionRepository($this->other)->getById($later)->isRevoked());
         }
         self::assertSame(1, $this->other->table('access_restricted_audit')->count());
         self::assertCount(1, $this->events);
@@ -431,7 +438,7 @@ final class AdminSessionPersistenceTest extends TestCase
             $loser->revoke($this->target, $id, $this->reason());
             self::fail('A stale replacement won.');
         } catch (StateConflict) {
-            self::assertTrue(new PostgresRefreshSessions($this->other)->getById($id)->isRevoked());
+            self::assertTrue(new EloquentRefreshSessionRepository($this->other)->getById($id)->isRevoked());
         }
         $this->assertCommitted($id);
     }
@@ -457,7 +464,7 @@ final class AdminSessionPersistenceTest extends TestCase
             self::assertNull($failure->getPrevious());
         }
         self::assertStringNotContainsString(self::REASON, json_encode($this->primary->getQueryLog(), JSON_THROW_ON_ERROR));
-        self::assertSame(0, new PostgresRefreshSessions($this->other)->getById($id)->getRevision());
+        self::assertSame(0, new EloquentRefreshSessionRepository($this->other)->getById($id)->getRevision());
         self::assertSame(0, $this->other->table('access_restricted_audit')->count());
         self::assertSame([], $this->events);
     }
@@ -470,7 +477,8 @@ final class AdminSessionPersistenceTest extends TestCase
             $this->entry($this->primary, failPublication: true)->revoke($this->target, $id, $this->reason());
             self::fail('The post-commit failure was not reported.');
         } catch (RuntimeException $failure) {
-            self::assertSame('Session revocation event delivery failed.', $failure->getMessage());
+            self::assertSame('Event dispatch failed in 1 handler(s).', $failure->getMessage());
+            self::assertSame(1, $this->failures);
         }
         self::assertStringNotContainsString(self::REASON, json_encode($this->primary->getQueryLog(), JSON_THROW_ON_ERROR));
         $this->assertCommitted($id);
@@ -488,7 +496,7 @@ final class AdminSessionPersistenceTest extends TestCase
         } finally {
             $this->primary->rollBack();
         }
-        self::assertSame(0, new PostgresRefreshSessions($this->other)->getById($id)->getRevision());
+        self::assertSame(0, new EloquentRefreshSessionRepository($this->other)->getById($id)->getRevision());
         self::assertSame(0, $this->other->table('access_restricted_audit')->count());
         self::assertSame([], $this->events);
     }
@@ -529,7 +537,7 @@ final class AdminSessionPersistenceTest extends TestCase
         }
     }
 
-    private function entry(Connection $connection, bool $failPublication = false, int $claimedVersion = 3): AdminSessions
+    private function entry(Connection $connection, bool $failPublication = false, int $claimedVersion = 3): TrustedAdminSessionCalls
     {
         $auth = self::createStub(AuthenticationContextProvider::class);
         $auth->method('getAuthenticationContext')->willReturn(new AuthenticationContext($this->actor, $this->actorSession, $claimedVersion));
@@ -538,28 +546,44 @@ final class AdminSessionPersistenceTest extends TestCase
         $events = new SimpleEventDispatcher();
         $events->addHandler(ClassName::underscore(AllEvents::class), function (EventMessage $message) use ($connection, $failPublication): void {
             $event = $message->payload();
+            if ($event instanceof CommandFailedEvent) {
+                $this->failures++;
+
+                return;
+            }
             self::assertInstanceOf(RefreshSessionRevoked::class, $event);
             self::assertSame(0, $connection->transactionLevel());
             $observer = $connection === $this->primary ? $this->other : $this->primary;
             self::assertSame(1, $observer->table('access_restricted_audit')->count());
-            self::assertTrue(new PostgresRefreshSessions($observer)->getById($event->getRefreshSessionId())->isRevoked());
+            self::assertTrue(new EloquentRefreshSessionRepository($observer)->getById($event->getRefreshSessionId())->isRevoked());
             $this->events[] = $event;
             if ($failPublication) {
                 throw new RuntimeException('Fixture publisher unavailable.');
             }
         });
-        $this->app->instance(Connection::class, $connection);
-        $this->app->instance(AuthenticationContextProvider::class, $auth);
-        $this->app->instance(Clock::class, $clock);
-        $this->app->instance(EventDispatcher::class, $events);
+        $configure = function () use ($connection, $auth, $clock, $events): void {
+            $this->app->instance(Connection::class, $connection);
+            $this->app->instance('db.connection', $connection);
+            $this->app->forgetInstance(TransactionalUnitOfWork::class);
+            $this->app->instance(AuthenticationContextProvider::class, $auth);
+            $this->app->instance(Clock::class, $clock);
+            $this->app->instance(EventDispatcher::class, $events);
+        };
+        $configure();
 
-        return $this->app->make(AdminSessions::class);
+        return new TrustedAdminSessionCalls(
+            $this->app->make(AdminSessionAdmission::class),
+            $this->app->make(AdmittedSessionOperation::class),
+            $this->app->make(QueryBus::class),
+            $this->app->make(CommandBus::class),
+            $configure
+        );
     }
 
     private function assertCommitted(RefreshSessionId $id, int $before = 0, string $reason = self::REASON): void
     {
         $after = $before + 1;
-        self::assertSame($after, new PostgresRefreshSessions($this->other)->getById($id)->getRevision());
+        self::assertSame($after, new EloquentRefreshSessionRepository($this->other)->getById($id)->getRevision());
         self::assertSame(1, $this->other->table('access_restricted_audit')->count());
         $row = $this->other->table('access_restricted_audit')->first();
         $evidence = AuditEvidence::fromArray(json_decode($row->evidence, true, flags: JSON_THROW_ON_ERROR));
@@ -583,7 +607,10 @@ final class AdminSessionPersistenceTest extends TestCase
     {
         $pending = true;
         $this->primary->listen(function (QueryExecuted $event) use ($id, $interleave, &$pending): void {
-            if ($pending && $event->connection === $this->primary && $event->bindings === [$id->toString()] && str_contains($event->sql, 'access_refresh_sessions')) {
+            if (
+                $pending && $this->primary->transactionLevel() === 1 && $event->connection === $this->primary
+                && $event->bindings === [$id->toString()] && str_contains($event->sql, 'access_refresh_sessions')
+            ) {
                 $pending = false;
                 self::assertSame(1, $this->primary->transactionLevel());
                 $interleave();

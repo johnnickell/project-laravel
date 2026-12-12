@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Persistence\Postgres;
+namespace App\Adapter\Persistence\Repository;
 
+use App\Adapter\Models\RoleRecord;
 use App\Adapter\Models\UserRecord;
+use App\Adapter\Persistence\Postgres\StoredActivationGrant;
+use App\Adapter\Persistence\Postgres\StoredUser;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
 use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
@@ -16,9 +19,10 @@ use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Domain\Repository\Pagination;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use Illuminate\Database\Connection;
+use Illuminate\Database\Eloquent\Builder;
 use LogicException;
 
-final readonly class PostgresUsers implements UserRepository
+final readonly class EloquentUserRepository implements UserRepository
 {
     public function __construct(private Connection $connection)
     {
@@ -58,14 +62,15 @@ final readonly class PostgresUsers implements UserRepository
     {
         $this->requireTransaction();
 
-        return $this->connection->table('access_roles')->where('id', $roleId->toString())->sharedLock()->first(['id']) !== null;
+        return new Builder($this->connection->query())->setModel(new RoleRecord())
+            ->whereKey($roleId->toString())->sharedLock()->first(['id']) !== null;
     }
 
     public function replaceRoleAssignments(User $expected, User $replacement): bool
     {
         $this->requireTransaction();
         $id = $expected->getId()->toString();
-        $row = $this->connection->table('access_users')->where('id', $id);
+        $row = $this->records()->whereKey($id);
         $row->lockForUpdate()->first(['id']);
         $stored = $this->getById($expected->getId());
         if ($stored === null || self::fields($stored) !== self::fields($expected) || self::roles($stored) !== self::roles($expected)) {
@@ -131,7 +136,7 @@ final readonly class PostgresUsers implements UserRepository
         if ($user->getState() !== UserState::PENDING_ACTIVATION || $user->getRoleIds() !== []) {
             throw new LogicException('This entry only adds pending invitations without roles.');
         }
-        if ($this->connection->table('access_users')->insertOrIgnore(self::fields($user)) !== 1) {
+        if ($this->records()->insertOrIgnore(self::fields($user)) !== 1) {
             throw new DuplicateEmailException('The pending invitation conflicts with existing authority.');
         }
     }
@@ -179,10 +184,19 @@ final readonly class PostgresUsers implements UserRepository
 
     private function find(string $field, string $value): ?User
     {
-        $row = $this->connection->table('access_users as u')->useWritePdo()->select('u.*')->selectRaw(
-            'to_json(array(select role_id from access_user_roles where user_id = u.id order by role_id)) as role_ids'
-        )->where($field, $value)->first();
+        // Read user and role membership from one authoritative statement snapshot.
+        $records = $this->records();
+        $records->getQuery()->select('access_users.*')->selectRaw(
+            'to_json(array(select role_id from access_user_roles where user_id = access_users.id order by role_id)) as role_ids'
+        );
+        $record = $records->where($field, $value)->first();
 
-        return $row === null ? null : StoredUser::hydrate(new UserRecord()->setRawAttributes((array) $row));
+        return $record === null ? null : StoredUser::hydrate($record);
+    }
+
+    /** @return Builder<UserRecord> */
+    private function records(): Builder
+    {
+        return new Builder($this->connection->query()->useWritePdo())->setModel(new UserRecord());
     }
 }

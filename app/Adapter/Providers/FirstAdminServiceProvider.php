@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace App\Providers;
+namespace App\Adapter\Providers;
 
 use App\Adapter\Console\BootstrapFirstAdminCommand;
 use App\Adapter\Console\RecoverInvitationsCommand;
 use App\Adapter\Mail\InvitationSecrets;
 use App\Adapter\Mail\LaravelInvitationMail;
-use App\Adapter\Persistence\Postgres\PostgresActivationGrants;
-use App\Adapter\Persistence\Postgres\PostgresAudit;
-use App\Adapter\Persistence\Postgres\PostgresPermissions;
-use App\Adapter\Persistence\Postgres\PostgresRoles;
-use App\Adapter\Persistence\Postgres\PostgresUsers;
-use App\Adapter\Persistence\UnavailableAgents;
+use App\Adapter\Persistence\Repository\EloquentActivationGrantRepository;
+use App\Adapter\Persistence\Repository\EloquentAgentRepository;
+use App\Adapter\Persistence\Repository\EloquentPermissionRepository;
+use App\Adapter\Persistence\Repository\EloquentRoleRepository;
+use App\Adapter\Persistence\Repository\EloquentUserRepository;
+use App\Adapter\Persistence\Repository\PostgresAuditEvidenceRepository;
 use App\Adapter\Queue\PrivateInvitationDelivery;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\DeliverUserInvitationHandler;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\ExpireInvitationDeliveryHandler;
@@ -24,6 +24,8 @@ use Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\Invita
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryProvider;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\CommandHandler\ReconcileManagedPolicyHandler;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\QueryHandler\PreviewManagedPolicyHandler;
+use Fight\AccessControl\Application\AccessControl\RefreshSession\CommandHandler\RevokeSessionHandler;
+use Fight\AccessControl\Application\AccessControl\RefreshSession\QueryHandler\ListActiveSessionsHandler;
 use Fight\AccessControl\Application\AccessControl\User\CommandHandler\AssignRoleToUserHandler;
 use Fight\AccessControl\Application\AccessControl\User\CommandHandler\InvitePendingUserHandler;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
@@ -62,19 +64,25 @@ final class FirstAdminServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->register(MessagingServiceProvider::class);
-        $this->app->bind(UserRepository::class, PostgresUsers::class);
-        $this->app->bind(RoleRepository::class, PostgresRoles::class);
-        $this->app->bind(PermissionRepository::class, PostgresPermissions::class);
-        $this->app->bind(AgentRepository::class, UnavailableAgents::class);
-        $this->app->bind(ActivationGrantRepository::class, PostgresActivationGrants::class);
-        $this->app->bind(AuditEvidenceRepository::class, PostgresAudit::class);
+        $this->app->bind(UserRepository::class, EloquentUserRepository::class);
+        $this->app->bind(RoleRepository::class, EloquentRoleRepository::class);
+        $this->app->bind(PermissionRepository::class, EloquentPermissionRepository::class);
+        $this->app->bind(AgentRepository::class, EloquentAgentRepository::class);
+        $this->app->bind(ActivationGrantRepository::class, EloquentActivationGrantRepository::class);
+        $this->app->bind(AuditEvidenceRepository::class, PostgresAuditEvidenceRepository::class);
         $this->app->bind(ActivationCredentialGenerator::class, InvitationSecrets::class);
         $this->app->bind(InvitationDeliveryCipher::class, InvitationSecrets::class);
         $this->app->bind(CredentialDeliveryProvider::class, LaravelInvitationMail::class);
 
         $this->app->singleton(SynchronousCommandBus::class, static function (Application $app): RoutingCommandBus {
             $router = new ServiceAwareCommandRouter($app);
-            foreach ([ReconcileManagedPolicyHandler::class, InvitePendingUserHandler::class, AssignRoleToUserHandler::class] as $handler) {
+            $handlers = [
+                ReconcileManagedPolicyHandler::class,
+                InvitePendingUserHandler::class,
+                AssignRoleToUserHandler::class,
+                RevokeSessionHandler::class
+            ];
+            foreach ($handlers as $handler) {
                 $app->bind($handler);
                 $router->registerHandler($handler::commandRegistration(), $handler);
             }
@@ -89,7 +97,7 @@ final class FirstAdminServiceProvider extends ServiceProvider
         $this->app->alias(SynchronousCommandBus::class, CommandBus::class);
         $this->app->singleton(QueryBus::class, static function (Application $app): RoutingQueryBus {
             $router = new ServiceAwareQueryRouter($app);
-            foreach ([PreviewManagedPolicyHandler::class, FindInvitationDeliveryStatusHandler::class] as $handler) {
+            foreach ([PreviewManagedPolicyHandler::class, FindInvitationDeliveryStatusHandler::class, ListActiveSessionsHandler::class] as $handler) {
                 $app->bind($handler);
                 $router->registerHandler($handler::queryRegistration(), $handler);
             }

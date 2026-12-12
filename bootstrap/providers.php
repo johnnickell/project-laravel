@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Providers\FightServiceProvider;
-use App\Providers\FirstAdminServiceProvider;
+use App\Adapter\Providers\FightServiceProvider;
+use App\Adapter\Providers\FirstAdminServiceProvider;
 
 return [
     FightServiceProvider::class,

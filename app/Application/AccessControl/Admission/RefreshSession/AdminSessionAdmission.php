@@ -26,6 +26,7 @@ use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
+use Fight\Common\Application\Error\Exception\StateConflict;
 use LogicException;
 
 final readonly class AdminSessionAdmission
@@ -38,7 +39,7 @@ final readonly class AdminSessionAdmission
     public function __construct(
         private AuthenticationContextProvider $authentication,
         private UserRepository $users,
-        RefreshSessionRepository $sessions,
+        private RefreshSessionRepository $sessions,
         RoleRepository $roles,
         private PermissionRepository $permissions,
         Clock $clock
@@ -107,6 +108,14 @@ final readonly class AdminSessionAdmission
         }
 
         return ['actor' => $actor, 'currentSession' => $principal->getRefreshSessionId()];
+    }
+
+    public function assertSessionOwner(UserId $target, RefreshSessionId $sessionId): void
+    {
+        $session = $this->sessions->getById($sessionId);
+        if ($session === null || ! $session->getId()->equals($sessionId) || ! $session->getUserId()->equals($target)) {
+            throw new StateConflict();
+        }
     }
 
     private function assertManagedPermission(AuthenticatedUserPrincipal $principal, PermissionName $required): void
