@@ -14,8 +14,14 @@ from .resources import Hold, require, run, write_private
 from .runtime import configuration
 
 
-SCHEMA = 6
+SCHEMA = 7
 VITE_DOTENV = ('.env', '.env.local', '.env.production', '.env.production.local')
+COMPOSER_HOME = Path('var/cache/composer')
+# These working caches can be refreshed by the gate but can also affect its result.
+WORKING_CACHES = tuple(map(Path, (
+    'var/cache/laravel/data', 'var/cache/laravel/views', 'var/cache/phpstan',
+    'var/cache/phpunit/code-coverage', 'var/cache/phpunit/test-results', 'client/node_modules/.cache',
+)))
 
 
 def digest(value):
@@ -133,17 +139,71 @@ def tailwind_sources(root):
     return inputs
 
 
+def local_tree(root, relative, exclude=None):
+    """Measure an optional bind-mounted tree without following host aliases."""
+    path = root / relative
+    require(path.parent.resolve() == path.parent, 'Aliased local build input directory')
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return None
+
+    def skip(item):
+        require(not item.is_symlink(), 'Aliased local build input')
+        return exclude is not None and exclude(item)
+
+    return tree(path, skip)
+
+
+def composer_home(root):
+    # Both Composer commands use this home. Only download caches, not configuration,
+    # auth, manifests, or the installed global packages, are outside this proof.
+    download_cache = root / COMPOSER_HOME / 'cache'
+
+    def skip_downloads(path):
+        if path != download_cache:
+            return False
+        require(path.is_dir(), 'Composer download cache is not a directory')
+        return True
+
+    home_digest = local_tree(root, COMPOSER_HOME, skip_downloads)
+    for relative in (Path('composer.json'), COMPOSER_HOME / 'config.json', COMPOSER_HOME / 'composer.json'):
+        try:
+            document = json.loads((root / relative).read_text())
+            settings = document.get('config', {})
+            # Don't guess where a customized Composer layout or repository reads from.
+            require(not document.get('repositories') and not any(
+                key.endswith(('-dir', '-file')) or key in {'cafile', 'capath', 'use-parent-dir'}
+                for key in settings
+            ), 'Custom Composer input locations cannot be qualified')
+        except FileNotFoundError:
+            continue
+        except (ValueError, AttributeError, TypeError):
+            raise Hold('Composer input configuration cannot be qualified') from None
+    return home_digest
+
+
 def ignored_inputs(root, config):
     # Git's ignore decision does not bind Laravel, Tailwind or the quality tools.
-    separate = {Path(value) for value in (
-        '.runs', 'var', 'vendor', 'client/node_modules', *config.get('outputs', []),
-    )}
+    separate = {Path(value) for value in ('.runs', 'vendor', 'client/node_modules', *config.get('outputs', []))}
+    separate.update((COMPOSER_HOME, *WORKING_CACHES))
+    # Exact build scratch, regenerated Compose state, and npm's download cache/logs.
+    separate.update(Path(value) for value in (
+        'var/build.json', 'var/build.lock', 'var/worktrees', 'var/cache/laravel/config.php',
+        'var/cache/npm/_cacache', 'var/cache/npm/_logs', 'var/cache/npm/_update-notifier-last-checked',
+    ))
     dotenv = {Path('.env'), *(Path('client') / name for name in VITE_DOTENV)}
     inputs = {}
     for relative in git_paths(root, '--others', '--ignored', '--exclude-standard'):
-        if relative in dotenv or any(relative.is_relative_to(path) for path in separate):
-            continue
         path = root / relative
+        # Compose validates checkout ownership even for links inside mutable scratch and caches.
+        if relative.parts[0] == 'var' and path.is_symlink():
+            try:
+                require(path.resolve().is_relative_to(root), 'Mutable-tree alias escapes the checkout')
+            except RuntimeError:
+                raise Hold('Mutable-tree alias cannot be resolved') from None
+        if relative in dotenv or any(relative.is_relative_to(base) for base in separate):
+            continue
         # The gate does not read the application's normal log or session payloads.
         runtime_payload = (
             relative.parent == Path('storage/logs')
@@ -195,6 +255,7 @@ def build_inputs(root, config, source_digest=None):
         dotenv_digest = tree(dotenv)
     return {
         'source': source_digest,
+        'composer_home': composer_home(root),
         'ignored_inputs': ignored_inputs(root, config),
         'dependencies': {name: tree(root / name, generated.__contains__) for name in ('vendor', 'client/node_modules')},
         # The gate can load local dotenv settings; record only digests or absence in its private receipt.
@@ -204,8 +265,12 @@ def build_inputs(root, config, source_digest=None):
     }
 
 
+def working_caches(root):
+    return {path.as_posix(): local_tree(root, path) for path in WORKING_CACHES}
+
+
 def artifacts(root, config):
-    return {value: tree(root / value) for value in config.get('outputs', [])}
+    return {**working_caches(root), **{value: tree(root / value) for value in config.get('outputs', [])}}
 
 
 def main(root):
@@ -261,6 +326,12 @@ def main(root):
             except (Hold, OSError, ValueError, KeyError) as error:
                 inputs = None
                 print('Build cache unavailable after preparation: ' + str(error), flush=True)
+        if inputs is not None:
+            try:
+                working_caches(root)
+            except (Hold, OSError):
+                inputs = None
+                print('Working caches cannot be qualified; no reusable evidence will be published', flush=True)
         run_dir = root / '.runs/build' / (time.strftime('%Y%m%dT%H%M%SZ', time.gmtime()) + '-' + str(os.getpid()))
         run_dir.mkdir(parents=True, exist_ok=False)
         started = time.time()

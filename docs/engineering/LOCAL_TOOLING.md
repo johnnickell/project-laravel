@@ -136,13 +136,23 @@ files match both globs and their digests, before reuse and after a full gate. Ad
 ignored compiled view can invalidate evidence without changing source identity. Aliased scan paths,
 non-regular matches or unrecognized input directives in this stylesheet disable reuse.
 
+Both Composer validation and dependency preparation use `var/cache/composer/` as Composer home. The verifier
+checks that home's configuration, auth, global manifests and installed packages before reuse and after the gate.
+Only its download cache is excluded. Aliases, custom Composer input locations or unrecognized configuration
+that prevent a local proof disable reuse. The receipt stores only a digest of Composer home, not its contents.
+
 Git ignore rules do not constrain the gate's readers. Laravel can load an ignored config file, and Tailwind's
-default Vite scan can read a file ignored only by host Git. The verifier separately hashes the names, modes and
-bytes of other Git-ignored untracked files and the repository-local Git exclude file. It does not rehash the
-dependencies, outputs or dotenv inputs already handled above. It skips `.runs/` and `var/` (gate scratch,
-receipts and tool caches) and ordinary Laravel log and file-session payloads in their runtime directories.
-An ignored file that cannot be measured safely, such as a symlink, disables reuse. The full gate still runs
-and rechecks source and planning; it does not publish reusable evidence when separate input proof was unavailable.
+default Vite scan can read a file ignored only by host Git. The verifier separately checks the names, modes and
+bytes of other Git-ignored untracked files and the repository-local Git exclude file. This includes Laravel's
+package, service, event and route manifests under `var/`. It skips gate scratch in `.runs/`, the build pointer
+and lock, regenerated Compose state, the throwaway Laravel config cache, npm download artifacts, and ordinary
+Laravel log and file-session payloads in their runtime directories.
+
+The gate can refresh its Laravel file and view caches, PHPStan cache, PHPUnit results and coverage cache, and
+Vite's working cache (including downloaded font inputs). The verifier records their state at successful gate
+completion and checks it before reuse, separately from inputs that must stay fixed throughout the gate.
+An input that cannot be measured safely, such as an aliased Composer home file, disables reuse. If the initial
+proof is unavailable, the full gate still runs and rechecks source and planning but does not publish a reusable receipt.
 
 Database contents, schema and identity, containers, runtime tools and inherited environment values are not queried
 for reuse. Missing, changed or unreadable required evidence cannot qualify a hit. Concurrent builds refuse the
@@ -156,8 +166,9 @@ Pest’s generated mutation-cache directory is a build output, so its first crea
 source fingerprint. Installed dependency code remains covered.
 A miss executes the entire existing gate and reports its reason and original exit. `--force` invalidates the
 pointer before fresh execution; failures never publish a success. Changing Pi roles or recreating runtime
-services does not invalidate an otherwise qualifying receipt. Version 6 adds the separate Git-ignored input
-proof. Older receipts remain historical evidence but require one full build before reuse is available.
+services does not invalidate an otherwise qualifying receipt. Version 7 qualifies Composer home and gate
+working caches and narrows the `var/` exemption. Older receipts remain historical evidence but require a full
+build before reuse is available.
 Report fresh planning separately from the named original application receipt; a cache hit does not provide
 independent Review/QA acceptance or permit publication/merge by itself.
 
