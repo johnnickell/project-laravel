@@ -14,7 +14,8 @@ from .resources import Hold, require, run, write_private
 from .runtime import configuration
 
 
-SCHEMA = 5
+SCHEMA = 6
+VITE_DOTENV = ('.env', '.env.local', '.env.production', '.env.production.local')
 
 
 def digest(value):
@@ -85,7 +86,7 @@ def vite_dotenv(root):
     base = root / 'client'
     require(base.resolve() == base, 'Aliased client directory disables caching')
     inputs = {}
-    for name in ('.env', '.env.local', '.env.production', '.env.production.local'):
+    for name in VITE_DOTENV:
         path = base / name
         try:
             mode = path.lstat().st_mode
@@ -132,21 +133,69 @@ def tailwind_sources(root):
     return inputs
 
 
-def build_inputs(root, config):
+def ignored_inputs(root, config):
+    # Git's ignore decision does not bind Laravel, Tailwind or the quality tools.
+    separate = {Path(value) for value in (
+        '.runs', 'var', 'vendor', 'client/node_modules', *config.get('outputs', []),
+    )}
+    dotenv = {Path('.env'), *(Path('client') / name for name in VITE_DOTENV)}
+    inputs = {}
+    for relative in git_paths(root, '--others', '--ignored', '--exclude-standard'):
+        if relative in dotenv or any(relative.is_relative_to(path) for path in separate):
+            continue
+        path = root / relative
+        # The gate does not read the application's normal log or session payloads.
+        runtime_payload = (
+            relative.parent == Path('storage/logs')
+            and re.fullmatch(r'laravel(?:-\d{4}-\d{2}(?:-\d{2})?)?\.log', relative.name)
+        ) or (
+            relative.parent == Path('storage/framework/sessions')
+            and re.fullmatch(r'[a-zA-Z0-9]{40}', relative.name)
+        )
+        try:
+            mode = path.lstat().st_mode
+            require(path.parent.resolve() == path.parent and stat.S_ISREG(mode),
+                    'Ignored build input cannot be qualified')
+            if not runtime_payload:
+                inputs[relative.as_posix()] = tree(path)
+        except FileNotFoundError:
+            require(runtime_payload, 'Ignored build input disappeared during verification')
+        except OSError:
+            raise Hold('Ignored build input cannot be read') from None
+
+    # A scanner may honor repository-local excludes even when host Git already excluded the same paths.
+    result = subprocess.run(['git', 'rev-parse', '--path-format=absolute', '--git-path', 'info/exclude'],
+                            cwd=root, capture_output=True)
+    require(result.returncode == 0 and result.stdout and not result.stderr, 'Git exclude discovery failed')
+    exclude = Path(os.fsdecode(result.stdout.removesuffix(b'\n')))
+    try:
+        mode = exclude.lstat().st_mode
+    except FileNotFoundError:
+        exclude_digest = None
+    else:
+        require(stat.S_ISREG(mode), 'Git excludes cannot be qualified')
+        exclude_digest = tree(exclude)
+    return digest([inputs, exclude_digest])
+
+
+def build_inputs(root, config, source_digest=None):
+    if source_digest is None:
+        source_digest = source(root, config)
     require((root / 'vendor/autoload.php').is_file() and (root / 'client/node_modules/.package-lock.json').is_file(),
             'Installed dependencies are missing')
     generated = {root / value for value in config.get('outputs', [])}
     generated.update(root / 'client/node_modules' / value for value in ('.cache', '.vite-temp'))
     dotenv = root / '.env'
     try:
-        dotenv.lstat()
+        mode = dotenv.lstat().st_mode
     except FileNotFoundError:
         dotenv_digest = None
     else:
-        require(dotenv.is_file(), 'Local dotenv input cannot be qualified')
+        require(stat.S_ISREG(mode), 'Local dotenv input cannot be qualified')
         dotenv_digest = tree(dotenv)
     return {
-        'source': source(root, config),
+        'source': source_digest,
+        'ignored_inputs': ignored_inputs(root, config),
         'dependencies': {name: tree(root / name, generated.__contains__) for name in ('vendor', 'client/node_modules')},
         # The gate can load local dotenv settings; record only digests or absence in its private receipt.
         'dotenv': dotenv_digest,
@@ -174,9 +223,10 @@ def main(root):
         planning = tree(root / 'planning')
         run([root / 'bin/planning-check'], root)
         require(planning == tree(root / 'planning'), 'Planning changed during validation')
-        inputs = None
+        source_digest = inputs = None
         try:
-            inputs = build_inputs(root, config)
+            source_digest = source(root, config)
+            inputs = build_inputs(root, config, source_digest)
         except (Hold, OSError, ValueError, KeyError) as error:
             print('Build cache unavailable: ' + str(error) + '; executing full gate', flush=True)
         reason = 'Explicit --force' if force else 'No qualifying successful receipt'
@@ -207,7 +257,7 @@ def main(root):
         if prepare:
             run(prepare, root)
             try:
-                inputs = build_inputs(root, config)
+                inputs = build_inputs(root, config, source_digest) if source_digest is not None else None
             except (Hold, OSError, ValueError, KeyError) as error:
                 inputs = None
                 print('Build cache unavailable after preparation: ' + str(error), flush=True)
@@ -226,12 +276,16 @@ def main(root):
             status = process.wait()
         receipt.update(exit=status, finished=time.time())
         cacheable = status == 0 and inputs is not None
-        if cacheable:
+        if status == 0:
             try:
-                require(inputs == build_inputs(root, config), 'Build inputs changed during execution; no cache published')
+                require(source_digest is not None and source_digest == source(root, config),
+                        'Build source changed or could not be verified; no cache published')
                 require(planning == tree(root / 'planning'), 'Planning changed during execution; no cache published')
-                receipt.update(inputs=inputs, outputs=artifacts(root, config),
-                               log_sha256=tree(run_dir / 'build.log'))
+                if cacheable:
+                    require(inputs == build_inputs(root, config, source_digest),
+                            'Build inputs changed during execution; no cache published')
+                    receipt.update(inputs=inputs, outputs=artifacts(root, config),
+                                   log_sha256=tree(run_dir / 'build.log'))
             except (Hold, OSError, ValueError, KeyError) as error:
                 receipt['verification_error'] = str(error)
                 print('Build verification incomplete: ' + str(error), file=sys.stderr, flush=True)

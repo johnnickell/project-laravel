@@ -127,15 +127,22 @@ The checkout-local `var/build.json` points to the original successful full-gate 
 and npm trees, required generated artifacts, and the original receipt and log. It checks the root `.env` and the
 settings files that the production Vite build reads in `client/`: `.env`, `.env.local`, `.env.production`, and
 `.env.production.local`. The verifier compares their presence and digests for reuse and again after a full gate
-before publishing reusable evidence. A client dotenv file that is not a readable regular file (for example,
+before publishing reusable evidence. A dotenv file that is not a readable regular file (for example,
 a symlink) disables reuse. The private receipt stores no dotenv values; do not publish the receipt or the values.
 
 Vite's `client/src/css/app.css` entry also tells Tailwind to scan Laravel's pagination templates in `vendor/`
 and compiled Blade views matching `storage/framework/views/*.php`. The verifier separately checks which
 files match both globs and their digests, before reuse and after a full gate. Adding, editing or removing an
-ignored compiled view can invalidate evidence without changing source identity; ignored Laravel logs are not
-Tailwind inputs. Aliased scan paths, non-regular matches or unrecognized input directives in this stylesheet
-disable reuse. Update the verifier when these declarations change rather than assuming Git alone covers them.
+ignored compiled view can invalidate evidence without changing source identity. Aliased scan paths,
+non-regular matches or unrecognized input directives in this stylesheet disable reuse.
+
+Git ignore rules do not constrain the gate's readers. Laravel can load an ignored config file, and Tailwind's
+default Vite scan can read a file ignored only by host Git. The verifier separately hashes the names, modes and
+bytes of other Git-ignored untracked files and the repository-local Git exclude file. It does not rehash the
+dependencies, outputs or dotenv inputs already handled above. It skips `.runs/` and `var/` (gate scratch,
+receipts and tool caches) and ordinary Laravel log and file-session payloads in their runtime directories.
+An ignored file that cannot be measured safely, such as a symlink, disables reuse. The full gate still runs
+and rechecks source and planning; it does not publish reusable evidence when separate input proof was unavailable.
 
 Database contents, schema and identity, containers, runtime tools and inherited environment values are not queried
 for reuse. Missing, changed or unreadable required evidence cannot qualify a hit. Concurrent builds refuse the
@@ -149,9 +156,8 @@ Pest’s generated mutation-cache directory is a build output, so its first crea
 source fingerprint. Installed dependency code remains covered.
 A miss executes the entire existing gate and reports its reason and original exit. `--force` invalidates the
 pointer before fresh execution; failures never publish a success. Changing Pi roles or recreating runtime
-services does not invalidate an otherwise qualifying receipt. Version 5 adds the explicit Tailwind scans to
-separate input proof, alongside the client dotenv checks introduced in version 4. Older receipts remain
-historical evidence but require one full build before reuse is available.
+services does not invalidate an otherwise qualifying receipt. Version 6 adds the separate Git-ignored input
+proof. Older receipts remain historical evidence but require one full build before reuse is available.
 Report fresh planning separately from the named original application receipt; a cache hit does not provide
 independent Review/QA acceptance or permit publication/merge by itself.
 
