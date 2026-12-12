@@ -41,7 +41,6 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 <!-- planning:next -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
-| Needs Info | [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | needs-info | — |
 | Ready Frontier | [TASK-00018](00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | ready-for-agent | — |
 <!-- /planning:next -->
 
@@ -62,6 +61,7 @@ No TASKs.
 | --- | --- | --- | --- | --- | --- | --- |
 | 8 | [TASK-00018](00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00017](00017-TASK.md) | — |
 | 15 | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | [TICKET-00011](../tickets/00011-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | — | ready-for-agent | — | — |
 
 ## Waiting
 
@@ -77,9 +77,7 @@ No TASKs.
 
 ## Needs Info
 
-| Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
-| --- | --- | --- | --- | --- | --- | --- |
-| — | [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | — | needs-info | — | — |
+No TASKs.
 
 ## Human Action
 
