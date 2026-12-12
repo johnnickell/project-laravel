@@ -78,10 +78,13 @@ The current gate remains authoritative until the replacement lands.
 ## TASKs
 
 <!-- planning:children -->
-None.
+| ID | Title | Status | Parent | Blocked by |
+| --- | --- | --- | --- | --- |
+| [TASK-00029](../tasks/00029-TASK.md) | Run the local quality gate in the selected Compose stack | ready-for-agent | [TICKET-00007](00007-TICKET.md) | [TASK-00028](../tasks/00028-TASK.md) |
 <!-- /planning:children -->
 
 ## Progress
 
-Requirements accepted for TASK decomposition. TICKET-00006 is terminal. No TASKs were created and the current
-build and CI are unchanged.
+The maintainer approved [TASK-00029](../tasks/00029-TASK.md) as the complete implementation plan for this ticket.
+It depends on [TASK-00028](../tasks/00028-TASK.md)'s shared PHP gate and retains qualified local reuse only after
+checking the selected stack and its prerequisites. TICKET-00006 is complete. The current build and CI are unchanged.

@@ -74,10 +74,9 @@ entrypoint finding is addressed by the current disposable-command lifecycle chan
 1. Follow the [TASK Board](tasks/BOARD.md) for current execution. Preserve the existing gate until its
    replacement lands. The accepted foundation work does not implement the broader API/SPA scope approved
    through WF-009.
-2. Decompose the accepted successor-gate requirements in [TICKET-00007](tickets/00007-TICKET.md) (local Compose)
-   and [TICKET-00011](tickets/00011-TICKET.md) (shared PHP checks and direct hosted invocation). Plan shared
-   work once under the [approved gate policy](tickets/00011-TICKET.md#approved-gate-policy).
-   TICKET-00006's prerequisite is satisfied; no successor-gate TASKs have been created.
+2. The successor-gate TASK plans are approved. [TASK-00028](tasks/00028-TASK.md) owns the shared PHP checks and
+   direct hosted invocation; [TASK-00029](tasks/00029-TASK.md) follows with the running-Compose wrapper. Use the
+   Board for execution order.
 3. The first protected API proof in [TICKET-00010](tickets/00010-TICKET.md) uses the shared admission from
    [TICKET-00008](tickets/00008-TICKET.md) and atomic PostgreSQL revocation audit from
    [TICKET-00009](tickets/00009-TICKET.md). The [WF-009 handoff](wayfinder/tickets/WF-009-capability-spine-handoff.md)
@@ -92,8 +91,6 @@ entrypoint finding is addressed by the current disposable-command lifecycle chan
 | Record | Status | Next planning action |
 | --- | --- | --- |
 | [TICKET-00003](tickets/00003-TICKET.md) | needs-info | Resolve the record's named decisions before decomposition. |
-| [TICKET-00007](tickets/00007-TICKET.md) | ready-for-agent | Decompose accepted requirements into TASKs. |
-| [TICKET-00011](tickets/00011-TICKET.md) | ready-for-agent | Decompose accepted requirements into TASKs. |
 <!-- /planning:frontier -->
 
 ## Completed / Released
