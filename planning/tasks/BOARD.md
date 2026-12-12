@@ -20,9 +20,8 @@ substitute a requirements TICKET for an approved implementation TASK.
 
 ## Now
 
-The maintainer put all other implementation on hold until [TASK-00030](00030-TASK.md), the Eloquent and shared
-message-bus refactor, is accepted and integrated. The only exception is [TASK-00031](00031-TASK.md), the
-build-verifier repair needed to publish the refactor plan. Do not advance other implementation while this hold applies.
+Once the refactor plan reaches `develop`, [TASK-00030](00030-TASK.md), the Eloquent and shared
+message-bus refactor, is next. Keep all other implementation on hold until the refactor is accepted and integrated.
 
 The maintainer approved broad Agent OS adoption with Laravel-native exceptions in
 [EPIC-00001's amendment](../epics/00001-EPIC.md#approved-broad-adoption-amendment--2026-10-24).
@@ -45,7 +44,7 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 <!-- planning:next -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
-| Ready Frontier | [TASK-00031](00031-TASK.md) | Keep Git-Ignored Files Out of the Build Source Fingerprint | ready-for-agent | — |
+| Ready Frontier | [TASK-00030](00030-TASK.md) | Use Eloquent Repositories and Shared Message Buses in Laravel | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Wayfinder Review
@@ -63,13 +62,12 @@ No TASKs.
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 7 | [TASK-00031](00031-TASK.md) | Keep Git-Ignored Files Out of the Build Source Fingerprint | — | ready-for-agent | — | — |
+| 8 | [TASK-00030](00030-TASK.md) | Use Eloquent Repositories and Shared Message Buses in Laravel | — | ready-for-agent | [TASK-00018](00018-TASK.md), [TASK-00031](00031-TASK.md) | — |
 
 ## Waiting
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 8 | [TASK-00030](00030-TASK.md) | Use Eloquent Repositories and Shared Message Buses in Laravel | — | ready-for-agent | [TASK-00018](00018-TASK.md), [TASK-00031](00031-TASK.md); TASK-00031 | — |
 | 9 | [TASK-00019](00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00018](00018-TASK.md), [TASK-00030](00030-TASK.md); TASK-00030 | — |
 | 10 | [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md); TASK-00019 | — |
 | 11 | [TASK-00021](00021-TASK.md) | Provide Private API Documentation in the Workspace | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00020](00020-TASK.md); TASK-00020 | — |
@@ -112,6 +110,7 @@ No TASKs.
 | 6 | [TASK-00016](00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | [TICKET-00009](../tickets/00009-TICKET.md) | done | [TASK-00014](00014-TASK.md), [TASK-00015](00015-TASK.md) | https://github.com/johnnickell/project-laravel/pull/39 |
 | 7 | [TASK-00017](00017-TASK.md) | Deliver the Protected Admin Session API | [TICKET-00010](../tickets/00010-TICKET.md) | done | [TASK-00016](00016-TASK.md) | https://github.com/johnnickell/project-laravel/pull/42 |
 | 7 | [TASK-00027](00027-TASK.md) | Align Laravel Adapter namespaces with their framework roles | — | done | [TASK-00017](00017-TASK.md) | https://github.com/johnnickell/project-laravel/pull/44 |
+| 7 | [TASK-00031](00031-TASK.md) | Keep Git-Ignored Files Out of the Build Source Fingerprint | — | done | — | https://github.com/johnnickell/project-laravel/pull/48 |
 | 8 | [TASK-00018](00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | [TICKET-00015](../tickets/00015-TICKET.md) | done | [TASK-00017](00017-TASK.md) | https://github.com/johnnickell/project-laravel/pull/47 |
 | — | [TASK-00002](00002-TASK.md) | Establish the Canonical Full-Stack Laravel Starter Foundation | [TICKET-00001](../tickets/00001-TICKET.md) | done | — | — |
 | — | [TASK-00003](00003-TASK.md) | Adopt Fight Common 1.2 | [TICKET-00002](../tickets/00002-TICKET.md) | done | — | — |

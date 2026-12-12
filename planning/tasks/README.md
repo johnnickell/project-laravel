@@ -42,5 +42,5 @@ execution or select an implementation worktree.
 | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | ready-for-agent | [TICKET-00011](../tickets/00011-TICKET.md) | [TASK-00030](00030-TASK.md) |
 | [TASK-00029](00029-TASK.md) | Run the local quality gate in the selected Compose stack | ready-for-agent | [TICKET-00007](../tickets/00007-TICKET.md) | [TASK-00028](00028-TASK.md) |
 | [TASK-00030](00030-TASK.md) | Use Eloquent Repositories and Shared Message Buses in Laravel | ready-for-agent | — | [TASK-00018](00018-TASK.md), [TASK-00031](00031-TASK.md) |
-| [TASK-00031](00031-TASK.md) | Keep Git-Ignored Files Out of the Build Source Fingerprint | ready-for-agent | — | — |
+| [TASK-00031](00031-TASK.md) | Keep Git-Ignored Files Out of the Build Source Fingerprint | done | — | — |
 <!-- /planning:index -->
