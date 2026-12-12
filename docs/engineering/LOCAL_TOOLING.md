@@ -211,6 +211,75 @@ The framework owns its HTTP service and readiness. Stop this checkout and its ga
 `./bin/down --worktree "$PWD"`. Remove its preview leaf explicitly with
 `./bin/ingress certificate --certificate-action remove --supplier "$supplier"` after teardown.
 
+## Private browser tools
+
+Mailpit is available for main and each enrolled worktree. Horizon is available for main only. Use a trusted
+loopback HTTPS front door and a Fight supplier whose running route generator supports both the
+[Mailpit inbox](https://github.com/johnnickell/fight-agent-os/blob/090ac321a438ef77fda1ed5580a36aabafe24824/docs/engineering/LOCAL_INGRESS.md#mailpit-inboxes)
+and [named tool](https://github.com/johnnickell/fight-agent-os/blob/090ac321a438ef77fda1ed5580a36aabafe24824/docs/engineering/LOCAL_INGRESS.md#named-browser-tools)
+contracts. The supplier owner adopts that version separately. The front-door owner must enable exact TLS
+passthrough in external mode, or qualify and reload the scoped Herd include in Herd mode; never expose tools
+on a public listener. Verify that the approved names resolve locally and use a valid project base/wildcard
+leaf and existing workstation trust. If the system OpenSSL lacks hostname verification, set
+`FIGHT_INGRESS_OPENSSL` to the absolute path of an already-installed compatible executable as described
+in the supplier runbook. `bin/up` does not prepare the supplier, certificates, DNS or trust.
+
+1. Stop only the selected checkout's current TLS gateway before changing a saved choice. Use the exact
+   `https` or `fight-https-preview` container ID from `./bin/runtime docker ps --no-trunc` inside that
+   checkout. Recheck the Compose project and checkout label before `docker stop ID`. Do not stop the
+   supplier, Mailpit, or peer gateways.
+2. From the supplier, preview the inbox choice:
+   `./bin/local-domain plan --project-root /absolute/canonical/app --worktree /exact/checkout --task TASK-NNNNN --mailpit on`.
+   For main replace `--worktree … --task …` with `--primary`. For main Horizon, use a separate fresh
+   `--primary --tool horizon --tool-state on` plan with the same project root. Review the exact checkout,
+   old and new choices and returned `mailpit_url` or `tool_url`, then apply the printed plan path. Main
+   must contain the Laravel version declaring `horizon`; do not add peer or worktree Horizon choices.
+3. Copy those **exact** approved URLs into `$inbox` and `$horizon`. From the Laravel checkout, explicitly
+   offer only the tool(s) wanted for this startup:
+
+   ```sh
+   ./bin/up --mailpit-inbox "$inbox" --horizon-ui "$horizon" # main, one or both options
+   ./bin/up --worktree "$PWD" --task TASK-NNNNN --mailpit-inbox "$inbox" # worktree, use actual TASK
+   ```
+
+   The offer replaces the app-only preview for this startup; it does not start a second project. It
+   removes the ordinary app port mapping and sets the enrolled app origin on the running Laravel services.
+   No tool port is published. Startup checks the app root, Mailpit `/readyz` and Horizon `/horizon` for
+   requested hosts through normal DNS and curl trust. Open the exact tool URLs in a normally trusted browser
+   and confirm the UI loads. Inspect only synthetic mail; never copy capture contents or links into evidence.
+   The supplier's aggregate status can fail at the app's `/api/v1/auth/csrf`, which belongs to TASK-00019;
+   use the scoped startup checks and browser for this slice, not insecure curl or a host port.
+4. Ordinary `bin/up` with the same checkout selector and no tool flags withdraws all tool offers and restores
+   the normal app-only preview (and ordinary app port). Saved choices survive restart and down. To clear a
+   choice, stop the exact TLS gateway and preview/apply `--mailpit off` or `--tool-state off` separately,
+   then restart with only the remaining wanted offers. Follow the supplier runbook for Herd retirement and
+   [local tooling retirement](#retire-docker-before-source) for the app; don't remove shared leaves or trust.
+
+### Tool request boundary
+
+```mermaid
+flowchart LR
+    Operator[Local operator] -->|Save exact checkout choice| Supplier[Shared HTTPS supplier]
+    Operator -->|Offer exact URL for this startup| Gateway[Laravel https gateway]
+    Browser[Trusted local browser] -->|Loopback HTTPS| Supplier
+    Supplier -->|Verify TLS and exact Host and SNI| Gateway
+    Gateway -->|App only or main Horizon over FastCGI| PHP[Checkout Laravel FPM]
+    Gateway -->|Inbox host only over private HTTP| Mailpit[Checkout Mailpit]
+    PHP -->|Gateway admission then Horizon| Redis[Checkout Redis]
+```
+
+[`browser_tools.py`](../../scripts/local_tooling/browser_tools.py) checks the supplier binding and Compose
+project, renders only the offered names and mounts the existing leaf/key on `https`. The supplier admits each
+tool using both the saved choice and running offer. Only `https` joins both networks. The
+[gateway configuration](../../etc/docker/https/nginx.conf) rejects unknown TLS names and checks raw Host, SNI
+and origin-form at each [exact virtual server](../../etc/docker/https/server.conf.tmpl). Tool requests with a
+foreign Origin are denied; unsafe methods require the same Origin. [Mailpit](../../etc/docker/https/mailpit.inc)
+uses a fixed private HTTP upstream and same-origin WebSocket for inbox updates. The
+[Horizon virtual server](../../etc/docker/https/horizon.inc) serves only the dashboard prefix and sets a private
+FastCGI parameter, not a forwarded header. [Laravel admission](../../app/Adapter/Http/Middleware/Web/LocalHorizonAdmission.php)
+requires that parameter on local HTTPS; Horizon uses Laravel's web middleware with host-only session cookies.
+No app-host, production, default or peer fallback grants access. The gateway does not log request URLs.
+
 ## Maintainer ownership
 
 `etc/local-tooling.json` binds local runtime setup, the gate and artifact paths. Update it whenever

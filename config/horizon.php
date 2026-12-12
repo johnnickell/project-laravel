@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Adapter\Http\Middleware\Web\LocalHorizonAdmission;
+
 return [
-    // Do not expose queue diagnostics on the application host.
-    'middleware'   => ['can:viewHorizon'],
+    'middleware'   => [LocalHorizonAdmission::class, 'web'],
     'use'          => 'default',
     'defaults'     => [
         'invitations' => [

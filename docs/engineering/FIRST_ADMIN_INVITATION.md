@@ -6,8 +6,10 @@ command; the package system identity is audit attribution, not an authorization 
 
 ## Local setup
 
-Set `FIGHT_LOCAL_APP_URL` to the **selected checkout's** already-enrolled HTTPS preview origin before running
-`./bin/up --worktree "$PWD"`. The loopback default intentionally cannot send credential mail. Reuse installed
+Export `FIGHT_LOCAL_APP_URL` as the **selected checkout's** enrolled app origin before running
+`./bin/up --worktree "$PWD"` and the one-off Artisan commands below. The loopback default intentionally cannot
+send credential mail. Tool-enabled startup sets the enrolled app origin for its long-running services, but not
+for later one-off shell commands. Reuse installed
 Composer dependencies or prepare them with `./bin/composer install --no-interaction --prefer-dist --no-progress`.
 Run `./bin/artisan migrate --force` explicitly after verifying the selected database. Never run the following
 against a shared or production installation as a test:
@@ -22,13 +24,11 @@ ordinary down/up. Mailpit captures mail at `mailpit:1025`; its inspection API is
 inside the checkout network only. Inspect only the test message needed, and report counts or format checks, not
 bodies, secrets, activation fragments or screenshots containing them. Use the private Horizon CLI for queue health.
 
-[WF-001](../../planning/wayfinder/tickets/WF-001-development-runtime-topology.md#accepted-local-developer-tool-destinations)
-requires trusted HTTPS for the main and worktree inboxes and main Horizon. These browser routes are **not available**
-through Laravel's current app-only framework preview. The [shared ingress contract](https://github.com/johnnickell/fight-agent-os/blob/090ac321a438ef77fda1ed5580a36aabafe24824/docs/engineering/LOCAL_INGRESS.md#named-browser-tools)
-requires an enrolled `https` gateway with explicit offers for the exact tools. The generic preview does not make
-those offers. The ingress supplier and Laravel maintainers must qualify a supported gateway path, then explicitly
-opt in the intended names on the trusted front door. Until then, container inspection is diagnostic only, not a
-substitute for the approved browser access. Do not publish Mailpit ports or enable Horizon on the application host.
+For the trusted HTTPS destinations approved in [WF-001](../../planning/wayfinder/tickets/WF-001-development-runtime-topology.md#accepted-local-developer-tool-destinations),
+follow [private browser tools](LOCAL_TOOLING.md#private-browser-tools). Main and worktrees can opt in to their
+own Mailpit inbox; only main can opt in to Horizon. These tools trust the local front door, not an app login.
+Never publish Mailpit ports, share app session cookies with the tools, or enable Horizon on the application host.
+Container inspection remains diagnostic only.
 
 ## Committed state and operator recovery
 

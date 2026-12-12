@@ -22,5 +22,6 @@
     "build",
     "runtime"
   ],
+  "https_tools": ["horizon"],
   "https_preview": {"service": "server", "network": "app-network", "port": 80}
 }
