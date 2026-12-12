@@ -44,4 +44,5 @@ execution or select an implementation worktree.
 | [TASK-00030](00030-TASK.md) | Use Eloquent Repositories and Shared Message Buses in Laravel | done | — | [TASK-00018](00018-TASK.md), [TASK-00031](00031-TASK.md) |
 | [TASK-00031](00031-TASK.md) | Keep Git-Ignored Files Out of the Build Source Fingerprint | done | — | — |
 | [TASK-00032](00032-TASK.md) | Simplify Laravel Session and First-Admin Entrypoints | done | — | [TASK-00030](00030-TASK.md) |
+| [TASK-00033](00033-TASK.md) | Prevent the main Laravel API mount from holding isolated cleanup | ready-for-agent | — | — |
 <!-- /planning:index -->

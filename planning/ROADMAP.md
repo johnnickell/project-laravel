@@ -5,7 +5,7 @@
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
-| Ready Frontier | [TASK-00019](tasks/00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | ready-for-agent | — |
+| Ready Frontier | [TASK-00033](tasks/00033-TASK.md) | Prevent the main Laravel API mount from holding isolated cleanup | ready-for-agent | — |
 <!-- /planning:execution -->
 
 The [TASK Board](tasks/BOARD.md) owns execution order; validate routing with offline `./bin/planning-check`.
