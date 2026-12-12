@@ -124,11 +124,14 @@ only to other eligible source files; an unqualified link or unavailable Git disa
 
 The checkout-local `var/build.json` points to the original successful full-gate receipt and log under ignored
 `.runs/build/`. Identical source alone is not enough: the verifier separately compares the installed Composer
-and npm trees, required generated artifacts, and the original receipt and log. A local `.env`, if present,
-is checked separately because the gate may load it. Only its digest is kept in the private receipt; do not
-publish it or its values. Database contents, schema and identity, containers, runtime tools and inherited
-environment values are not queried for reuse. Missing, changed or unreadable required evidence cannot qualify
-a hit. Concurrent builds refuse the same checkout's lock.
+and npm trees, required generated artifacts, and the original receipt and log. It checks the root `.env` and the
+settings files that the production Vite build reads in `client/`: `.env`, `.env.local`, `.env.production`, and
+`.env.production.local`. The verifier compares their presence and digests for reuse and again after a full gate
+before publishing reusable evidence. A client dotenv file that is not a readable regular file (for example,
+a symlink) disables reuse. The private receipt stores no dotenv values; do not publish the receipt or the values.
+Database contents, schema and identity, containers, runtime tools and inherited environment values are not queried
+for reuse. Missing, changed or unreadable required evidence cannot qualify a hit. Concurrent builds refuse the
+same checkout's lock.
 
 A cache hit skips build preparation, including dependency installation/update and image builds.
 On a miss, configured preparation runs first and its resulting dependency contents become the gate inputs.
@@ -138,8 +141,8 @@ Pest’s generated mutation-cache directory is a build output, so its first crea
 source fingerprint. Installed dependency code remains covered.
 A miss executes the entire existing gate and reports its reason and original exit. `--force` invalidates the
 pointer before fresh execution; failures never publish a success. Changing Pi roles or recreating runtime
-services does not invalidate an otherwise qualifying receipt. Version 3 separates source from the other
-inputs. Older receipts remain historical evidence but require one full build before reuse is available.
+services does not invalidate an otherwise qualifying receipt. Version 4 adds the client dotenv checks to the
+separate input proof. Older receipts remain historical evidence but require one full build before reuse is available.
 Report fresh planning separately from the named original application receipt; a cache hit does not provide
 independent Review/QA acceptance or permit publication/merge by itself.
 

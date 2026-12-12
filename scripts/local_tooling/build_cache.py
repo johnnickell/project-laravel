@@ -13,7 +13,7 @@ from .resources import Hold, require, run, write_private
 from .runtime import configuration
 
 
-SCHEMA = 3
+SCHEMA = 4
 
 
 def digest(value):
@@ -79,6 +79,24 @@ def source(root, config):
     return digest(contents)
 
 
+def vite_dotenv(root):
+    # bin/.build-full runs `npm --prefix client run build`, with Vite's default production mode and envDir.
+    base = root / 'client'
+    require(base.resolve() == base, 'Aliased client directory disables caching')
+    inputs = {}
+    for name in ('.env', '.env.local', '.env.production', '.env.production.local'):
+        path = base / name
+        try:
+            mode = path.lstat().st_mode
+        except FileNotFoundError:
+            inputs[name] = None
+        else:
+            # A link can resolve differently inside the build container; a FIFO has no stable contents.
+            require(stat.S_ISREG(mode), 'Client dotenv input cannot be qualified')
+            inputs[name] = tree(path)
+    return inputs
+
+
 def build_inputs(root, config):
     require((root / 'vendor/autoload.php').is_file() and (root / 'client/node_modules/.package-lock.json').is_file(),
             'Installed dependencies are missing')
@@ -95,8 +113,9 @@ def build_inputs(root, config):
     return {
         'source': source(root, config),
         'dependencies': {name: tree(root / name, generated.__contains__) for name in ('vendor', 'client/node_modules')},
-        # The gate can load local dotenv settings; only a digest belongs in its private receipt.
+        # The gate can load local dotenv settings; record only digests or absence in its private receipt.
         'dotenv': dotenv_digest,
+        'vite_dotenv': vite_dotenv(root),
     }
 
 
