@@ -5,7 +5,6 @@
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
-| Needs Info | [TASK-00025](tasks/00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | needs-info | — |
 | Ready Frontier | [TASK-00018](tasks/00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | ready-for-agent | — |
 <!-- /planning:execution -->
 

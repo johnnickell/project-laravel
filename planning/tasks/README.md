@@ -36,7 +36,7 @@ execution or select an implementation worktree.
 | [TASK-00022](00022-TASK.md) | Administer Custom Roles and Inspect Permissions | ready-for-agent | [TICKET-00016](../tickets/00016-TICKET.md) | [TASK-00021](00021-TASK.md) |
 | [TASK-00023](00023-TASK.md) | Administer Users, Role Assignments, and Sessions | ready-for-agent | [TICKET-00016](../tickets/00016-TICKET.md) | [TASK-00022](00022-TASK.md) |
 | [TASK-00024](00024-TASK.md) | Issue and Recover Ordinary and Elevated Invitations | ready-for-agent | [TICKET-00016](../tickets/00016-TICKET.md) | [TASK-00023](00023-TASK.md) |
-| [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | needs-info | — | — |
+| [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | ready-for-agent | — | — |
 | [TASK-00026](00026-TASK.md) | Repair Laravel formatting and architecture checks for owned PHP | done | — | — |
 | [TASK-00027](00027-TASK.md) | Align Laravel Adapter namespaces with their framework roles | done | — | [TASK-00017](00017-TASK.md) |
 | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | ready-for-agent | [TICKET-00011](../tickets/00011-TICKET.md) | — |
