@@ -20,6 +20,9 @@ substitute a requirements TICKET for an approved implementation TASK.
 
 ## Now
 
+Once the refactor plan reaches `develop`, [TASK-00030](00030-TASK.md), the Eloquent and shared
+message-bus refactor, is next. Keep all other implementation on hold until the refactor is accepted and integrated.
+
 The maintainer approved broad Agent OS adoption with Laravel-native exceptions in
 [EPIC-00001's amendment](../epics/00001-EPIC.md#approved-broad-adoption-amendment--2026-10-24).
 Use the
@@ -41,7 +44,7 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 <!-- planning:next -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
-| Ready Frontier | [TASK-00019](00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | ready-for-agent | — |
+| Ready Frontier | [TASK-00030](00030-TASK.md) | Use Eloquent Repositories and Shared Message Buses in Laravel | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Wayfinder Review
@@ -59,20 +62,21 @@ No TASKs.
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 9 | [TASK-00019](00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00018](00018-TASK.md) | — |
-| 15 | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | [TICKET-00011](../tickets/00011-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | — | ready-for-agent | — | — |
+| 8 | [TASK-00030](00030-TASK.md) | Use Eloquent Repositories and Shared Message Buses in Laravel | — | ready-for-agent | [TASK-00018](00018-TASK.md), [TASK-00031](00031-TASK.md) | — |
 
 ## Waiting
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
+| 9 | [TASK-00019](00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00018](00018-TASK.md), [TASK-00030](00030-TASK.md); TASK-00030 | — |
 | 10 | [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md); TASK-00019 | — |
 | 11 | [TASK-00021](00021-TASK.md) | Provide Private API Documentation in the Workspace | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00020](00020-TASK.md); TASK-00020 | — |
 | 12 | [TASK-00022](00022-TASK.md) | Administer Custom Roles and Inspect Permissions | [TICKET-00016](../tickets/00016-TICKET.md) | ready-for-agent | [TASK-00021](00021-TASK.md); TASK-00021, TICKET-00015 | — |
 | 13 | [TASK-00023](00023-TASK.md) | Administer Users, Role Assignments, and Sessions | [TICKET-00016](../tickets/00016-TICKET.md) | ready-for-agent | [TASK-00022](00022-TASK.md); TASK-00022, TICKET-00015 | — |
 | 14 | [TASK-00024](00024-TASK.md) | Issue and Recover Ordinary and Elevated Invitations | [TICKET-00016](../tickets/00016-TICKET.md) | ready-for-agent | [TASK-00023](00023-TASK.md); TASK-00023, TICKET-00015 | — |
+| 15 | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | [TICKET-00011](../tickets/00011-TICKET.md) | ready-for-agent | [TASK-00030](00030-TASK.md); TASK-00030 | — |
 | 16 | [TASK-00029](00029-TASK.md) | Run the local quality gate in the selected Compose stack | [TICKET-00007](../tickets/00007-TICKET.md) | ready-for-agent | [TASK-00028](00028-TASK.md); TASK-00028 | — |
+| — | [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | — | ready-for-agent | [TASK-00030](00030-TASK.md); TASK-00030 | — |
 
 ## Needs Info
 
@@ -86,7 +90,7 @@ No TASKs.
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| — | [TASK-00013](00013-TASK.md) | Protect Laravel dotenv overrides and document runtime configuration | — | needs-triage | — | — |
+| — | [TASK-00013](00013-TASK.md) | Protect Laravel dotenv overrides and document runtime configuration | — | needs-triage | [TASK-00030](00030-TASK.md); TASK-00030 | — |
 
 ## Recently Done
 
@@ -106,6 +110,7 @@ No TASKs.
 | 6 | [TASK-00016](00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | [TICKET-00009](../tickets/00009-TICKET.md) | done | [TASK-00014](00014-TASK.md), [TASK-00015](00015-TASK.md) | https://github.com/johnnickell/project-laravel/pull/39 |
 | 7 | [TASK-00017](00017-TASK.md) | Deliver the Protected Admin Session API | [TICKET-00010](../tickets/00010-TICKET.md) | done | [TASK-00016](00016-TASK.md) | https://github.com/johnnickell/project-laravel/pull/42 |
 | 7 | [TASK-00027](00027-TASK.md) | Align Laravel Adapter namespaces with their framework roles | — | done | [TASK-00017](00017-TASK.md) | https://github.com/johnnickell/project-laravel/pull/44 |
+| 7 | [TASK-00031](00031-TASK.md) | Keep Git-Ignored Files Out of the Build Source Fingerprint | — | done | — | https://github.com/johnnickell/project-laravel/pull/48 |
 | 8 | [TASK-00018](00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | [TICKET-00015](../tickets/00015-TICKET.md) | done | [TASK-00017](00017-TASK.md) | https://github.com/johnnickell/project-laravel/pull/47 |
 | — | [TASK-00002](00002-TASK.md) | Establish the Canonical Full-Stack Laravel Starter Foundation | [TICKET-00001](../tickets/00001-TICKET.md) | done | — | — |
 | — | [TASK-00003](00003-TASK.md) | Adopt Fight Common 1.2 | [TICKET-00002](../tickets/00002-TICKET.md) | done | — | — |

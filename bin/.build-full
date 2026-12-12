@@ -72,9 +72,12 @@ container_environment() {
         php scripts/artisan about --only=environment
     '
 
+# Keep PHPStan and PHPUnit scratch local to this container; neither check takes state from a prior run.
 # shellcheck disable=SC2046
 ./bin/runtime docker run --rm \
     $(container_environment) \
+    --tmpfs "/app/var/cache/phpstan:uid=$(id -u),gid=$(id -g),mode=0700" \
+    --tmpfs "/app/var/cache/phpunit:uid=$(id -u),gid=$(id -g),mode=0700" \
     --volume "$root:/app" --workdir /app "$build_image" sh -ec '
         env -u APP_CONFIG_CACHE php vendor/bin/pint --test . scripts/artisan
         php vendor/bin/phpcs

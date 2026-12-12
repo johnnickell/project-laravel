@@ -115,14 +115,55 @@ image tags and named volumes. Retirement removes the PostgreSQL guard last among
 continue to refuse until the data volume is gone. Main data, shared images (including the PostgreSQL base image),
 unknown resources and resources with foreign consumers are not disposable. Guard checks include stopped containers.
 
-A normal `bin/build` first runs offline planning validation freshly. The checkout-local `var/build.json` points
-to the original successful full-gate receipt and log under ignored `.runs/build/`. Reuse requires identical
-source, installed dependencies/lockfile, governing instructions and generated artifacts, plus unchanged
-original evidence. Database contents/schema/identity, containers, runtime tools and inherited environment
-values are not fingerprinted or queried for cache reuse. Ordinary planning record Markdown is
-excluded from application inputs; planning conventions, agent instructions, ADRs, templates and executable
-planning inputs remain covered. Symlink targets and bytes/modes are covered. Missing, changed or unreadable
-evidence cannot qualify a hit. Concurrent builds refuse the same checkout's lock.
+A normal `bin/build` first runs offline planning validation freshly. Git supplies the application source paths:
+tracked files count even if they match an ignore rule, and eligible non-ignored untracked source also counts.
+Ignored untracked files, such as `storage/logs/laravel.log`, cannot change source identity. Ordinary planning
+record Markdown is checked separately; planning conventions, agent instructions, ADRs, templates and executable
+planning inputs remain source inputs. The verifier checks file bytes and modes. It follows source symlinks
+only to other eligible source files; an unqualified link or unavailable Git disallows reuse.
+
+The checkout-local `var/build.json` points to the original successful full-gate receipt and log under ignored
+`.runs/build/`. Identical source alone is not enough: the verifier separately compares the installed Composer
+and npm trees, required generated artifacts, and the original receipt and log. It checks the root `.env` and the
+settings files that the production Vite build reads in `client/`: `.env`, `.env.local`, `.env.production`, and
+`.env.production.local`. The verifier compares their presence and digests for reuse and again after a full gate
+before publishing reusable evidence. A dotenv file that is not a readable regular file (for example,
+a symlink) disables reuse. The private receipt stores no dotenv values; do not publish the receipt or the values.
+
+Vite's `client/src/css/app.css` entry also tells Tailwind to scan Laravel's pagination templates in `vendor/`
+and compiled Blade views matching `storage/framework/views/*.php`. The verifier separately checks which
+files match both globs and their digests, before reuse and after a full gate. Adding, editing or removing an
+ignored compiled view can invalidate evidence without changing source identity. Aliased scan paths,
+non-regular matches or unrecognized input directives in this stylesheet disable reuse.
+
+Both Composer validation and dependency preparation use `var/cache/composer/` as Composer home. The verifier
+checks that home's configuration, auth, global manifests and installed packages before reuse and after the gate.
+Only its download cache is excluded. Aliases, custom Composer input locations or unrecognized configuration
+that prevent a local proof disable reuse. The receipt stores only a digest of Composer home, not its contents.
+
+Git ignore rules do not constrain the gate's readers. Laravel can load an ignored config file, and Tailwind's
+default Vite scan can read a file ignored only by host Git. The verifier separately checks the names, modes and
+bytes of other Git-ignored untracked files and the repository-local Git exclude file. This includes Laravel's
+package, service, event and route manifests under `var/`. It skips gate scratch in `.runs/`, the build pointer
+and lock, regenerated Compose state, the throwaway Laravel config cache, npm download artifacts, and ordinary
+Laravel log and file-session payloads in their runtime directories.
+
+On a miss, `npm ci` replaces `client/node_modules`. Preparation then uses the locked Laravel Vite plugin to
+load the configured fonts into its working cache without building the frontend. The required Vite build still
+runs once in the full gate, using those font inputs. The full gate gives PHPStan and PHPUnit fresh,
+container-private scratch; it does not read or replace their host caches.
+
+The verifier compares the Laravel and Vite working caches and the host PHPStan and PHPUnit caches before the
+full gate (after preparation) and again afterward. This proof is separate from the generated outputs. If a
+cache changed or cannot be measured safely, a passing gate reports fresh success but publishes no reusable
+evidence. Final cache contents alone do not prove what the tools read. A later hit requires the same cache
+state as the original gate.
+Source, planning and qualified stable inputs must still pass their final checks. If the initial stable-input proof
+is unavailable, the full gate still runs and rechecks source and planning but cannot publish reusable evidence.
+
+Database contents, schema and identity, containers, runtime tools and inherited environment values are not queried
+for reuse. Missing, changed or unreadable required evidence cannot qualify a hit. Concurrent builds refuse the
+same checkout's lock.
 
 A cache hit skips build preparation, including dependency installation/update and image builds.
 On a miss, configured preparation runs first and its resulting dependency contents become the gate inputs.
@@ -132,7 +173,8 @@ Pest’s generated mutation-cache directory is a build output, so its first crea
 source fingerprint. Installed dependency code remains covered.
 A miss executes the entire existing gate and reports its reason and original exit. `--force` invalidates the
 pointer before fresh execution; failures never publish a success. Changing Pi roles or recreating runtime
-services does not invalidate an otherwise qualifying receipt. Old cache formats require one fresh build.
+services does not invalidate an otherwise qualifying receipt. Version 9 requires a new full build under the
+updated font preparation and scratch layout. Older receipts remain historical evidence.
 Report fresh planning separately from the named original application receipt; a cache hit does not provide
 independent Review/QA acceptance or permit publication/merge by itself.
 
