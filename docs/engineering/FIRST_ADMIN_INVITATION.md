@@ -20,8 +20,15 @@ against a shared or production installation as a test:
 PostgreSQL, Redis, Horizon, cron and Mailpit are private to the checkout. Redis and Mailpit data persist across
 ordinary down/up. Mailpit captures mail at `mailpit:1025`; its inspection API is `http://mailpit:8025/api/v1/`
 inside the checkout network only. Inspect only the test message needed, and report counts or format checks, not
-bodies, secrets, activation fragments or screenshots containing them. This slice does not add public Mailpit or
-Horizon routes, change shared ingress, or provision tool hostnames. Use the private Horizon CLI for queue health.
+bodies, secrets, activation fragments or screenshots containing them. Use the private Horizon CLI for queue health.
+
+[WF-001](../../planning/wayfinder/tickets/WF-001-development-runtime-topology.md#accepted-local-developer-tool-destinations)
+requires trusted HTTPS for the main and worktree inboxes and main Horizon. These browser routes are **not available**
+through Laravel's current app-only framework preview. The [shared ingress contract](https://github.com/johnnickell/fight-agent-os/blob/090ac321a438ef77fda1ed5580a36aabafe24824/docs/engineering/LOCAL_INGRESS.md#named-browser-tools)
+requires an enrolled `https` gateway with explicit offers for the exact tools. The generic preview does not make
+those offers. The ingress supplier and Laravel maintainers must qualify a supported gateway path, then explicitly
+opt in the intended names on the trusted front door. Until then, container inspection is diagnostic only, not a
+substitute for the approved browser access. Do not publish Mailpit ports or enable Horizon on the application host.
 
 ## Committed state and operator recovery
 
@@ -58,8 +65,10 @@ an early manual pass, use `./bin/artisan access:recover-invitations`, not the bo
 claims arbitrate duplicate signals. Horizon retires each worker after one job; workers idle for work rather than
 restarting on a timer. The SMTP socket timeout is 10 seconds, the job timeout is 30 seconds, Redis visibility is
 90 seconds and the package delivery claim lasts up to five minutes. A lost worker is retried only once package
-work is eligible again. An ambiguous SMTP reply can still result in a duplicate of the same mail, never an
-exactly-once guarantee or a new credential.
+work is eligible again. A claim is due again at its lease boundary if the grant has not expired. Grant expiry
+instead clears the encrypted material. If a retryable provider failure leaves no time for the next attempt,
+the worker records that failure and clears the material immediately. An ambiguous SMTP reply can still result
+in a duplicate of the same mail, never an exactly-once guarantee or a new credential.
 
 Outside Compose, set `APP_URL` to the deployment HTTPS origin, provide a strong application encryption key and
 keep needed previous keys available until their deliveries are no longer pending. Select Redis queue/cache with
@@ -76,8 +85,47 @@ fragment so they are not sent in an HTTP request URL. TASK-00019 owns browser re
 activation delivery to its User and submit proof only on explicit user intent. Mailpit capture proves mail
 rendering and transport, not redemption, external provider acceptance or real inbox arrival.
 
-```text
-trusted CLI -> PostgreSQL reservation -> package policy and invitation transactions
-                                      -> after-commit Redis reference -> Horizon -> SMTP
-minute cron -> bounded PostgreSQL due/expired work -> same Redis worker path
+## Invitation flow
+
+Existing runtime flow. Arrows show ordered operations, not static dependencies. The diagram omits private tool
+HTTP access, browser redemption and the mail provider's downstream delivery.
+
+```mermaid
+sequenceDiagram
+    participant CLI as Laravel trusted CLI
+    participant Bus as AccessControl via command bus
+    participant PG as Checkout PostgreSQL
+    participant Redis as Redis queue
+    participant HW as Horizon worker
+    participant SMTP as Configured SMTP
+    participant Cron as Minute cron
+    CLI->>PG: 1. Lock and reserve exact user and mailbox
+    CLI->>Bus: 2. Reconcile policy and request invitation
+    Bus->>PG: 3. Commit pending user, grant, intent and restricted audit
+    Bus-->>Redis: 4. Signal reference only after commit
+    CLI->>Bus: 5. Reconcile and commit role assignment separately
+    Redis-->>HW: 6. Run reference job
+    HW->>Bus: 7. Dispatch released delivery command
+    Bus->>PG: 8. Commit guarded claim
+    alt Worker stays alive
+        Bus->>SMTP: 9. Send outside transaction
+        Bus->>PG: 10. Commit guarded outcome and restricted audit
+    else Worker stops after claim
+        Note over Bus,PG: Same generation remains claimed until lease or grant expiry
+    end
+    Cron->>PG: 11. Scan bounded due work and expired grants
+    Cron-->>Redis: 12. Signal delivery or expiry by reference
+    Redis-->>HW: 13. Run the same delivery path or dispatch expiry
+    HW->>Bus: 14. Dispatch the applicable released command
+    Bus->>PG: 15. Reclaim the same generation or clear expired material
 ```
+
+- **1–5:** [Laravel admission](../../app/Adapter/Console/BootstrapFirstAdminCommand.php) and
+  [bootstrap orchestration](../../app/Application/AccessControl/Bootstrap/BootstrapFirstAdmin.php)
+  use separate package operations. The wakeup and worker can run before role assignment completes.
+- **6–10:** [Laravel composition](../../app/Providers/FirstAdminServiceProvider.php) binds the released handler
+  to [PostgreSQL storage](../../app/Adapter/Persistence/Postgres/PostgresActivationGrants.php) and
+  [configured SMTP](../../app/Adapter/Mail/LaravelInvitationMail.php). Horizon replaces the child after the job.
+- **11–15:** The [minute schedule](../../routes/console.php) invokes [bounded recovery](../../app/Adapter/Console/RecoverInvitationsCommand.php).
+  [Stored delivery projection](../../app/Adapter/Persistence/Postgres/StoredActivationGrant.php) exposes the
+  lease boundary for due work and expiry for still-recoverable encrypted material. Recovery cannot reissue a grant.

@@ -50,7 +50,7 @@ final class StoredActivationGrant extends ActivationGrant
             'revision'        => $grant->getRevision(),
             'expires_at'      => self::timestamp($grant->getExpiresAt()),
             'next_attempt_at' => self::timestamp($work->getNextAttemptAt()),
-            'recoverable'     => $grant->isIssued() && $work->isRetryable(),
+            'recoverable'     => $grant->isIssued() && $work->isExpirableAt($grant->getExpiresAt()),
             'state'           => json_encode([
                 'origin'   => $grant->getOrigin()->value,
                 'consumed' => self::timestamp($grant->getConsumedAt()),

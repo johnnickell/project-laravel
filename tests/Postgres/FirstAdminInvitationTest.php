@@ -4,7 +4,22 @@ declare(strict_types=1);
 
 namespace Tests\Postgres;
 
+use Closure;
+use DateTimeImmutable;
+use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
+use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryProvider;
+use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUserInvitation;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\ExpireInvitationDelivery;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
+use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryClaimToken;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryFailure;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Application\Messaging\Command\CommandBus;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Queue;
@@ -30,21 +45,8 @@ final class FirstAdminInvitationTest extends TestCase
 
     public function test_rollback_suppresses_issuance_and_explicit_resume_keeps_the_reserved_identity(): void
     {
-        $db = DisposablePostgres::connect($this->app);
-        $this->app->instance(Connection::class, $db);
-        $this->app->instance('db.connection', $db);
-        $migrations = [
-            require database_path('migrations/2026_09_01_000001_create_access_control_authority.php'),
-            require database_path('migrations/2026_09_01_000002_create_first_admin_invitation.php')
-        ];
-        foreach ($migrations as $migration) {
-            $migration->up($db);
-        }
-        // Avoid empty APP_KEY in arbitrary developer configuration without exposing any credential.
-        $this->app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('K', 32)));
-        Queue::fake();
-        $arguments = ['email' => 'first@example.test', '--confirm-bootstrap' => true];
-        try {
+        $this->withInvitationSchema(function (Connection $db): void {
+            $arguments = ['email' => 'first@example.test', '--confirm-bootstrap' => true];
             $audit = $this->app->make(AuditEvidenceRepository::class);
             $fault = self::createStub(AuditEvidenceRepository::class);
             $fault->method('add')->willReturnCallback(static function ($evidence) use ($audit): void {
@@ -68,6 +70,109 @@ final class FirstAdminInvitationTest extends TestCase
             self::assertSame($reservation->user_id, $db->table('access_activation_grants')->sole()->user_id);
             self::assertSame($reservation->user_id, $db->table('access_user_roles')->sole()->user_id);
             Queue::assertCount(1);
+        });
+    }
+
+    public function test_committed_claim_is_discovered_at_lease_and_grant_boundaries(): void
+    {
+        $this->withInvitationSchema(function (Connection $db): void {
+            [$grants, $initial] = $this->bootstrapGrant($db);
+            $at = $initial->getDelivery()->getNextAttemptAt();
+            $lease = $at->modify('+5 minutes');
+            $expires = $initial->getExpiresAt();
+            $claimed = $initial->claimDelivery(CredentialDeliveryClaimToken::generate(), $at, $lease);
+            self::assertTrue($db->transaction(static fn () => $grants->replace($initial, $claimed)));
+
+            self::assertSame([], $grants->findDue($lease->modify('-1 microsecond'), 1));
+            self::assertSame([], $grants->findExpired($expires->modify('-1 microsecond'), 1));
+            $id = $initial->getDelivery()->getId();
+            $due = $grants->findDue($lease, 1);
+            self::assertCount(1, $due);
+            self::assertTrue($id->equals($due[0]->getDeliveryId()));
+
+            // Reproduce and repair the persisted projection from an earlier development checkout.
+            $db->table('access_activation_grants')->where('delivery_id', $id->toString())->update(['recoverable' => false]);
+            self::assertSame([], $grants->findDue($lease, 1));
+            $backfill = require database_path('migrations/2026_09_01_000003_repair_claimed_invitation_discovery.php');
+            $backfill->up($db);
+            self::assertCount(1, $grants->findDue($lease, 1));
+            self::assertSame([], $grants->findDue($expires, 1));
+            $expired = $grants->findExpired($expires, 1);
+            self::assertCount(1, $expired);
+            self::assertTrue($id->equals($expired[0]->getDeliveryId()));
+
+            $this->setDeliveryClock($expires);
+            $this->app->make(CommandBus::class)->execute(new ExpireInvitationDelivery(SystemId::generate(), $initial->getUserId(), $id, $expires));
+            $stored = $grants->getByDeliveryId($id);
+            self::assertSame(2, $stored->getRevision());
+            self::assertSame(CredentialDeliveryStatus::EXPIRED, $stored->getDelivery()->getStatus());
+            self::assertFalse($stored->getDelivery()->hasRecoverableMaterial());
+            self::assertSame([], $grants->findExpired($expires, 1));
+            self::assertSame(1, $db->table('access_restricted_audit')->where('evidence->action', 'user.invitation_delivery.expired')->count());
+        });
+    }
+
+    public function test_retryable_provider_failure_near_expiry_records_the_terminal_outcome(): void
+    {
+        $this->withInvitationSchema(function (Connection $db): void {
+            [$grants, $initial] = $this->bootstrapGrant($db);
+            $at = $initial->getExpiresAt()->modify('-1 second');
+            $this->setDeliveryClock($at);
+            $provider = self::createMock(CredentialDeliveryProvider::class);
+            $provider->expects(self::once())->method('deliver')->willReturn(CredentialDeliveryOutcome::RETRYABLE_FAILURE);
+            $this->app->instance(CredentialDeliveryProvider::class, $provider);
+            $id = $initial->getDelivery()->getId();
+            $this->app->make(CommandBus::class)->execute(new DeliverUserInvitation(SystemId::generate(), $initial->getUserId(), $id));
+
+            $stored = $grants->getByDeliveryId($id);
+            self::assertSame(2, $stored->getRevision());
+            self::assertSame(CredentialDeliveryStatus::EXPIRED, $stored->getDelivery()->getStatus());
+            self::assertSame(CredentialDeliveryFailure::RETRYABLE_PROVIDER, $stored->getDelivery()->getLastFailure());
+            self::assertEquals($at, $stored->getDelivery()->getLastOutcomeAt());
+            self::assertFalse($stored->getDelivery()->hasRecoverableMaterial());
+            self::assertSame([], $grants->findExpired($initial->getExpiresAt(), 1));
+            $audit = $db->table('access_restricted_audit')->where('evidence->action', 'user.invitation_delivery.failed')->sole(['evidence']);
+            $evidence = json_decode($audit->evidence, true, flags: JSON_THROW_ON_ERROR);
+            self::assertSame('expired', $evidence['facts']['delivery_status']);
+            self::assertSame(CredentialDeliveryFailure::RETRYABLE_PROVIDER->value, $evidence['facts']['failure']);
+        });
+    }
+
+    /** @return array{ActivationGrantRepository, ActivationGrant} */
+    private function bootstrapGrant(Connection $db): array
+    {
+        self::assertSame(0, Artisan::call('access:bootstrap-first-admin', ['email' => 'first@example.test', '--confirm-bootstrap' => true]));
+        $grants = $this->app->make(ActivationGrantRepository::class);
+        $initial = $grants->getLatestByUserId(UserId::fromString($db->table('access_first_admin')->sole()->user_id));
+        self::assertNotNull($initial);
+
+        return [$grants, $initial];
+    }
+
+    private function setDeliveryClock(DateTimeImmutable $at): void
+    {
+        $clock = self::createStub(Clock::class);
+        $clock->method('now')->willReturn($at);
+        $this->app->instance(Clock::class, $clock);
+    }
+
+    private function withInvitationSchema(Closure $test): void
+    {
+        $db = DisposablePostgres::connect($this->app);
+        $this->app->instance(Connection::class, $db);
+        $this->app->instance('db.connection', $db);
+        $migrations = [
+            require database_path('migrations/2026_09_01_000001_create_access_control_authority.php'),
+            require database_path('migrations/2026_09_01_000002_create_first_admin_invitation.php')
+        ];
+        foreach ($migrations as $migration) {
+            $migration->up($db);
+        }
+        // Avoid empty APP_KEY in arbitrary developer configuration without exposing any credential.
+        $this->app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('K', 32)));
+        Queue::fake();
+        try {
+            $test($db);
         } finally {
             foreach (array_reverse($migrations) as $migration) {
                 $migration->down($db);

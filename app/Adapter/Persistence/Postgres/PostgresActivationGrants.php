@@ -132,12 +132,18 @@ final readonly class PostgresActivationGrants implements ActivationGrantReposito
         $token = $current->getDelivery()->getClaimToken();
         $at = $work->getLastOutcomeAt();
         try {
+            if ($work->getStatus() === CredentialDeliveryStatus::EXPIRED) {
+                $expired = $current->expireDeliveryAt($current->getExpiresAt());
+                if (StoredActivationGrant::fields($expired) === StoredActivationGrant::fields($replacement)) {
+                    return $expired;
+                }
+            }
+
             return match ($work->getStatus()) {
                 CredentialDeliveryStatus::CLAIMED => $work->getClaimToken() && $work->getClaimedAt() && $work->getLeaseUntil() ? $current->claimDelivery($work->getClaimToken(), $work->getClaimedAt(), $work->getLeaseUntil()) : null,
                 CredentialDeliveryStatus::DELIVERED => $token && $at ? $current->confirmDelivery($token, $at) : null,
-                CredentialDeliveryStatus::RETRY_PENDING => $token && $at && $work->getLastFailure() ? $current->failDelivery($token, $at, $work->getLastFailure()) : null,
+                CredentialDeliveryStatus::RETRY_PENDING, CredentialDeliveryStatus::EXPIRED => $token && $at && $work->getLastFailure() ? $current->failDelivery($token, $at, $work->getLastFailure()) : null,
                 CredentialDeliveryStatus::PERMANENT_FAILURE => $token && $at ? $current->failDeliveryPermanently($token, $at) : null,
-                CredentialDeliveryStatus::EXPIRED => $current->expireDeliveryAt($current->getExpiresAt()),
                 default => null
             };
         } catch (CredentialDeliveryTransitionException) {

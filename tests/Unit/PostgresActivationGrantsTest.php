@@ -118,6 +118,25 @@ final class PostgresActivationGrantsTest extends TestCase
         self::assertFalse(new PostgresActivationGrants($db)->replace($initial, $stored));
     }
 
+    public function test_terminal_failure_cannot_skip_package_backoff(): void
+    {
+        $initial = self::issued();
+        $expires = $initial->getExpiresAt();
+        $token = CredentialDeliveryClaimToken::generate();
+        $at = self::now();
+        $claimed = $initial->claimDelivery($token, $at, $at->modify('+5 minutes'));
+        $expiry = $claimed->expireDeliveryAt($expires);
+        $row = (object) StoredActivationGrant::fields($expiry);
+        $data = json_decode($row->state, true, flags: JSON_THROW_ON_ERROR);
+        $data['delivery']['outcome'] = StoredActivationGrant::timestamp($at);
+        $data['delivery']['failure'] = CredentialDeliveryFailure::RETRYABLE_PROVIDER->value;
+        $row->state = json_encode($data, JSON_THROW_ON_ERROR);
+        $db = $this->updateConnection($claimed);
+        $db->expects(self::never())->method('update');
+
+        self::assertFalse(new PostgresActivationGrants($db)->replace($claimed, StoredActivationGrant::hydrate($row)));
+    }
+
     #[DataProvider('transitions')]
     public function test_exact_delivery_transitions_reach_the_guarded_write(ActivationGrant $expected, ActivationGrant $next): void
     {
@@ -139,6 +158,10 @@ final class PostgresActivationGrantsTest extends TestCase
         yield 'transient provider failure' => [$claimed, $claimed->failDelivery($token, $outcome, CredentialDeliveryFailure::RETRYABLE_PROVIDER)];
         yield 'permanent failure' => [$claimed, $claimed->failDeliveryPermanently($token, $outcome)];
         yield 'expiry without an earlier attempt' => [$initial, $initial->expireDeliveryAt($initial->getExpiresAt())];
+        $expires = $initial->getExpiresAt();
+        $nearExpiry = $expires->modify('-2 seconds');
+        $lateClaim = $initial->claimDelivery($token, $nearExpiry, $expires);
+        yield 'terminal transient failure' => [$lateClaim, $lateClaim->failDelivery($token, $nearExpiry, CredentialDeliveryFailure::RETRYABLE_PROVIDER)];
     }
 
     private function updateConnection(ActivationGrant $stored): PostgresConnection
