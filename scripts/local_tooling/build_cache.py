@@ -14,7 +14,7 @@ from .resources import Hold, require, run, write_private
 from .runtime import configuration
 
 
-SCHEMA = 7
+SCHEMA = 8
 VITE_DOTENV = ('.env', '.env.local', '.env.production', '.env.production.local')
 COMPOSER_HOME = Path('var/cache/composer')
 # These working caches can be refreshed by the gate but can also affect its result.
@@ -270,7 +270,7 @@ def working_caches(root):
 
 
 def artifacts(root, config):
-    return {**working_caches(root), **{value: tree(root / value) for value in config.get('outputs', [])}}
+    return {value: tree(root / value) for value in config.get('outputs', [])}
 
 
 def main(root):
@@ -302,13 +302,15 @@ def main(root):
                 require(receipt.resolve().is_relative_to(root / '.runs/build'), 'Invalid receipt path')
                 evidence = json.loads(receipt.read_text())
                 require(pointer['schema'] == SCHEMA and evidence['schema'] == SCHEMA
-                        and evidence['exit'] == 0 and evidence['verification_exit'] == 0,
-                        'Invalid original receipt')
+                        and evidence['exit'] == 0 and evidence['verification_exit'] == 0
+                        and evidence['cacheable'] is True, 'Invalid original receipt')
                 require(pointer['receipt_sha256'] == tree(receipt), 'Original receipt changed')
                 require(evidence['inputs'] == inputs, 'Source, installed dependencies or local build inputs changed')
+                require(evidence['working_caches'] == working_caches(root), 'Working cache inputs changed or missing')
                 require(evidence['outputs'] == artifacts(root, config), 'Generated artifacts changed or missing')
                 require(evidence['log_sha256'] == tree(receipt.parent / 'build.log'), 'Original evidence changed')
                 require(inputs == build_inputs(root, config), 'Inputs changed during reuse checks')
+                require(evidence['working_caches'] == working_caches(root), 'Working caches changed during reuse checks')
                 require(planning == tree(root / 'planning'), 'Planning changed during reuse checks')
                 print('Planning validated freshly. Application gate reused: ' + str(receipt), flush=True)
                 return 0
@@ -326,12 +328,12 @@ def main(root):
             except (Hold, OSError, ValueError, KeyError) as error:
                 inputs = None
                 print('Build cache unavailable after preparation: ' + str(error), flush=True)
+        working_before = None
         if inputs is not None:
             try:
-                working_caches(root)
+                working_before = working_caches(root)
             except (Hold, OSError):
-                inputs = None
-                print('Working caches cannot be qualified; no reusable evidence will be published', flush=True)
+                pass  # Still verify the stable inputs after the gate.
         run_dir = root / '.runs/build' / (time.strftime('%Y%m%dT%H%M%SZ', time.gmtime()) + '-' + str(os.getpid()))
         run_dir.mkdir(parents=True, exist_ok=False)
         started = time.time()
@@ -346,22 +348,32 @@ def main(root):
                 log.flush()
             status = process.wait()
         receipt.update(exit=status, finished=time.time())
-        cacheable = status == 0 and inputs is not None
+        cacheable = False
         if status == 0:
             try:
                 require(source_digest is not None and source_digest == source(root, config),
                         'Build source changed or could not be verified; no cache published')
                 require(planning == tree(root / 'planning'), 'Planning changed during execution; no cache published')
-                if cacheable:
+                if inputs is not None:
                     require(inputs == build_inputs(root, config, source_digest),
                             'Build inputs changed during execution; no cache published')
-                    receipt.update(inputs=inputs, outputs=artifacts(root, config),
-                                   log_sha256=tree(run_dir / 'build.log'))
+                    outputs = artifacts(root, config)
+                    # These caches can change legitimately, but final bytes alone cannot prove what was read.
+                    try:
+                        require(working_before is not None, 'Working caches could not be measured before the gate')
+                        require(working_before == working_caches(root), 'Working caches changed during execution')
+                    except (Hold, OSError) as error:
+                        reason = str(error) if isinstance(error, Hold) else 'Working caches could not be rechecked'
+                        receipt['cache_unavailable'] = reason
+                        print('Build passed without reusable evidence: ' + reason, flush=True)
+                    else:
+                        receipt.update(inputs=inputs, working_caches=working_before, outputs=outputs,
+                                       log_sha256=tree(run_dir / 'build.log'))
+                        cacheable = True
             except (Hold, OSError, ValueError, KeyError) as error:
                 receipt['verification_error'] = str(error)
                 print('Build verification incomplete: ' + str(error), file=sys.stderr, flush=True)
                 status = 1
-                cacheable = False
         receipt['verification_exit'] = status
         receipt['cacheable'] = cacheable
         write_private(run_dir / 'receipt.json', json.dumps(receipt, indent=2) + '\n')

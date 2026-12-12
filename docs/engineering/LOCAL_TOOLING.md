@@ -149,10 +149,12 @@ and lock, regenerated Compose state, the throwaway Laravel config cache, npm dow
 Laravel log and file-session payloads in their runtime directories.
 
 The gate can refresh its Laravel file and view caches, PHPStan cache, PHPUnit results and coverage cache, and
-Vite's working cache (including downloaded font inputs). The verifier records their state at successful gate
-completion and checks it before reuse, separately from inputs that must stay fixed throughout the gate.
-An input that cannot be measured safely, such as an aliased Composer home file, disables reuse. If the initial
-proof is unavailable, the full gate still runs and rechecks source and planning but does not publish a reusable receipt.
+Vite's working cache (including downloaded font inputs). These are inputs, not generated outputs. The verifier
+compares their state before the full gate (after dependency preparation) and again afterward. If a cache changed
+or cannot be measured safely, a passing gate reports fresh success but publishes no reusable evidence. Final cache
+contents alone do not prove what the tools read. A later hit requires the same cache state as the original gate.
+Source, planning and qualified stable inputs must still pass their final checks. If the initial stable-input proof
+is unavailable, the full gate still runs and rechecks source and planning but cannot publish reusable evidence.
 
 Database contents, schema and identity, containers, runtime tools and inherited environment values are not queried
 for reuse. Missing, changed or unreadable required evidence cannot qualify a hit. Concurrent builds refuse the
@@ -166,9 +168,9 @@ Pest’s generated mutation-cache directory is a build output, so its first crea
 source fingerprint. Installed dependency code remains covered.
 A miss executes the entire existing gate and reports its reason and original exit. `--force` invalidates the
 pointer before fresh execution; failures never publish a success. Changing Pi roles or recreating runtime
-services does not invalidate an otherwise qualifying receipt. Version 7 qualifies Composer home and gate
-working caches and narrows the `var/` exemption. Older receipts remain historical evidence but require a full
-build before reuse is available.
+services does not invalidate an otherwise qualifying receipt. Version 8 records equivalent pre- and post-gate
+working-cache inputs separately from generated outputs. Older receipts remain historical evidence; reuse requires
+a new full build with equivalent working-cache inputs.
 Report fresh planning separately from the named original application receipt; a cache hit does not provide
 independent Review/QA acceptance or permit publication/merge by itself.
 
