@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
-use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\AdminSessionRequestAdmission;
-use App\Adapter\Services\AdminSessions;
 use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
+use App\Application\AccessControl\Admission\RefreshSession\AdmittedSessionOperation;
+use App\Application\AccessControl\Admission\RefreshSession\RequireAdminRevocationAdmission;
+use App\Application\AccessControl\Admission\RefreshSession\SessionOperationAuthorization;
 use Closure;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContextProvider;
+use Fight\AccessControl\Application\AccessControl\Authorization\Service\SecurityContext;
+use Fight\AccessControl\Application\AccessControl\RefreshSession\CommandHandler\RevokeSessionHandler;
+use Fight\AccessControl\Application\AccessControl\RefreshSession\QueryHandler\ListActiveSessionsHandler;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
 use Fight\AccessControl\Domain\AccessControl\Authorization\Exception\PrincipalResolutionException;
@@ -19,6 +23,8 @@ use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionTier;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\Command\RevokeSession;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\ListActiveSessions;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
@@ -31,12 +37,17 @@ use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
+use Fight\Common\Adapter\Messaging\Command\Sync\Routing\ServiceAwareCommandRouter;
+use Fight\Common\Adapter\Messaging\Command\Sync\RoutingCommandBus;
+use Fight\Common\Adapter\Messaging\Query\Routing\ServiceAwareQueryRouter;
+use Fight\Common\Adapter\Messaging\Query\RoutingQueryBus;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Collection\ArrayList;
 use Fight\Common\Domain\Repository\Pagination;
 use Fight\Common\Domain\Repository\ResultSet;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
+use Illuminate\Container\Container;
 use PHPUnit\Framework\MockObject\Stub;
 
 final class AdminSessionFixture
@@ -55,6 +66,8 @@ final class AdminSessionFixture
     public int $writes = 0;
     public bool $rejectReplacement = false;
     public readonly AdminSessionAdmission $admission;
+    /** @var (Closure(UserId, RefreshSessionId): SecurityContext)|null */
+    public ?Closure $requestAdmission = null;
 
     private readonly RefreshSessionRepository $repository;
     private readonly Clock $clock;
@@ -93,15 +106,43 @@ final class AdminSessionFixture
         $this->repository->method('getByUserId')->willReturnCallback($this->page(...));
         $this->repository->method('replace')->willReturnCallback($this->replace(...));
 
-        $this->admission = new AdminSessionAdmission($authentication, $users, $this->repository, $roles, $permissions, $this->clock);
+        $this->admission = new AdminSessionAdmission(
+            $authentication,
+            $users,
+            $this->repository,
+            $roles,
+            $permissions,
+            $this->clock,
+            fn (UserId $target, RefreshSessionId $session): SecurityContext => ($this->requestAdmission)($target, $session)
+        );
     }
 
     public function entry(
         TransactionalUnitOfWork $transaction,
-        EventDispatcher $events,
-        ?AdminSessionRequestAdmission $httpAdmission = null
-    ): AdminSessions {
-        return new AdminSessions($this->admission, $this->repository, $this->clock, $transaction, $events, $this->audit, $httpAdmission);
+        EventDispatcher $events
+    ): TrustedAdminSessionCalls {
+        $admitted = new AdmittedSessionOperation();
+        $container = new Container();
+        $container->instance(ListActiveSessionsHandler::class, new ListActiveSessionsHandler(
+            $this->repository,
+            $this->clock,
+            new SessionOperationAuthorization($admitted, ListActiveSessions::class)
+        ));
+        $handler = new RevokeSessionHandler(
+            $this->repository,
+            $this->clock,
+            new SessionOperationAuthorization($admitted, RevokeSession::class),
+            $transaction,
+            $events,
+            $this->audit
+        );
+        $container->instance(RequireAdminRevocationAdmission::class, new RequireAdminRevocationAdmission($this->admission, $admitted, static fn () => $handler));
+        $queries = new ServiceAwareQueryRouter($container);
+        $queries->registerHandler(ListActiveSessions::class, ListActiveSessionsHandler::class);
+        $commands = new ServiceAwareCommandRouter($container);
+        $commands->registerHandler(RevokeSession::class, RequireAdminRevocationAdmission::class);
+
+        return new TrustedAdminSessionCalls($this->admission, $admitted, new RoutingQueryBus($queries), new RoutingCommandBus($commands));
     }
 
     public function user(string $name, bool $admin = false): User

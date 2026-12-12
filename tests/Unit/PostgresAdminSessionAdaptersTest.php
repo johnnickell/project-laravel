@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Adapter\Persistence\Postgres\PostgresAudit;
-use App\Adapter\Persistence\Postgres\PostgresPermissions;
-use App\Adapter\Persistence\Postgres\PostgresRefreshSessions;
-use App\Adapter\Persistence\Postgres\PostgresRoles;
-use App\Adapter\Persistence\Postgres\PostgresUsers;
-use App\Adapter\Services\AdminSessions;
-use App\Providers\FightServiceProvider;
+use App\Adapter\Persistence\Repository\EloquentPermissionRepository;
+use App\Adapter\Persistence\Repository\EloquentRefreshSessionRepository;
+use App\Adapter\Persistence\Repository\EloquentRoleRepository;
+use App\Adapter\Persistence\Repository\EloquentUserRepository;
+use App\Adapter\Persistence\Repository\PostgresAuditEvidenceRepository;
+use App\Adapter\Providers\FightServiceProvider;
+use App\Adapter\Providers\FirstAdminServiceProvider;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContextProvider;
+use Fight\AccessControl\Application\AccessControl\RefreshSession\CommandHandler\RevokeSessionHandler;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditAction;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
@@ -34,9 +35,13 @@ use Fight\AccessControl\Domain\AccessControl\User\Exception\DuplicateEmailExcept
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
+use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Repository\Pagination;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use Illuminate\Database\Connection;
+use Illuminate\Database\ConnectionResolver;
+use Illuminate\Database\ConnectionResolverInterface;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\PostgresConnection;
 use Illuminate\Foundation\Application;
 use LogicException;
@@ -49,6 +54,25 @@ use RuntimeException;
 
 final class PostgresAdminSessionAdaptersTest extends TestCase
 {
+    private ?ConnectionResolverInterface $previousResolver;
+
+    protected function setUp(): void
+    {
+        $this->previousResolver = Model::getConnectionResolver();
+        $resolver = new ConnectionResolver(['test' => new PostgresConnection(null)]);
+        $resolver->setDefaultConnection('test');
+        Model::setConnectionResolver($resolver);
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->previousResolver === null) {
+            Model::unsetConnectionResolver();
+        } else {
+            Model::setConnectionResolver($this->previousResolver);
+        }
+    }
+
     private const string INSTANT = '2026-10-24 12:00:00.123456+00:00';
 
     public function test_user_hydration_preserves_nullable_authority_and_all_revisions(): void
@@ -72,7 +96,7 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         ];
         $connection = $this->connection('select');
         $connection->method('select')->willReturnOnConsecutiveCalls([$row], []);
-        $users = new PostgresUsers($connection);
+        $users = new EloquentUserRepository($connection);
 
         $user = $users->getById($id);
 
@@ -100,8 +124,8 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
             'revision'       => (int) $sequence
         ];
         $connection = $this->connection('select');
-        $connection->method('select')->willReturnOnConsecutiveCalls([$row], [$row], []);
-        $roles = new PostgresRoles($connection);
+        $connection->method('select')->willReturnOnConsecutiveCalls([$row], [$row], [], [$row]);
+        $roles = new EloquentRoleRepository($connection);
 
         $role = $roles->getById($id);
 
@@ -109,6 +133,7 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         self::assertTrue($role->getPermissionIds()[0]->equals($permission));
         self::assertTrue($role->hasSameState($roles->getByName($role->getName())));
         self::assertNull($roles->getByName(RoleName::fromString('ROLE_MISSING')));
+        self::assertSame($id->toString(), $roles->getContainingPermission($permission)[0]->getId()->toString());
     }
 
     public function test_permission_hydration_preserves_managed_tier_and_timestamp_precision(): void
@@ -123,7 +148,7 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
             'created_at' => self::INSTANT,
             'updated_at' => self::INSTANT
         ]], []);
-        $repo = new PostgresPermissions($connection);
+        $repo = new EloquentPermissionRepository($connection);
 
         $permission = $repo->getById($id);
 
@@ -147,7 +172,7 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
 
             return $writes++ === 0 ? 1 : 0;
         });
-        $repo = new PostgresUsers($db);
+        $repo = new EloquentUserRepository($db);
         $repo->add($user);
         $this->expectException(DuplicateEmailException::class);
         $repo->add($user);
@@ -160,7 +185,7 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         $db = $this->getMockBuilder(PostgresConnection::class)->setConstructorArgs([null])->onlyMethods(['affectingStatement', 'transactionLevel'])->getMock();
         $db->method('transactionLevel')->willReturnOnConsecutiveCalls(0, 1);
         $db->expects(self::never())->method('affectingStatement');
-        $repo = new PostgresUsers($db);
+        $repo = new EloquentUserRepository($db);
         try {
             $repo->add($user);
             self::fail('Write escaped the package transaction.');
@@ -218,7 +243,7 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         });
         $db->expects(self::once())->method('update')->willReturn(1);
         $db->expects(self::once())->method('insert')->with(self::stringContains('"access_user_roles"'), [$id->toString(), $role->toString()])->willReturn(true);
-        $repo = new PostgresUsers($db);
+        $repo = new EloquentUserRepository($db);
         $stale = User::invite($id, $email, $at->modify('-1 second'));
 
         self::assertFalse($repo->hasRoleAssignment($role));
@@ -269,8 +294,8 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         });
         $db->expects(self::exactly(3))->method('insert')->willReturn(true);
         $db->expects(self::never())->method('update');
-        $roles = new PostgresRoles($db);
-        $permissions = new PostgresPermissions($db);
+        $roles = new EloquentRoleRepository($db);
+        $permissions = new EloquentPermissionRepository($db);
         $permissions->add($permission);
         $roles->add($role);
 
@@ -303,14 +328,15 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         ];
         $connection = $this->connection('select');
         $connection->method('select')->willReturnCallback(static fn (string $sql, array $bindings): array => match (true) {
-            str_contains($sql, 'left join page') && $bindings === [$owner->toString(), self::INSTANT, self::INSTANT, 1, 6] => [(object) ['id' => null, 'total' => 1]],
-            str_contains($sql, 'left join page') && $bindings === [$owner->toString(), self::INSTANT, self::INSTANT, 1, 0] => [(object) (['total' => 1] + (array) $session)],
+            str_contains($sql, 'count(*)') && $bindings === [$owner->toString(), false, self::INSTANT, self::INSTANT] => [(object) ['aggregate' => 1]],
+            str_contains($sql, 'limit 1 offset 6') && $bindings === [$owner->toString(), false, self::INSTANT, self::INSTANT] => [$session],
+            str_ends_with($sql, 'limit 1 offset 0') && $bindings === [$owner->toString(), false, self::INSTANT, self::INSTANT] => [$session],
             str_contains($sql, '"d"."history_ordinal" is null') && $bindings === [$credential->digest()] => [$session],
             str_contains($sql, '"d"."history_ordinal" is not null') && $bindings === [$credential->digest()] => [],
             $bindings === [$id->toString()] => [$session],
             default => self::fail('The read escaped its expected identity or page scope.'),
         });
-        $sessions = new PostgresRefreshSessions($connection);
+        $sessions = new EloquentRefreshSessionRepository($connection);
 
         self::assertSame(7, $sessions->getById($id)->getRevision());
         self::assertSame($id->toString(), $sessions->getByCredential($credential)->getId()->toString());
@@ -326,10 +352,10 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         $session = self::session();
         $connection = $this->connection('update');
         $connection->expects(self::once())->method('update')->with(
-            'update "access_refresh_sessions" set "revoked" = ?, "revision" = ? where "id" = ? and "user_id" = ? and "revision" = ?',
+            'update "access_refresh_sessions" set "revoked" = ?, "revision" = ? where "access_refresh_sessions"."id" = ? and "user_id" = ? and "revision" = ?',
             [true, 1, $session->getId()->toString(), $session->getUserId()->toString(), 0]
         )->willReturn(0);
-        $repo = new PostgresRefreshSessions($connection);
+        $repo = new EloquentRefreshSessionRepository($connection);
 
         self::assertFalse($repo->replace($session, self::session()->revoke()));
         self::assertFalse($repo->replace($session, $session->revoke()));
@@ -342,7 +368,7 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         $connection->expects(self::never())->method('getPdo');
         $this->expectException(LogicException::class);
 
-        new PostgresAudit($connection)->add(self::evidence());
+        new PostgresAuditEvidenceRepository($connection)->add(self::evidence());
     }
 
     public function test_audit_writes_the_canonical_evidence_on_transaction_pdo_without_dispatching_a_query_event(): void
@@ -353,7 +379,7 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
             $evidence->getId()->toString(), json_encode($evidence->toArray(), JSON_THROW_ON_ERROR)
         ])->willReturn(true);
 
-        new PostgresAudit($this->auditConnection($statement))->add($evidence);
+        new PostgresAuditEvidenceRepository($this->auditConnection($statement))->add($evidence);
     }
 
     public function test_audit_driver_error_is_not_retained_by_the_application_exception(): void
@@ -361,7 +387,7 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         $statement = self::createStub(PDOStatement::class);
         $statement->method('execute')->willThrowException(new PDOException('Rejected restricted row contents.'));
         try {
-            new PostgresAudit($this->auditConnection($statement))->add(self::evidence());
+            new PostgresAuditEvidenceRepository($this->auditConnection($statement))->add(self::evidence());
             self::fail('A failed append returned normally.');
         } catch (RuntimeException $failure) {
             self::assertSame('Restricted audit could not be recorded.', $failure->getMessage());
@@ -375,10 +401,12 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         $app->instance(Connection::class, $this->connection('select'));
         $app->instance(AuthenticationContextProvider::class, self::createStub(AuthenticationContextProvider::class));
         $app->instance(Clock::class, self::createStub(Clock::class));
-        $app->instance(EventDispatcher::class, self::createStub(EventDispatcher::class));
         new FightServiceProvider($app)->register();
+        new FirstAdminServiceProvider($app)->register();
+        $app->instance(EventDispatcher::class, self::createStub(EventDispatcher::class));
+        $app->instance(TransactionalUnitOfWork::class, self::createStub(TransactionalUnitOfWork::class));
 
-        self::assertInstanceOf(AdminSessions::class, $app->make(AdminSessions::class));
+        self::assertInstanceOf(RevokeSessionHandler::class, $app->make(RevokeSessionHandler::class));
     }
 
     public function test_non_postgres_connection_is_refused_before_resolving_authentication(): void
@@ -388,7 +416,7 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         new FightServiceProvider($app)->register();
         $this->expectExceptionMessage('Admin session authority requires PostgreSQL.');
 
-        $app->make(AdminSessions::class);
+        $app->make(RevokeSessionHandler::class);
     }
 
     #[DataProvider('outsideScope')]
@@ -408,7 +436,7 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         $role = Role::define(RoleId::generate(), RoleName::fromString('ROLE_FIXTURE'), [], $at);
         $permission = Permission::define(PermissionId::generate(), PermissionName::fromString('FIXTURE'), $at);
         $refused = [
-            PostgresUsers::class           => [
+            EloquentUserRepository::class           => [
                 'validateRecoveryAuthority'                          => [$user],
                 'replaceAuthenticationAuthority'                     => [$user, $user],
                 'replaceAuthenticationAuthorityAndAddRefreshSession' => [$user, $user, self::session()],
@@ -420,19 +448,18 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
                 'getAll'                                             => [$page],
                 'addWithRoleAssignments'                             => [$user, [$role]]
             ],
-            PostgresRoles::class           => [
+            EloquentRoleRepository::class           => [
                 'getAll'                        => [$page],
-                'getContainingPermission'       => [$permission->getId()],
                 'validatePermissionReference'   => [$permission->getId()],
                 'validateCustomPermissionGrant' => [$permission],
                 'remove'                        => [$role]
             ],
-            PostgresPermissions::class     => [
+            EloquentPermissionRepository::class     => [
                 'getAll'              => [$page],
                 'hasFeatureReference' => [$permission->getId()],
                 'remove'              => [$permission]
             ],
-            PostgresRefreshSessions::class => ['getAllActiveByUserId' => [$user->getId(), $at]]
+            EloquentRefreshSessionRepository::class => ['getAllActiveByUserId' => [$user->getId(), $at]]
         ];
         foreach ($refused as $repository => $methods) {
             foreach ($methods as $method => $arguments) {

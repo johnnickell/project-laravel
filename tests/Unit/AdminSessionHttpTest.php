@@ -11,18 +11,18 @@ use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\AdminSessionRequestAdmissi
 use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\ValidateRevocationReason;
 use App\Adapter\Http\Responder\Api\V1\Users\Sessions\ListAdminSessionsResponder;
 use App\Adapter\Http\Responder\Api\V1\Users\Sessions\RevokeAdminSessionResponder;
-use App\Adapter\Services\AdminSessions;
 use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
 use Fight\AccessControl\Application\AccessControl\Authorization\Admission\PermissionAdmission;
+use Fight\AccessControl\Application\AccessControl\Authorization\Service\SecurityContext;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Command\RevokeSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\ListActiveSessions;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\SessionRevocationReason;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\InvalidInput;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
-use Fight\Common\Domain\Repository\Pagination;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
@@ -81,7 +81,7 @@ final class AdminSessionHttpTest extends TestCase
         $admission->handle($request, static fn (): Response => new Response());
 
         $this->expectExceptionMessage('The route has no matching active session admission.');
-        $this->entry($admission)->listForRequest($request, $userId, Pagination::strict(1, 25));
+        $this->listAction($admission)->handle($request, $userId);
     }
 
     public function test_list_uses_the_admitted_snapshot_and_explicit_safe_mapping(): void
@@ -90,7 +90,7 @@ final class AdminSessionHttpTest extends TestCase
         $session = $this->fixture->session($target);
         $userId = $target->getId()->toString();
         [$request, $admission] = $this->serving($userId);
-        $action = new ListAdminSessionsAction($this->entry($admission), new ListAdminSessionsResponder());
+        $action = $this->listAction($admission);
         $response = $admission->handle($request, function (Request $request) use ($action, $userId): Response {
             $this->fixture->identity = null;
 
@@ -118,11 +118,20 @@ final class AdminSessionHttpTest extends TestCase
         $userId = $target->getId()->toString();
         $sessionId = $this->fixture->session($target)->getId()->toString();
         [$request, $admission] = $this->serving($userId, $sessionId);
-        $sessions = $this->entry($admission);
+        $action = $this->listAction($admission);
 
         $this->expectExceptionMessage('The route has no matching active session admission.');
-        $admission->handle($request, static function (Request $request) use ($sessions, $userId): Response {
-            $sessions->listForRequest($request, $userId, Pagination::strict(1, 25));
+        $admission->handle($request, static fn (Request $request): Response => $action->handle($request, $userId));
+    }
+
+    public function test_revoke_request_admission_must_match_the_selected_session(): void
+    {
+        $target = $this->fixture->user('target')->getId();
+        [$request, $admission] = $this->serving($target->toString(), RefreshSessionId::generate()->toString());
+
+        $this->expectExceptionMessage('The route has no matching active session admission.');
+        $admission->handle($request, static function (Request $request) use ($admission, $target): Response {
+            $admission->takeRevocation($request, $target, RefreshSessionId::generate());
 
             return new Response();
         });
@@ -145,7 +154,7 @@ final class AdminSessionHttpTest extends TestCase
         $userId = $target->getId()->toString();
         $sessionId = $this->fixture->session($target)->getId()->toString();
         [$request, $admission] = $this->serving($userId, $sessionId, '{"reason":"  End old session  "}');
-        $action = new RevokeAdminSessionAction($this->entry($admission), new RevokeAdminSessionResponder());
+        $action = $this->revokeAction($request, $admission);
 
         $response = $admission->handle($request, static fn (Request $request): Response => new ValidateRevocationReason()->handle(
             $request,
@@ -166,7 +175,26 @@ final class AdminSessionHttpTest extends TestCase
         $userId = $this->fixture->user('target')->getId()->toString();
         $sessionId = RefreshSessionId::generate()->toString();
         [$request, $admission] = $this->serving($userId, $sessionId, '{"reason":"End old session"}');
-        $action = new RevokeAdminSessionAction($this->entry($admission), new RevokeAdminSessionResponder());
+        $action = $this->revokeAction($request, $admission);
+
+        $this->expectException(StateConflict::class);
+        $admission->handle($request, static fn (Request $request): Response => new ValidateRevocationReason()->handle(
+            $request,
+            static fn (Request $request): Response => $action->handle($request, $userId, $sessionId)
+        ));
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function test_missing_user_or_unusable_session_becomes_a_generic_conflict(bool $missingUser): void
+    {
+        $target = $this->fixture->user('target');
+        $session = $this->fixture->session($target);
+        $sessionId = $session->getId()->toString();
+        $this->fixture->sessions[$sessionId] = $session->revoke();
+        $userId = ($missingUser ? UserId::generate() : $target->getId())->toString();
+        [$request, $admission] = $this->serving($userId, $sessionId, '{"reason":"End old session"}');
+        $action = $this->revokeAction($request, $admission);
 
         $this->expectException(StateConflict::class);
         $admission->handle($request, static fn (Request $request): Response => new ValidateRevocationReason()->handle(
@@ -177,8 +205,9 @@ final class AdminSessionHttpTest extends TestCase
 
     public function test_revoke_without_validated_input_stops_before_dispatch(): void
     {
+        [$request, $admission] = $this->serving('unused');
         $this->expectException(LogicException::class);
-        new RevokeAdminSessionAction($this->entry(), new RevokeAdminSessionResponder())->handle(Request::create('/'), '', '');
+        $this->revokeAction($request, $admission)->handle($request, '', '');
     }
 
     #[TestWith(['{"reason":"first","reason":"second"}'])]
@@ -234,11 +263,21 @@ final class AdminSessionHttpTest extends TestCase
         return [$request, new AdminSessionRequestAdmission($router, $list, $revoke, $this->fixture->admission->authority(...))];
     }
 
-    private function entry(?AdminSessionRequestAdmission $admission = null): AdminSessions
+    private function listAction(AdminSessionRequestAdmission $requests): ListAdminSessionsAction
+    {
+        $entry = $this->fixture->entry(self::createStub(TransactionalUnitOfWork::class), self::createStub(EventDispatcher::class));
+
+        return new ListAdminSessionsAction($requests, $this->fixture->admission, $entry->admitted, $entry->queries, new ListAdminSessionsResponder());
+    }
+
+    private function revokeAction(Request $request, AdminSessionRequestAdmission $requests): RevokeAdminSessionAction
     {
         $transaction = self::createStub(TransactionalUnitOfWork::class);
         $transaction->method('commitTransactional')->willReturnCallback(static fn (callable $work): mixed => $work());
+        $entry = $this->fixture->entry($transaction, self::createStub(EventDispatcher::class));
 
-        return $this->fixture->entry($transaction, self::createStub(EventDispatcher::class), $admission);
+        $this->fixture->requestAdmission = static fn (UserId $target, RefreshSessionId $session): SecurityContext => $requests->takeRevocation($request, $target, $session);
+
+        return new RevokeAdminSessionAction($this->fixture->admission, $entry->commands, new RevokeAdminSessionResponder());
     }
 }
