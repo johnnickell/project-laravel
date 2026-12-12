@@ -217,10 +217,15 @@ def main(root):
     parser.add_argument('--build-only', action='store_true')
     parser.add_argument('--retire', action='store_true', help='Also retire owned worktree volumes and image tags')
     parser.add_argument('--task', help='Actual TASK identity for an enrolled new worktree')
+    parser.add_argument('--mailpit-inbox', metavar='URL', help='Offer this checkout’s exact authorized HTTPS inbox')
+    parser.add_argument('--horizon-ui', metavar='URL', help='Offer main’s exact authorized HTTPS Horizon UI')
     parser.add_argument('--outcome')
     parser.add_argument('--published-oid')
     parser.add_argument('--pr')
     args, argv = parser.parse_known_args()
+    offer_tools = args.mailpit_inbox is not None or args.horizon_ui is not None
+    require(not offer_tools or (args.action == 'up' and not args.build_only),
+            'Browser tools can only be offered during full startup')
     if args.action == 'image-name':
         require(len(argv) == 1 and argv[0].replace('-', '').isalnum(), 'Expected one image role')
         print(selected(root, args.worktree)[2] + '-' + argv[0])
@@ -260,11 +265,21 @@ def main(root):
     safe, checkout, project, entry, isolated = selection
     guard(safe, checkout, project)
     if args.action == 'up':
+        from . import browser_tools
+
         require(not argv, 'Unexpected up arguments')
+        require(args.horizon_ui is None or not isolated, 'Horizon HTTPS is for main only')
         provider, registered = None, None
-        if configuration(root).get('https_preview'):
+        if configuration(checkout).get('https_preview'):
             from .ingress_client import ensure
             provider, registered = ensure(safe, checkout, args.task)
+        if offer_tools:
+            zone, hosts = browser_tools.names(registered, project, isolated,
+                                              configuration(checkout).get('https_tools', []),
+                                              args.mailpit_inbox, args.horizon_ui)
+            overlay = browser_tools.prepare(provider, safe, checkout, project, registered, zone, hosts)
+            env['FIGHT_LOCAL_APP_URL'] = 'https://' + hosts['app']
+            command += ['--file', str(overlay)]
         prepare = configuration(root).get('startup', [])
         for directory in configuration(root).get('directories', []):
             (checkout / directory).mkdir(parents=True, exist_ok=True)
@@ -279,9 +294,19 @@ def main(root):
             run(setup, checkout, env=env)
         if not args.build_only:
             run([*command, 'up', '--detach', '--no-build', '--wait', '--wait-timeout', '120'], checkout, env=env)
-            if registered is not None:
-                from .ingress_client import preview
-                preview(provider, safe, checkout)
+            if offer_tools:
+                # Validate the exact mounted configuration without advertising a route.
+                run([*command, 'run', '--rm', '--no-deps', '-e', 'FIGHT_LOCAL_INGRESS=0', 'https', '-t'], checkout, env=env)
+                existing = container_inventory(safe)
+                browser_tools.stop_gateway(existing, checkout, project, 'fight-https-preview')
+                browser_tools.stop_gateway(existing, checkout, project, 'fight-preview-relay')
+                run([*command, 'up', '--detach', '--no-build', '--no-deps', '--force-recreate', 'https'], checkout, env=env)
+                browser_tools.verify(checkout, hosts)
+            else:
+                browser_tools.stop_gateway(container_inventory(safe), checkout, project, 'https')
+                if registered is not None:
+                    from .ingress_client import preview
+                    preview(provider, safe, checkout)
             print('Compose ready: ' + project + '; inspect published ports with ./bin/runtime docker compose ps', flush=True)
     elif args.action == 'inspect':
         print(json.dumps({'checkout': str(checkout), 'project': project,

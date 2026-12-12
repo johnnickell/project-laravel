@@ -1,0 +1,1 @@
+* * * * * cd /app && /usr/local/bin/php scripts/artisan schedule:run --no-interaction >/tmp/invitation-schedule.log 2>&1

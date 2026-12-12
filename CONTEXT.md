@@ -20,6 +20,12 @@ bearer identity and fresh permission admission before protected inputs. [TICKET-
 records the Kernel proof. This slice does not issue tokens, implement persistent HMAC replay prevention or serve
 an account workspace.
 
+[TASK-00018](planning/tasks/00018-TASK.md) adds explicit first-admin invitation bootstrap. PostgreSQL commits
+invitation and delivery intent together. A reference-only Redis wakeup starts Horizon delivery; minute cron can
+recover the same generation. [Private HTTPS tools](docs/engineering/LOCAL_TOOLING.md#private-browser-tools)
+provide opt-in Mailpit for main and worktrees, and opt-in Horizon for main only. Independent QA verified the
+live routes and denied Horizon on the app host. This slice does not implement browser redemption or sign-in.
+
 Support receipts, lowest/latest certification lanes, complete-provider inventories, and upstream-only/meta-tests
 are retired. Product tests cover the homepage, application credential selection and rejection, transactions on
 the SQLite test connection, and the shared HTTP and non-HTTP session boundary. Exact coverage still includes all of `app/`;

@@ -74,7 +74,7 @@ Laravel middleware compatibility before execution. Symfony's earlier pack is beh
 <!-- planning:children -->
 | ID | Title | Status | Parent | Blocked by |
 | --- | --- | --- | --- | --- |
-| [TASK-00018](../tasks/00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | ready-for-agent | [TICKET-00015](00015-TICKET.md) | [TASK-00017](../tasks/00017-TASK.md) |
+| [TASK-00018](../tasks/00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | done | [TICKET-00015](00015-TICKET.md) | [TASK-00017](../tasks/00017-TASK.md) |
 | [TASK-00019](../tasks/00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | ready-for-agent | [TICKET-00015](00015-TICKET.md) | [TASK-00018](../tasks/00018-TASK.md) |
 | [TASK-00020](../tasks/00020-TASK.md) | Recover a Password and Manage Personal Sessions | ready-for-agent | [TICKET-00015](00015-TICKET.md) | [TASK-00019](../tasks/00019-TASK.md) |
 | [TASK-00021](../tasks/00021-TASK.md) | Provide Private API Documentation in the Workspace | ready-for-agent | [TICKET-00015](00015-TICKET.md) | [TASK-00020](../tasks/00020-TASK.md) |
@@ -82,5 +82,6 @@ Laravel middleware compatibility before execution. Symfony's earlier pack is beh
 
 ## Progress
 
-The maintainer approved TASK-00018 through TASK-00021 for invitation delivery, sign-in and workspace, personal
-account security, and private API documentation. No installation, implementation or acceptance evidence yet.
+[TASK-00018](../tasks/00018-TASK.md) covers the independently accepted operator bootstrap, durable invitation
+and recovery, and private HTTPS tools. This TICKET remains open: browser activation and sign-in, personal
+account security, and private API documentation belong to the remaining approved TASKs.

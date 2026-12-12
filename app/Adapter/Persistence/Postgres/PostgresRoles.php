@@ -48,9 +48,25 @@ final readonly class PostgresRoles implements RoleRepository
             ->get()->map(self::hydrate(...))->values()->all();
     }
 
-    public function add(Role $role): never
+    public function add(Role $role): void
     {
-        throw new LogicException('Operation is not supported by admin session authority.');
+        [$incarnation, $revision] = explode(':', $role->getRevision()->toString());
+        $id = $role->getId()->toString();
+        $this->connection->table('access_roles')->insert([
+            'id'          => $id,
+            'name'        => $role->getName()->toString(),
+            'managed'     => $role->isManaged(),
+            'incarnation' => $incarnation,
+            'revision'    => (int) $revision,
+            'created_at'  => StoredActivationGrant::timestamp($role->getCreatedAt()),
+            'updated_at'  => StoredActivationGrant::timestamp($role->getUpdatedAt())
+        ]);
+        foreach ($role->getPermissionIds() as $permission) {
+            $this->connection->table('access_role_permissions')->insert([
+                'role_id'       => $id,
+                'permission_id' => $permission->toString()
+            ]);
+        }
     }
 
     public function getAll(Pagination $pagination): never
@@ -58,9 +74,9 @@ final readonly class PostgresRoles implements RoleRepository
         throw new LogicException('Operation is not supported by admin session authority.');
     }
 
-    public function getManaged(): never
+    public function getManaged(): array
     {
-        throw new LogicException('Operation is not supported by admin session authority.');
+        return $this->records()->where('managed', true)->get()->map(self::hydrate(...))->values()->all();
     }
 
     public function getContainingPermission(PermissionId $id): never
@@ -78,14 +94,17 @@ final readonly class PostgresRoles implements RoleRepository
         throw new LogicException('Operation is not supported by admin session authority.');
     }
 
-    public function validateCurrent(Role $expected): never
+    public function validateCurrent(Role $expected): bool
     {
-        throw new LogicException('Operation is not supported by admin session authority.');
+        $row = $this->records()->where('r.id', $expected->getId()->toString())->lockForUpdate()->first();
+
+        return $row !== null && self::hydrate($row)->hasSameState($expected);
     }
 
-    public function replace(Role $expected, Role $replacement): never
+    public function replace(Role $expected, Role $replacement): bool
     {
-        throw new LogicException('Operation is not supported by admin session authority.');
+        // Initial bootstrap verifies existing definitions; it never edits installed policy.
+        return $expected->hasSameState($replacement) && $this->validateCurrent($expected);
     }
 
     public function remove(Role $role): never

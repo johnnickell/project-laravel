@@ -1,0 +1,8 @@
+server {
+    listen 8443 ssl;
+    server_name @HOST@;
+    if ($request !~ "^[^ ]+ /") { return 421; }
+    if ($http_host != "@HOST@") { return 421; }
+    if ($ssl_server_name != "@HOST@") { return 421; }
+@TOOL_GUARDS@    include /etc/fight-nginx/@ROLE@.inc;
+}

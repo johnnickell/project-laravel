@@ -37,13 +37,17 @@ This local workflow does not deploy or restart production.
 
 Use [local tooling](docs/engineering/LOCAL_TOOLING.md) for explicit main/worktree selection, dynamic loopback
 ports, cached gate evidence and guarded teardown. Inside a registered worktree start with
-`./bin/up --worktree "$PWD"`; inspect `./bin/runtime docker compose ps` for its port. Main retains port 18084.
+`./bin/up --worktree "$PWD"`; inspect `./bin/runtime docker compose ps` for its port. The ordinary main stack
+uses port 18084; opting into [private HTTPS tools](docs/engineering/LOCAL_TOOLING.md#private-browser-tools)
+replaces the direct app port for that startup.
 The wrapper selects Compose files/project itself; ambient project/file overrides do not redirect it. Build,
 test, coverage and Composer image tags use the selected checkout's project.
 
 Local PostgreSQL runs privately in each checkout and keeps development data across ordinary down/up. See
 [PostgreSQL setup and disposable integration data](docs/engineering/LOCAL_TOOLING.md#checkout-postgresql)
-for the explicit test connection, disposal, and deployment settings. Startup does not run migrations.
+for the explicit test connection, disposal, and deployment settings. Startup does not run migrations or
+invite anyone. To invite the first administrator explicitly, follow the [operator runbook](docs/engineering/FIRST_ADMIN_INVITATION.md).
+It explains durable recovery and private Mailpit capture. Browser activation is a separate slice.
 
 ## Disposable command lifecycle
 
