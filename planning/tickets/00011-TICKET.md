@@ -93,10 +93,13 @@ not authorize source or workflow changes.
 ## TASKs
 
 <!-- planning:children -->
-None.
+| ID | Title | Status | Parent | Blocked by |
+| --- | --- | --- | --- | --- |
+| [TASK-00028](../tasks/00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | ready-for-agent | [TICKET-00011](00011-TICKET.md) | — |
 <!-- /planning:children -->
 
 ## Progress
 
-Requirements accepted for TASK decomposition. No TASKs were created, no acceptance checkboxes are complete,
-and the current build and CI are unchanged.
+The maintainer approved [TASK-00028](../tasks/00028-TASK.md) as the complete implementation plan for this ticket.
+It owns the shared PHP checks and direct hosted invocation. [TASK-00029](../tasks/00029-TASK.md) will reuse it
+for the local Compose wrapper and lifecycle. No acceptance checkboxes are complete; the current build and CI are unchanged.
