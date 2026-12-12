@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import stat
 import subprocess
 import sys
@@ -13,7 +14,7 @@ from .resources import Hold, require, run, write_private
 from .runtime import configuration
 
 
-SCHEMA = 4
+SCHEMA = 5
 
 
 def digest(value):
@@ -97,6 +98,40 @@ def vite_dotenv(root):
     return inputs
 
 
+def tailwind_sources(root):
+    # Vite's CSS entry explicitly scans these globs even when Git ignores the files.
+    base = root / 'client/src/css'
+    sources = (
+        'vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php',
+        'storage/framework/views/*.php',
+    )
+    css = base / 'app.css'
+    require(base.resolve() == base and stat.S_ISREG(css.lstat().st_mode),
+            'Tailwind stylesheet cannot be qualified')
+    directives = re.findall(r'@(?:import|source|reference|plugin|config)\b[^;]*', css.read_text())
+    require(sorted(value.strip() for value in directives) == sorted([
+        "@import 'tailwindcss'", *(f"@source '../../../{source}'" for source in sources),
+    ]), 'Tailwind source declarations need updated cache proof')
+
+    inputs = {}
+    for source in sources:
+        relative = Path(source).parts
+        directory = root
+        for name in relative[:-1]:
+            directory /= name
+            try:
+                mode = directory.lstat().st_mode
+            except FileNotFoundError:
+                break  # The source glob has no matches until this directory exists.
+            require(stat.S_ISDIR(mode), 'Tailwind source directory cannot be qualified')
+        else:
+            for path in directory.iterdir():
+                if path.match(relative[-1]):
+                    require(stat.S_ISREG(path.lstat().st_mode), 'Tailwind source file cannot be qualified')
+                    inputs[path.relative_to(root).as_posix()] = tree(path)
+    return inputs
+
+
 def build_inputs(root, config):
     require((root / 'vendor/autoload.php').is_file() and (root / 'client/node_modules/.package-lock.json').is_file(),
             'Installed dependencies are missing')
@@ -116,6 +151,7 @@ def build_inputs(root, config):
         # The gate can load local dotenv settings; record only digests or absence in its private receipt.
         'dotenv': dotenv_digest,
         'vite_dotenv': vite_dotenv(root),
+        'tailwind_sources': tailwind_sources(root),
     }
 
 
@@ -154,7 +190,7 @@ def main(root):
                         and evidence['exit'] == 0 and evidence['verification_exit'] == 0,
                         'Invalid original receipt')
                 require(pointer['receipt_sha256'] == tree(receipt), 'Original receipt changed')
-                require(evidence['inputs'] == inputs, 'Source, installed dependencies or local dotenv changed')
+                require(evidence['inputs'] == inputs, 'Source, installed dependencies or local build inputs changed')
                 require(evidence['outputs'] == artifacts(root, config), 'Generated artifacts changed or missing')
                 require(evidence['log_sha256'] == tree(receipt.parent / 'build.log'), 'Original evidence changed')
                 require(inputs == build_inputs(root, config), 'Inputs changed during reuse checks')

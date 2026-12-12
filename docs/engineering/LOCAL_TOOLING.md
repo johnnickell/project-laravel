@@ -129,6 +129,14 @@ settings files that the production Vite build reads in `client/`: `.env`, `.env.
 `.env.production.local`. The verifier compares their presence and digests for reuse and again after a full gate
 before publishing reusable evidence. A client dotenv file that is not a readable regular file (for example,
 a symlink) disables reuse. The private receipt stores no dotenv values; do not publish the receipt or the values.
+
+Vite's `client/src/css/app.css` entry also tells Tailwind to scan Laravel's pagination templates in `vendor/`
+and compiled Blade views matching `storage/framework/views/*.php`. The verifier separately checks which
+files match both globs and their digests, before reuse and after a full gate. Adding, editing or removing an
+ignored compiled view can invalidate evidence without changing source identity; ignored Laravel logs are not
+Tailwind inputs. Aliased scan paths, non-regular matches or unrecognized input directives in this stylesheet
+disable reuse. Update the verifier when these declarations change rather than assuming Git alone covers them.
+
 Database contents, schema and identity, containers, runtime tools and inherited environment values are not queried
 for reuse. Missing, changed or unreadable required evidence cannot qualify a hit. Concurrent builds refuse the
 same checkout's lock.
@@ -141,8 +149,9 @@ Pest’s generated mutation-cache directory is a build output, so its first crea
 source fingerprint. Installed dependency code remains covered.
 A miss executes the entire existing gate and reports its reason and original exit. `--force` invalidates the
 pointer before fresh execution; failures never publish a success. Changing Pi roles or recreating runtime
-services does not invalidate an otherwise qualifying receipt. Version 4 adds the client dotenv checks to the
-separate input proof. Older receipts remain historical evidence but require one full build before reuse is available.
+services does not invalidate an otherwise qualifying receipt. Version 5 adds the explicit Tailwind scans to
+separate input proof, alongside the client dotenv checks introduced in version 4. Older receipts remain
+historical evidence but require one full build before reuse is available.
 Report fresh planning separately from the named original application receipt; a cache hit does not provide
 independent Review/QA acceptance or permit publication/merge by itself.
 
