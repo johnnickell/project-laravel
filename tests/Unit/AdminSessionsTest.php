@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Adapter\AccessControl\AdminRevocationSessions;
+use App\Adapter\Persistence\AdminRevocationSessions;
 use Closure;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;

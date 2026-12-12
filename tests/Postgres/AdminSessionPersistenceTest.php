@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Postgres;
 
-use App\Adapter\AccessControl\AdminSessions;
-use App\Adapter\AccessControl\Postgres\PostgresPermissions;
-use App\Adapter\AccessControl\Postgres\PostgresRefreshSessions;
-use App\Adapter\AccessControl\Postgres\PostgresRoles;
-use App\Adapter\AccessControl\Postgres\PostgresUsers;
+use App\Adapter\Persistence\Postgres\PostgresPermissions;
+use App\Adapter\Persistence\Postgres\PostgresRefreshSessions;
+use App\Adapter\Persistence\Postgres\PostgresRoles;
+use App\Adapter\Persistence\Postgres\PostgresUsers;
+use App\Adapter\Services\AdminSessions;
 use Database\Seeders\AdminSessionAuthoritySeeder;
 use DateInterval;
 use DateTimeImmutable;

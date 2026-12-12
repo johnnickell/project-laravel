@@ -28,9 +28,9 @@ flowchart TD
 
 | Steps | Source trace |
 | --- | --- |
-| 1–2 | [`routes/api.php`](../../routes/api.php) binds the actual routes. [`bootstrap/app.php`](../../bootstrap/app.php) orders admission before protected bindings. [`AdminSessionRequestAdmission::handle()`](../../app/Adapter/AccessControl/Http/AdminSessionRequestAdmission.php) checks the released middleware result and clears request scope on exit. |
-| 3 | [`AdminSessions`](../../app/Adapter/AccessControl/AdminSessions.php) consumes the active HTTP result once or calls fresh admission for a trusted non-HTTP invocation. [`AdminSessionAdmission`](../../app/Application/AccessControl/AdminSessionAdmission.php) owns the target policy. |
-| 4 | `AdminSessions` invokes the released handlers. [`FightServiceProvider`](../../app/Providers/FightServiceProvider.php) supplies the PostgreSQL repositories and Common transaction. [`ListAdminSessionsAction`](../../app/Adapter/AccessControl/Http/ListAdminSessionsAction.php) and [`RevokeAdminSessionsAction`](../../app/Adapter/AccessControl/Http/RevokeAdminSessionAction.php) return their named responders' results. |
+| 1–2 | [`routes/api.php`](../../routes/api.php) binds the actual routes. [`bootstrap/app.php`](../../bootstrap/app.php) orders admission before protected bindings. [`AdminSessionRequestAdmission::handle()`](../../app/Adapter/Http/Middleware/Api/V1/Users/Sessions/AdminSessionRequestAdmission.php) checks the released middleware result and clears request scope on exit. |
+| 3 | [`AdminSessions`](../../app/Adapter/Services/AdminSessions.php) consumes the active HTTP result once or calls fresh admission for a trusted non-HTTP invocation. [`AdminSessionAdmission`](../../app/Application/AccessControl/Admission/RefreshSession/AdminSessionAdmission.php) owns the target policy. |
+| 4 | `AdminSessions` invokes the released handlers. [`FightServiceProvider`](../../app/Providers/FightServiceProvider.php) supplies the PostgreSQL repositories and Common transaction. [`ListAdminSessionsAction`](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/ListAdminSessionsAction.php) and [`RevokeAdminSessionAction`](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/RevokeAdminSessionAction.php) return their named responders' results. |
 
 The source trace omits transport configuration and intermediate failure mapping. If publication fails after
 commit, return a safe server error and reconcile with a newly authorized read; do not replay the revoke blindly.
@@ -58,15 +58,15 @@ flowchart TD
     pub -->|Publication fails| durable["Revocation and audit remain committed"]
 ```
 
-Current source: [`AdminSessions`](../../app/Adapter/AccessControl/AdminSessions.php) selects the package handlers
+Current source: [`AdminSessions`](../../app/Adapter/Services/AdminSessions.php) selects the package handlers
 and forwards the committed success event. [`FightServiceProvider`](../../app/Providers/FightServiceProvider.php)
 selects one connection for the repositories and Common transaction. The
-[`PostgresRefreshSessions`](../../app/Adapter/AccessControl/Postgres/PostgresRefreshSessions.php) and
-[`PostgresAudit`](../../app/Adapter/AccessControl/Postgres/PostgresAudit.php) adapters own the query, conditional
+[`PostgresRefreshSessions`](../../app/Adapter/Persistence/Postgres/PostgresRefreshSessions.php) and
+[`PostgresAudit`](../../app/Adapter/Persistence/Postgres/PostgresAudit.php) adapters own the query, conditional
 update and restricted append. The view omits HTTP, deployment, database logging settings and external delivery.
 
 Revocation never checks the grant twice. The trusted entry passes the package's typed reason to the handler
-without HTTP input validation. The [revoke Action](../../app/Adapter/AccessControl/Http/RevokeAdminSessionAction.php)
+without HTTP input validation. The [revoke Action](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/RevokeAdminSessionAction.php)
 declares HTTP reason validation before `handle()`, including NUL (U+0000) rejection.
 
 Inside the transaction, the handler verifies the actual owner and session eligibility. Only the expected ID,

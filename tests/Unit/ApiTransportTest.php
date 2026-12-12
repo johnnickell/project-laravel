@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Adapter\AccessControl\Http\ApiFailurePresentation;
-use App\Adapter\AccessControl\Http\ApiTransport;
-use App\Adapter\AccessControl\Http\RedactedHttpDiagnostics;
-use App\Adapter\AccessControl\Http\SystemClock;
+use App\Adapter\Clock\SystemClock;
+use App\Adapter\Http\Error\ApiFailurePresentation;
+use App\Adapter\Http\Error\RedactedHttpDiagnostics;
+use App\Adapter\Http\Middleware\Api\V1\ApiTransport;
 use DateTimeImmutable;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Illuminate\Config\Repository;

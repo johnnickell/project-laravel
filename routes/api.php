@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use App\Adapter\AccessControl\Http\AdminSessionRequestAdmission;
-use App\Adapter\AccessControl\Http\BearerAuthentication;
-use App\Adapter\AccessControl\Http\ListAdminSessionsAction;
-use App\Adapter\AccessControl\Http\RevokeAdminSessionAction;
-use App\Application\AccessControl\AdminSessionAdmission;
+use App\Adapter\Http\Action\Api\V1\Users\Sessions\ListAdminSessionsAction;
+use App\Adapter\Http\Action\Api\V1\Users\Sessions\RevokeAdminSessionAction;
+use App\Adapter\Http\Authentication\Api\V1\BearerAuthentication;
+use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\AdminSessionRequestAdmission;
+use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
 use Fight\AccessControl\Application\AccessControl\Authorization\Admission\RequestAuthority;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;

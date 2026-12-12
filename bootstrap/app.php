@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use App\Adapter\AccessControl\Http\AdminSessionRequestAdmission;
-use App\Adapter\AccessControl\Http\ApiTransport;
-use App\Adapter\AccessControl\Http\ValidateRevocationReason;
+use App\Adapter\Http\Middleware\Api\V1\ApiTransport;
+use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\AdminSessionRequestAdmission;
+use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\ValidateRevocationReason;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\LoadConfiguration;
 use Illuminate\Foundation\Configuration\Exceptions;
