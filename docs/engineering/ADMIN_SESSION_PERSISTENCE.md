@@ -6,17 +6,23 @@ Users, sessions or Agents.
 
 ### Protected request flow
 
-This view describes [TASK-00032](../../planning/tasks/00032-TASK.md) in the same source revision as this file.
-Arrows describe runtime calls, not static dependencies. The request ends through the existing safe JSend
-response; a trusted in-process caller receives the package result or exception instead.
+Existing HTTP implementation for [TASK-00032](../../planning/tasks/00032-TASK.md) at
+`82bf4356e8412703343bf266512937840b2b3063`. Solid arrows advance the request or show downstream work;
+dotted arrows show the admission service call and return, not pipeline steps. The trace is from source and
+omits response rendering: HTTP uses the existing safe JSend response, while trusted in-process callers
+receive the package result or exception.
 
 ```mermaid
 flowchart TD
-    route["GET or DELETE serving route"] -->|1. Authenticate and admit| middleware["AdminSessionRequestAdmission and package PermissionMiddleware"]
-    middleware -->|Refused| deny["Safe failure before protected binding or validation"]
-    middleware -->|2. Bind and validate| input["ValidateAdminSessionInput"]
-    input -->|3. Check target and revoke ownership| target["AdminSessionAdmission"]
-    target -->|Checked message and admitted actor| action["Named Laravel action"]
+    route["GET or DELETE session route"] -->|1. Verify identity and the action grant| middleware["AdminSessionRequestAdmission via AccessControl PermissionMiddleware"]
+    middleware -->|Refused| deny["Safe failure before binding or protected validation"]
+    middleware -->|2. Record admission and call next| binding["Laravel SubstituteBindings"]
+    binding -->|2a. DELETE| reason["ValidateRevocationReason: validate and store the reason"]
+    binding -->|2b. GET| input["ValidateAdminSessionInput: map input and consume matching admission"]
+    reason -->|2c. Valid reason: call next| input
+    input -.->|3a. Check admitted operation, target and revoke ownership| target["AdminSessionAdmission"]
+    target -.->|3b. Return list identity or revoke command| input
+    input -->|3c. Attach message and call next inside operation scope| action["Laravel list or revoke action"]
     action -->|4a. Fetch through QueryBus| query["AccessControl ListActiveSessionsHandler"]
     action -->|4b. Execute through CommandBus| command["AccessControl RevokeSessionHandler"]
     query -->|5a. Fetch owner-scoped page and total| database[("Eloquent on PostgreSQL")]
@@ -27,8 +33,9 @@ flowchart TD
 
 | Steps | Source trace |
 | --- | --- |
-| 1–2 | [The API routes](../../routes/api.php) bind both actions. The actions declare their permissions and middleware. [Bootstrap](../../bootstrap/app.php) orders [admission](../../app/Adapter/Http/Middleware/Api/V1/Users/Sessions/AdminSessionRequestAdmission.php) before binding and protected input validation. |
-| 3 | [Input middleware](../../app/Adapter/Http/Middleware/Api/V1/Users/Sessions/ValidateAdminSessionInput.php) consumes the matching request admission and prepares the package message. [The shared admission policy](../../app/Application/AccessControl/Admission/RefreshSession/AdminSessionAdmission.php) rejects self-management and checks the route owner before revoke dispatch. Trusted callers use the same policy with their actual authentication provider. |
+| 1–2 | [The API routes](../../routes/api.php) register both actions. `AdminSessionRequestAdmission::handle()` delegates identity and the action's declared grant to AccessControl `PermissionMiddleware`. On success, [the Laravel admission middleware](../../app/Adapter/Http/Middleware/Api/V1/Users/Sessions/AdminSessionRequestAdmission.php) saves the context for the matched request and calls `$next($request)`. [Bootstrap](../../bootstrap/app.php) puts admission before `SubstituteBindings`. |
+| 2a–2c | After binding, DELETE runs [`ValidateRevocationReason::handle()`](../../app/Adapter/Http/Middleware/Api/V1/Users/Sessions/ValidateRevocationReason.php), which validates and attaches the typed reason, then calls `$next($request)`. GET skips that middleware. Both proceed to `ValidateAdminSessionInput`. |
+| 3a–3c | [`ValidateAdminSessionInput::handle()`](../../app/Adapter/Http/Middleware/Api/V1/Users/Sessions/ValidateAdminSessionInput.php) maps route IDs and list pagination and consumes the matching admission. It calls [`AdminSessionAdmission`](../../app/Application/AccessControl/Admission/RefreshSession/AdminSessionAdmission.php) to check the admitted operation and target, reject self-management, and on revoke confirm the session belongs to that target. The service returns list identity or a revoke command to the input middleware. The middleware attaches the package message and calls `$next($request)` inside `AdmittedSessionOperation::run()`, so Laravel invokes the action. Trusted callers use the same admission policy with fresh authority from their authentication provider. |
 | 4 | [List](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/ListAdminSessionsAction.php) calls `QueryBus`; [revoke](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/RevokeAdminSessionAction.php) calls `CommandBus`. [Composition](../../app/Adapter/Providers/FirstAdminServiceProvider.php) routes both directly to the published handlers. [The operation scope](../../app/Application/AccessControl/Admission/RefreshSession/AdmittedSessionOperation.php) exposes the admitted actor to the package handler's authorization port without rerunning entry admission. |
 | 5–6 | [The Eloquent session repository](../../app/Adapter/Persistence/Repository/EloquentRefreshSessionRepository.php) returns domain snapshots and replaces only the exact revocation successor. [The restricted audit repository](../../app/Adapter/Persistence/Repository/PostgresAuditEvidenceRepository.php) writes on the owning transaction. The package handler dispatches its events directly. |
 
