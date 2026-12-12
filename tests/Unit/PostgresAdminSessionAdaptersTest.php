@@ -21,6 +21,7 @@ use Fight\AccessControl\Domain\AccessControl\Audit\AuditSubject;
 use Fight\AccessControl\Domain\AccessControl\Permission\Permission;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
+use Fight\AccessControl\Domain\AccessControl\Permission\PermissionTier;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
@@ -29,6 +30,7 @@ use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
+use Fight\AccessControl\Domain\AccessControl\User\Exception\DuplicateEmailException;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
@@ -129,6 +131,153 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         self::assertTrue($permission->isManaged());
         self::assertSame('123456', $permission->getUpdatedAt()->format('u'));
         self::assertNull($repo->getByName(PermissionName::fromString('MISSING')));
+    }
+
+    public function test_bootstrap_inserts_only_the_pending_user_and_refuses_duplicate_authority(): void
+    {
+        $user = User::invite(UserId::generate(), EmailAddress::fromString('bootstrap@example.test'), new DateTimeImmutable(self::INSTANT));
+        $db = $this->getMockBuilder(PostgresConnection::class)->setConstructorArgs([null])
+            ->onlyMethods(['affectingStatement', 'transactionLevel'])->getMock();
+        $db->method('transactionLevel')->willReturn(1);
+        $writes = 0;
+        $db->expects(self::exactly(2))->method('affectingStatement')->willReturnCallback(static function (string $sql, array $values) use ($user, &$writes): int {
+            self::assertStringContainsString('on conflict do nothing', $sql);
+            self::assertContains($user->getId()->toString(), $values);
+            self::assertContains('pending_activation', $values);
+
+            return $writes++ === 0 ? 1 : 0;
+        });
+        $repo = new PostgresUsers($db);
+        $repo->add($user);
+        $this->expectException(DuplicateEmailException::class);
+        $repo->add($user);
+    }
+
+    public function test_user_write_refuses_an_ambient_transaction_free_operation_or_embedded_role(): void
+    {
+        $now = new DateTimeImmutable(self::INSTANT);
+        $user = User::invite(UserId::generate(), EmailAddress::fromString('bootstrap@example.test'), $now);
+        $db = $this->getMockBuilder(PostgresConnection::class)->setConstructorArgs([null])->onlyMethods(['affectingStatement', 'transactionLevel'])->getMock();
+        $db->method('transactionLevel')->willReturnOnConsecutiveCalls(0, 1);
+        $db->expects(self::never())->method('affectingStatement');
+        $repo = new PostgresUsers($db);
+        try {
+            $repo->add($user);
+            self::fail('Write escaped the package transaction.');
+        } catch (LogicException $error) {
+            self::assertStringContainsString('require a transaction', $error->getMessage());
+        }
+        $user->assignRole(RoleId::generate(), $now);
+        $this->expectExceptionMessage('without roles');
+        $repo->add($user);
+    }
+
+    public function test_assignment_fences_the_current_user_snapshot_and_every_role_reference(): void
+    {
+        $id = UserId::generate();
+        $role = RoleId::generate();
+        $at = new DateTimeImmutable(self::INSTANT);
+        $email = EmailAddress::fromString('user@example.test');
+        $user = User::invite($id, $email, $at);
+        $successor = clone $user;
+        $successor->assignRole($role, $at->modify('+1 second'));
+        $row = (object) [
+            'id'                                => $id->toString(),
+            'email'                             => $email->toString(),
+            'state'                             => 'pending_activation',
+            'created_at'                        => self::INSTANT,
+            'updated_at'                        => self::INSTANT,
+            'password_hash'                     => null,
+            'pending_email'                     => null,
+            'authentication_version'            => 1,
+            'authentication_authority_revision' => 0,
+            'role_ids'                          => '[]',
+            'authorization_assignment_revision' => 0,
+            'email_change_reservation_revision' => 0,
+            'canonical_email_revision'          => 0
+        ];
+        $db = $this->getMockBuilder(PostgresConnection::class)->setConstructorArgs([null])
+            ->onlyMethods(['select', 'update', 'insert', 'transactionLevel'])->getMock();
+        $db->method('transactionLevel')->willReturn(1);
+        $available = false;
+        $db->method('select')->willReturnCallback(static function (string $sql, array $bindings) use ($row, $role, &$available): array {
+            if (str_contains($sql, '"access_roles"')) {
+                self::assertStringContainsString('for share', $sql);
+                self::assertSame([$role->toString()], $bindings);
+
+                return $available ? [(object) ['id' => $role->toString()]] : [];
+            }
+            if (str_contains($sql, 'exists')) {
+                self::assertSame([$role->toString()], $bindings);
+
+                return [(object) ['exists' => $available]];
+            }
+            self::assertSame([$row->id], $bindings);
+
+            return [$row];
+        });
+        $db->expects(self::once())->method('update')->willReturn(1);
+        $db->expects(self::once())->method('insert')->with(self::stringContains('"access_user_roles"'), [$id->toString(), $role->toString()])->willReturn(true);
+        $repo = new PostgresUsers($db);
+        $stale = User::invite($id, $email, $at->modify('-1 second'));
+
+        self::assertFalse($repo->hasRoleAssignment($role));
+        self::assertFalse($repo->replaceRoleAssignments($stale, $successor));
+        self::assertFalse($repo->replaceRoleAssignments($user, $user));
+        $differentUser = User::invite($id, EmailAddress::fromString('different@example.test'), $at);
+        $differentUser->assignRole($role, $at->modify('+1 second'));
+        self::assertFalse($repo->replaceRoleAssignments($user, $differentUser));
+        self::assertFalse($repo->replaceRoleAssignments($user, $successor));
+        $available = true;
+        self::assertTrue($repo->replaceRoleAssignments($user, $successor));
+    }
+
+    public function test_bootstrap_policy_fences_and_verifies_existing_definitions_without_rewriting_them(): void
+    {
+        $now = new DateTimeImmutable(self::INSTANT);
+        $permission = Permission::defineManaged(PermissionId::generate(), PermissionName::fromString('READ_SESSIONS'), PermissionTier::SUPER_ADMIN_ONLY, $now);
+        $role = Role::defineManaged(RoleId::generate(), RoleName::fromString(Role::SUPER_ADMIN_NAME), [$permission->getId()], $now);
+        [$incarnation, $revision] = explode(':', $role->getRevision()->toString());
+        $permissionRow = (object) [
+            'id'         => $permission->getId()->toString(),
+            'name'       => 'READ_SESSIONS',
+            'tier'       => 'SUPER_ADMIN_ONLY',
+            'managed'    => true,
+            'created_at' => self::INSTANT,
+            'updated_at' => self::INSTANT
+        ];
+        $roleRow = (object) [
+            'id'             => $role->getId()->toString(),
+            'name'           => Role::SUPER_ADMIN_NAME,
+            'managed'        => true,
+            'incarnation'    => $incarnation,
+            'revision'       => (int) $revision,
+            'permission_ids' => json_encode([$permissionRow->id], JSON_THROW_ON_ERROR),
+            'created_at'     => self::INSTANT,
+            'updated_at'     => self::INSTANT
+        ];
+        $db = $this->getMockBuilder(PostgresConnection::class)->setConstructorArgs([null])
+            ->onlyMethods(['select', 'insert', 'update'])->getMock();
+        $db->method('select')->willReturnCallback(static function (string $sql, array $bindings) use ($permissionRow, $roleRow): array {
+            if (str_contains($sql, '"id" =')) {
+                self::assertStringContainsString('for update', $sql);
+            } else {
+                self::assertSame([true], $bindings);
+            }
+
+            return [str_contains($sql, '"access_permissions"') ? $permissionRow : $roleRow];
+        });
+        $db->expects(self::exactly(3))->method('insert')->willReturn(true);
+        $db->expects(self::never())->method('update');
+        $roles = new PostgresRoles($db);
+        $permissions = new PostgresPermissions($db);
+        $permissions->add($permission);
+        $roles->add($role);
+
+        self::assertTrue($roles->replace($role, $roles->getManaged()[0]));
+        self::assertTrue($permissions->replace($permission, $permissions->getManaged()[0]));
+        $renamed = $permission->reconcileManaged(PermissionName::fromString('OTHER'), $permission->getTier(), $now->modify('+1 second'));
+        self::assertFalse($permissions->replace($permission, $renamed));
     }
 
     public function test_session_reads_scope_credentials_and_an_empty_page_retains_its_total(): void
@@ -260,38 +409,27 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         $permission = Permission::define(PermissionId::generate(), PermissionName::fromString('FIXTURE'), $at);
         $refused = [
             PostgresUsers::class           => [
-                'hasRoleAssignment'                                  => [$role->getId()],
                 'validateRecoveryAuthority'                          => [$user],
                 'replaceAuthenticationAuthority'                     => [$user, $user],
                 'replaceAuthenticationAuthorityAndAddRefreshSession' => [$user, $user, self::session()],
-                'validateRoleAssignmentReference'                    => [$role->getId()],
-                'replaceRoleAssignments'                             => [$user, $user],
                 'replaceEmailChangeReservation'                      => [$user, $user],
                 'replaceEmailChangeConfirmation'                     => [$user, $user],
                 'replacePendingInvitationEmail'                      => [$user, $user],
                 'replacePendingRegistration'                         => [$user, $user],
                 'replaceLifecycleState'                              => [$user, $user],
                 'getAll'                                             => [$page],
-                'add'                                                => [$user],
                 'addWithRoleAssignments'                             => [$user, [$role]]
             ],
             PostgresRoles::class           => [
-                'add'                           => [$role],
                 'getAll'                        => [$page],
-                'getManaged'                    => [],
                 'getContainingPermission'       => [$permission->getId()],
                 'validatePermissionReference'   => [$permission->getId()],
                 'validateCustomPermissionGrant' => [$permission],
-                'validateCurrent'               => [$role],
-                'replace'                       => [$role, $role],
                 'remove'                        => [$role]
             ],
             PostgresPermissions::class     => [
-                'add'                 => [$permission],
                 'getAll'              => [$page],
-                'getManaged'          => [],
                 'hasFeatureReference' => [$permission->getId()],
-                'replace'             => [$permission, $permission],
                 'remove'              => [$permission]
             ],
             PostgresRefreshSessions::class => ['getAllActiveByUserId' => [$user->getId(), $at]]

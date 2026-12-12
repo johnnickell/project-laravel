@@ -1,0 +1,178 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit;
+
+use App\Adapter\Persistence\Postgres\PostgresActivationGrants;
+use App\Adapter\Persistence\Postgres\StoredActivationGrant;
+use DateTimeImmutable;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationCredential;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryClaimToken;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryFailure;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Domain\Value\Internet\EmailAddress;
+use Illuminate\Database\PostgresConnection;
+use LogicException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class PostgresActivationGrantsTest extends TestCase
+{
+    public function test_insert_refuses_to_write_outside_the_package_transaction(): void
+    {
+        $db = new PostgresConnection(null);
+        $this->expectException(LogicException::class);
+
+        new PostgresActivationGrants($db)->add(self::issued());
+    }
+
+    public function test_first_generation_is_unique_and_successor_operations_are_not_enabled(): void
+    {
+        $db = $this->getMockBuilder(PostgresConnection::class)->setConstructorArgs([null])->onlyMethods(['affectingStatement', 'transactionLevel'])->getMock();
+        $db->method('transactionLevel')->willReturn(1);
+        $db->expects(self::exactly(2))->method('affectingStatement')->with(self::stringContains('on conflict do nothing'), self::isArray())->willReturnOnConsecutiveCalls(1, 0);
+        $repo = new PostgresActivationGrants($db);
+        $grant = self::issued();
+        self::assertTrue($repo->add($grant));
+        self::assertFalse($repo->add($grant));
+        foreach (['replaceWithSuccessor' => [$grant, $grant, $grant], 'addSuccessor' => [$grant]] as $method => $parameters) {
+            try {
+                $repo->$method(...$parameters);
+                self::fail('An unsupported successor was accepted.');
+            } catch (LogicException $error) {
+                self::assertStringContainsString('outside first-admin bootstrap', $error->getMessage());
+            }
+        }
+    }
+
+    public function test_replacing_an_unpersisted_generation_cannot_create_work(): void
+    {
+        $db = $this->getMockBuilder(PostgresConnection::class)->setConstructorArgs([null])->onlyMethods(['select', 'update', 'transactionLevel'])->getMock();
+        $db->method('transactionLevel')->willReturn(1);
+        $db->method('select')->willReturn([]);
+        $db->expects(self::never())->method('update');
+        $grant = self::issued();
+
+        self::assertFalse(new PostgresActivationGrants($db)->replace($grant, $grant));
+    }
+
+    public function test_replacement_rejects_a_fabricated_early_claim(): void
+    {
+        $grant = self::issued();
+        $now = self::now();
+        $claimed = $grant->claimDelivery(CredentialDeliveryClaimToken::generate(), $now, $now->modify('+5 minutes'));
+        $row = (object) StoredActivationGrant::fields($claimed);
+        $data = json_decode($row->state, true, flags: JSON_THROW_ON_ERROR);
+        $data['delivery']['claimed'] = $now->modify('-1 second')->format(DATE_ATOM);
+        $row->state = json_encode($data, JSON_THROW_ON_ERROR);
+        $db = $this->updateConnection($grant);
+        $db->expects(self::never())->method('update');
+
+        self::assertFalse(new PostgresActivationGrants($db)->replace($grant, StoredActivationGrant::hydrate($row)));
+        $fresh = $this->updateConnection($grant);
+        $fresh->expects(self::never())->method('update');
+        self::assertFalse(new PostgresActivationGrants($fresh)->replace($grant, $grant));
+    }
+
+    public function test_selects_only_exact_due_or_expired_rows_and_exposes_safe_discovery(): void
+    {
+        $grant = self::issued();
+        $id = $grant->getDelivery()->getId()->toString();
+        $user = $grant->getUserId()->toString();
+        $db = $this->getMockBuilder(PostgresConnection::class)->setConstructorArgs([null])->onlyMethods(['select'])->getMock();
+        $db->expects(self::exactly(5))->method('select')->willReturnCallback(static function (string $sql, array $bindings) use ($grant, $id, $user): array {
+            if (str_contains($sql, 'order by')) {
+                self::assertStringContainsString('"recoverable" = ?', $sql);
+                self::assertStringContainsString('"expires_at"', $sql);
+                self::assertStringContainsString('"delivery_id" asc limit 1', $sql);
+                self::assertSame(true, $bindings[0]);
+            } elseif (! in_array($bindings[0], [$grant->getId()->toString(), $user, $id], true)) {
+                self::fail('Lookup omitted the exact generation or owner.');
+            }
+
+            return [(object) StoredActivationGrant::fields($grant)];
+        });
+        $repo = new PostgresActivationGrants($db);
+        $due = $repo->findDue(self::now(), 1)[0]->toArray();
+        $expired = $repo->findExpired($grant->getExpiresAt(), 1)[0]->toArray();
+        self::assertSame($id, $due['delivery_id']);
+        self::assertSame($id, $expired['delivery_id']);
+        self::assertArrayNotHasKey('material', $due);
+        self::assertArrayNotHasKey('material', $expired);
+        self::assertSame($grant->getId()->toString(), $repo->getById($grant->getId())->getId()->toString());
+        self::assertSame($id, $repo->getByDeliveryId($grant->getDelivery()->getId())->getDelivery()->getId()->toString());
+        self::assertSame($user, $repo->getLatestByUserId($grant->getUserId())->getUserId()->toString());
+    }
+
+    public function test_stale_claim_cannot_overwrite_a_successor_even_when_identifiers_match(): void
+    {
+        $initial = self::issued();
+        $at = self::now()->modify('+1 second');
+        $stored = $initial->claimDelivery(CredentialDeliveryClaimToken::generate(), $at, $at->modify('+5 minutes'));
+        $db = $this->updateConnection($stored);
+        $db->expects(self::never())->method('update');
+
+        self::assertFalse(new PostgresActivationGrants($db)->replace($initial, $stored));
+    }
+
+    #[DataProvider('transitions')]
+    public function test_exact_delivery_transitions_reach_the_guarded_write(ActivationGrant $expected, ActivationGrant $next): void
+    {
+        $db = $this->updateConnection($expected);
+        $db->expects(self::once())->method('update')->willReturn(1);
+
+        self::assertTrue(new PostgresActivationGrants($db)->replace($expected, $next));
+    }
+
+    public static function transitions(): iterable
+    {
+        $initial = self::issued();
+        $token = CredentialDeliveryClaimToken::generate();
+        $at = self::now()->modify('+1 second');
+        $claimed = $initial->claimDelivery($token, $at, $at->modify('+5 minutes'));
+        $outcome = $at->modify('+1 second');
+        yield 'claim' => [$initial, $claimed];
+        yield 'successful' => [$claimed, $claimed->confirmDelivery($token, $outcome)];
+        yield 'transient provider failure' => [$claimed, $claimed->failDelivery($token, $outcome, CredentialDeliveryFailure::RETRYABLE_PROVIDER)];
+        yield 'permanent failure' => [$claimed, $claimed->failDeliveryPermanently($token, $outcome)];
+        yield 'expiry without an earlier attempt' => [$initial, $initial->expireDeliveryAt($initial->getExpiresAt())];
+    }
+
+    private function updateConnection(ActivationGrant $stored): PostgresConnection
+    {
+        $db = $this->getMockBuilder(PostgresConnection::class)->setConstructorArgs([null])
+            ->onlyMethods(['select', 'update', 'transactionLevel'])->getMock();
+        $db->method('transactionLevel')->willReturn(1);
+        $db->expects(self::once())->method('select')->willReturnCallback(static function (string $sql, array $bindings) use ($stored): array {
+            self::assertStringContainsString('for update', $sql);
+            self::assertSame([$stored->getUserId()->toString()], $bindings);
+
+            return [(object) StoredActivationGrant::fields($stored)];
+        });
+
+        return $db;
+    }
+
+    private static function issued(): ActivationGrant
+    {
+        $at = self::now();
+
+        return ActivationGrant::issue(
+            ActivationOrigin::PRIVATE_INVITATION,
+            UserId::generate(),
+            ActivationCredential::fromString('only-test-material'),
+            $at,
+            $at->modify('+7 days'),
+            EmailAddress::fromString('unit@example.test'),
+            'synthetic-ciphertext'
+        );
+    }
+
+    private static function now(): DateTimeImmutable
+    {
+        return new DateTimeImmutable('2026-12-10T15:00:00.456789Z');
+    }
+}

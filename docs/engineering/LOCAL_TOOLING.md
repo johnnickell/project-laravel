@@ -41,6 +41,9 @@ service is `api`. Composer/quality commands retain the local project's dependenc
 Main and worktrees have separate images, networks, source mounts and generated output. The native Git common
 directory is mounted read-only so linked-worktree locators function without a metadata copy.
 
+For the checkout-private Redis, Horizon, cron and Mailpit services, see [first administrator setup and
+invitation delivery](FIRST_ADMIN_INVITATION.md). Starting these services does not create a user or send a new invitation.
+
 ## Checkout PostgreSQL
 
 `./bin/up` prepares the local PostgreSQL service and waits for it before starting the API. It does not run

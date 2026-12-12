@@ -7,6 +7,7 @@ use Illuminate\Foundation\Application;
 use Symfony\Component\Console\Input\ArgvInput;
 
 define('LARAVEL_START', microtime(true));
+define('ARTISAN_BINARY', 'scripts/artisan');
 
 $root = dirname(__DIR__);
 

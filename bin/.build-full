@@ -21,9 +21,13 @@ mkdir -p \
 
 services=$(./bin/runtime docker compose config --services)
 if [ "$(printf '%s\n' "$services" | LC_ALL=C sort)" != "api
+cron
+horizon
+mailpit
 postgres
+redis
 server" ]; then
-    echo "Compose must enable exactly api, postgres and server by default." >&2
+    echo "Compose must enable exactly api, cron, horizon, mailpit, postgres, redis and server by default." >&2
     exit 1
 fi
 

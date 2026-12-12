@@ -44,9 +44,9 @@ final readonly class PostgresPermissions implements PermissionRepository
             ->get()->map(self::hydrate(...))->values()->all();
     }
 
-    public function add(Permission $permission): never
+    public function add(Permission $permission): void
     {
-        throw new LogicException('Operation is not supported by admin session authority.');
+        $this->connection->table('access_permissions')->insert(self::fields($permission));
     }
 
     public function getAll(Pagination $pagination): never
@@ -54,9 +54,10 @@ final readonly class PostgresPermissions implements PermissionRepository
         throw new LogicException('Operation is not supported by admin session authority.');
     }
 
-    public function getManaged(): never
+    public function getManaged(): array
     {
-        throw new LogicException('Operation is not supported by admin session authority.');
+        return $this->connection->table('access_permissions')->useWritePdo()->where('managed', true)
+            ->get()->map(self::hydrate(...))->values()->all();
     }
 
     public function hasFeatureReference(PermissionId $id): never
@@ -64,14 +65,32 @@ final readonly class PostgresPermissions implements PermissionRepository
         throw new LogicException('Operation is not supported by admin session authority.');
     }
 
-    public function replace(Permission $expected, Permission $replacement): never
+    public function replace(Permission $expected, Permission $replacement): bool
     {
-        throw new LogicException('Operation is not supported by admin session authority.');
+        $row = $this->connection->table('access_permissions')->where('id', $expected->getId()->toString())
+            ->lockForUpdate()->first();
+
+        // Initial bootstrap verifies existing definitions; it never edits installed policy.
+        return $row !== null && self::fields(self::hydrate($row)) === self::fields($expected)
+            && self::fields($expected) === self::fields($replacement);
     }
 
     public function remove(Permission $permission): never
     {
         throw new LogicException('Operation is not supported by admin session authority.');
+    }
+
+    /** @return array<string, string|bool|null> */
+    private static function fields(Permission $permission): array
+    {
+        return [
+            'id'         => $permission->getId()->toString(),
+            'name'       => $permission->getName()->toString(),
+            'tier'       => $permission->getTier()->value,
+            'managed'    => $permission->isManaged(),
+            'created_at' => StoredActivationGrant::timestamp($permission->getCreatedAt()),
+            'updated_at' => StoredActivationGrant::timestamp($permission->getUpdatedAt())
+        ];
     }
 
     private static function hydrate(stdClass $row): Permission

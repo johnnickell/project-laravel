@@ -30,7 +30,7 @@ RUN apt-get update \
         rsync \
         sqlite3 \
         unzip \
-    && docker-php-ext-install pdo_pgsql \
+    && docker-php-ext-install pdo_pgsql pcntl \
     && pecl install pcov \
     && docker-php-ext-enable pcov \
     && apt-get purge --auto-remove --yes $PHPIZE_DEPS libpq-dev \

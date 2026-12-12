@@ -8,9 +8,11 @@ use App\Adapter\Models\UserRecord;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
 use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
+use Fight\AccessControl\Domain\AccessControl\User\Exception\DuplicateEmailException;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
+use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Domain\Repository\Pagination;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use Illuminate\Database\Connection;
@@ -32,9 +34,9 @@ final readonly class PostgresUsers implements UserRepository
         return $this->find('canonical_email', $email->canonical());
     }
 
-    public function hasRoleAssignment(RoleId $roleId): never
+    public function hasRoleAssignment(RoleId $roleId): bool
     {
-        throw new LogicException('Operation is not supported by admin session authority.');
+        return $this->connection->table('access_user_roles')->useWritePdo()->where('role_id', $roleId->toString())->exists();
     }
 
     public function validateRecoveryAuthority(User $expected): never
@@ -52,14 +54,45 @@ final readonly class PostgresUsers implements UserRepository
         throw new LogicException('Operation is not supported by admin session authority.');
     }
 
-    public function validateRoleAssignmentReference(RoleId $roleId): never
+    public function validateRoleAssignmentReference(RoleId $roleId): bool
     {
-        throw new LogicException('Operation is not supported by admin session authority.');
+        $this->requireTransaction();
+
+        return $this->connection->table('access_roles')->where('id', $roleId->toString())->sharedLock()->first(['id']) !== null;
     }
 
-    public function replaceRoleAssignments(User $expected, User $replacement): never
+    public function replaceRoleAssignments(User $expected, User $replacement): bool
     {
-        throw new LogicException('Operation is not supported by admin session authority.');
+        $this->requireTransaction();
+        $id = $expected->getId()->toString();
+        $row = $this->connection->table('access_users')->where('id', $id);
+        $row->lockForUpdate()->first(['id']);
+        $stored = $this->getById($expected->getId());
+        if ($stored === null || self::fields($stored) !== self::fields($expected) || self::roles($stored) !== self::roles($expected)) {
+            return false;
+        }
+        $roles = $replacement->getRoleIds();
+        $added = array_diff(self::roles($replacement), self::roles($stored));
+        if (count($added) !== 1 || count($roles) !== count($stored->getRoleIds()) + 1) {
+            return false;
+        }
+        $next = clone $stored;
+        $newRole = RoleId::fromString(reset($added));
+        if (! $next->assignRole($newRole, $replacement->getUpdatedAt()) || self::fields($next) !== self::fields($replacement)) {
+            return false;
+        }
+        foreach ($roles as $role) {
+            if (! $this->validateRoleAssignmentReference($role)) {
+                return false;
+            }
+        }
+        $row->update([
+            'authorization_assignment_revision' => $replacement->getAuthorizationAssignmentRevision(),
+            'updated_at'                        => self::fields($replacement)['updated_at']
+        ]);
+        $this->connection->table('access_user_roles')->insert(['user_id' => $id, 'role_id' => $newRole->toString()]);
+
+        return true;
     }
 
     public function replaceEmailChangeReservation(User $expected, User $replacement): never
@@ -92,15 +125,56 @@ final readonly class PostgresUsers implements UserRepository
         throw new LogicException('Operation is not supported by admin session authority.');
     }
 
-    public function add(User $user): never
+    public function add(User $user): void
     {
-        throw new LogicException('Operation is not supported by admin session authority.');
+        $this->requireTransaction();
+        if ($user->getState() !== UserState::PENDING_ACTIVATION || $user->getRoleIds() !== []) {
+            throw new LogicException('This entry only adds pending invitations without roles.');
+        }
+        if ($this->connection->table('access_users')->insertOrIgnore(self::fields($user)) !== 1) {
+            throw new DuplicateEmailException('The pending invitation conflicts with existing authority.');
+        }
     }
 
     /** @param list<Role> $expectedRoles */
     public function addWithRoleAssignments(User $user, array $expectedRoles): never
     {
         throw new LogicException('Operation is not supported by admin session authority.');
+    }
+
+    /** @return list<string> */
+    private static function roles(User $user): array
+    {
+        $roles = array_map(static fn (RoleId $id): string => $id->toString(), $user->getRoleIds());
+        sort($roles);
+
+        return $roles;
+    }
+
+    /** @return array<string, string|int|null> */
+    private static function fields(User $user): array
+    {
+        return [
+            'id'                                => $user->getId()->toString(),
+            'email'                             => $user->getEmail()->toString(),
+            'state'                             => $user->getState()->value,
+            'password_hash'                     => $user->getPasswordHash()?->toString(),
+            'pending_email'                     => $user->getPendingEmailChange()?->toString(),
+            'authentication_version'            => $user->getAuthenticationVersion(),
+            'authentication_authority_revision' => $user->getAuthenticationAuthorityRevision(),
+            'authorization_assignment_revision' => $user->getAuthorizationAssignmentRevision(),
+            'email_change_reservation_revision' => $user->getEmailChangeReservationRevision(),
+            'canonical_email_revision'          => $user->getCanonicalEmailRevision(),
+            'created_at'                        => StoredActivationGrant::timestamp($user->getCreatedAt()),
+            'updated_at'                        => StoredActivationGrant::timestamp($user->getUpdatedAt())
+        ];
+    }
+
+    private function requireTransaction(): void
+    {
+        if ($this->connection->transactionLevel() === 0) {
+            throw new LogicException('User authority writes require a transaction.');
+        }
     }
 
     private function find(string $field, string $value): ?User

@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Providers\FightServiceProvider;
+use App\Providers\FirstAdminServiceProvider;
 
 return [
-    FightServiceProvider::class
+    FightServiceProvider::class,
+    FirstAdminServiceProvider::class
 ];

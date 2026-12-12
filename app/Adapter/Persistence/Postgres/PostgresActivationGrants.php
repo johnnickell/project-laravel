@@ -1,0 +1,171 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Adapter\Persistence\Postgres;
+
+use DateTimeImmutable;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantId;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\DueCredentialDelivery;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Exception\CredentialDeliveryTransitionException;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\ExpiredCredentialDelivery;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Illuminate\Database\Connection;
+use Illuminate\Database\Query\Builder;
+use LogicException;
+use stdClass;
+
+/**
+ * Stores the one initial generation and its guarded delivery transitions.
+ */
+final readonly class PostgresActivationGrants implements ActivationGrantRepository
+{
+    public function __construct(private Connection $db)
+    {
+    }
+
+    public function findDue(DateTimeImmutable $at, int $limit): array
+    {
+        return $this->recoverable()->where('expires_at', '>', StoredActivationGrant::timestamp($at))
+            ->where('next_attempt_at', '<=', StoredActivationGrant::timestamp($at))
+            ->orderBy('next_attempt_at')->orderBy('delivery_id')->limit($limit)->get()->map(
+                static function (stdClass $row): DueCredentialDelivery {
+                    $grant = StoredActivationGrant::hydrate($row);
+                    $work = $grant->getDelivery();
+
+                    return new DueCredentialDelivery(
+                        $grant->purpose(),
+                        $work->getId(),
+                        $grant->getUserId(),
+                        $work->getNextAttemptAt(),
+                        $grant->getRevision(),
+                        $work->getStatus()
+                    );
+                }
+            )->all();
+    }
+
+    public function findExpired(DateTimeImmutable $at, int $limit): array
+    {
+        return $this->recoverable()->where('expires_at', '<=', StoredActivationGrant::timestamp($at))
+            ->orderBy('expires_at')->orderBy('delivery_id')->limit($limit)->get()->map(
+                static function (stdClass $row): ExpiredCredentialDelivery {
+                    $grant = StoredActivationGrant::hydrate($row);
+                    $work = $grant->getDelivery();
+
+                    return new ExpiredCredentialDelivery(
+                        $grant->purpose(),
+                        $work->getId(),
+                        $grant->getUserId(),
+                        null,
+                        $grant->getExpiresAt(),
+                        $grant->getRevision(),
+                        $work->getStatus()
+                    );
+                }
+            )->all();
+    }
+
+    public function getById(ActivationGrantId $activationGrantId): ?ActivationGrant
+    {
+        return $this->find('id', $activationGrantId->toString());
+    }
+
+    public function getByDeliveryId(ActivationDeliveryId $activationDeliveryId): ?ActivationGrant
+    {
+        return $this->find('delivery_id', $activationDeliveryId->toString());
+    }
+
+    public function getLatestByUserId(UserId $userId): ?ActivationGrant
+    {
+        return $this->find('user_id', $userId->toString());
+    }
+
+    public function add(ActivationGrant $activationGrant): bool
+    {
+        $this->requireTransaction();
+        $work = $activationGrant->getDelivery();
+
+        return $activationGrant->isIssued() && $activationGrant->getRevision() === 0 && $work->isPristine()
+            && $activationGrant->ownsDelivery($work->getId(), $activationGrant->getUserId())
+            && $this->table()->insertOrIgnore(StoredActivationGrant::fields($activationGrant)) === 1;
+    }
+
+    public function replace(ActivationGrant $predecessor, ActivationGrant $replacement): bool
+    {
+        $this->requireTransaction();
+        $query = $this->table()->where('user_id', $predecessor->getUserId()->toString());
+        $row = $query->lockForUpdate()->first();
+        if ($row === null) {
+            return false;
+        }
+        $stored = StoredActivationGrant::hydrate($row);
+        if (StoredActivationGrant::fields($stored) !== StoredActivationGrant::fields($predecessor)) {
+            return false;
+        }
+        $next = $this->nextDelivery($stored, $replacement);
+        $fields = StoredActivationGrant::fields($replacement);
+        if ($next === null || $next->getRevision() !== $stored->getRevision() + 1 || StoredActivationGrant::fields($next) !== $fields) {
+            return false;
+        }
+
+        return $query->update($fields) === 1;
+    }
+
+    public function replaceWithSuccessor(ActivationGrant $predecessor, ActivationGrant $terminalPredecessor, ActivationGrant $successor): never
+    {
+        throw new LogicException('Invitation reissue is outside first-admin bootstrap.');
+    }
+
+    public function addSuccessor(ActivationGrant $successor): never
+    {
+        throw new LogicException('Invitation reissue is outside first-admin bootstrap.');
+    }
+
+    private function nextDelivery(ActivationGrant $current, ActivationGrant $replacement): ?ActivationGrant
+    {
+        $work = $replacement->getDelivery();
+        $token = $current->getDelivery()->getClaimToken();
+        $at = $work->getLastOutcomeAt();
+        try {
+            return match ($work->getStatus()) {
+                CredentialDeliveryStatus::CLAIMED => $work->getClaimToken() && $work->getClaimedAt() && $work->getLeaseUntil() ? $current->claimDelivery($work->getClaimToken(), $work->getClaimedAt(), $work->getLeaseUntil()) : null,
+                CredentialDeliveryStatus::DELIVERED => $token && $at ? $current->confirmDelivery($token, $at) : null,
+                CredentialDeliveryStatus::RETRY_PENDING => $token && $at && $work->getLastFailure() ? $current->failDelivery($token, $at, $work->getLastFailure()) : null,
+                CredentialDeliveryStatus::PERMANENT_FAILURE => $token && $at ? $current->failDeliveryPermanently($token, $at) : null,
+                CredentialDeliveryStatus::EXPIRED => $current->expireDeliveryAt($current->getExpiresAt()),
+                default => null
+            };
+        } catch (CredentialDeliveryTransitionException) {
+            return null;
+        }
+    }
+
+    private function requireTransaction(): void
+    {
+        if ($this->db->transactionLevel() === 0) {
+            throw new LogicException('Invitation writes require a transaction.');
+        }
+    }
+
+    private function find(string $key, string $id): ?ActivationGrant
+    {
+        $row = $this->table()->where($key, $id)->first();
+
+        return $row === null ? null : StoredActivationGrant::hydrate($row);
+    }
+
+    private function table(): Builder
+    {
+        return $this->db->table('access_activation_grants')->useWritePdo();
+    }
+
+    private function recoverable(): Builder
+    {
+        return $this->table()->where('recoverable', true);
+    }
+}

@@ -1,5 +1,5 @@
 services:
-  api:
+  api: &application
     build:
       context: .
       dockerfile: etc/docker/fpm/Dockerfile
@@ -7,8 +7,9 @@ services:
     init: true
     environment:
       APP_ENV: local
-      APP_DEBUG: 'true'
+      APP_DEBUG: 'false'
       APP_NAME: 'Fight Laravel Starter'
+      APP_URL: ${FIGHT_LOCAL_APP_URL:-http://127.0.0.1:18084}
       APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
       APP_CONFIG_CACHE: /app/var/cache/laravel/config.php
       APP_EVENTS_CACHE: /app/var/cache/laravel/events.php
@@ -17,8 +18,13 @@ services:
       APP_SERVICES_CACHE: /app/var/cache/laravel/services.php
       VIEW_COMPILED_PATH: /app/var/cache/laravel/views
       SESSION_DRIVER: file
-      QUEUE_CONNECTION: database
-      CACHE_STORE: file
+      QUEUE_CONNECTION: redis
+      HORIZON_WORKERS: ${HORIZON_WORKERS:-1}
+      REDIS_HOST: redis
+      CACHE_STORE: redis
+      MAIL_MAILER: smtp
+      MAIL_HOST: mailpit
+      MAIL_PORT: '1025'
       CACHE_FILE_PATH: /app/var/cache/laravel/data
       DB_CONNECTION: pgsql
       DB_URL: ''
@@ -30,8 +36,61 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
     volumes:
       - ./:/app
+    networks:
+      - app-network
+
+  horizon:
+    <<: *application
+    command: ['php', 'scripts/artisan', 'horizon']
+    restart: unless-stopped
+    stop_grace_period: 40s
+    healthcheck:
+      test: ['CMD-SHELL', "php scripts/artisan horizon:status && pgrep -f '[h]orizon:supervisor' >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  cron:
+    <<: *application
+    user: root
+    command: ['crond', '-f', '-L', '/dev/stderr', '-c', '/etc/fight-crontabs']
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD-SHELL', 'pidof crond >/dev/null']
+      interval: 5s
+      timeout: 2s
+      retries: 10
+
+  redis:
+    image: redis:8.8-alpine
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks:
+      - app-network
+
+  mailpit:
+    image: axllent/mailpit:v1.27.10@sha256:b1f1be18af530d939a11ee8820b379e0c88eeec204d904bfad68862adced3a5a
+    environment:
+      MP_DATABASE: /data/mailpit.db
+    volumes:
+      - mailpit-data:/data
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 2s
+      timeout: 3s
+      retries: 30
     networks:
       - app-network
 
@@ -45,6 +104,11 @@ services:
     depends_on:
       api:
         condition: service_started
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1/up']
+      interval: 5s
+      timeout: 3s
+      retries: 10
     networks:
       - app-network
 
@@ -86,3 +150,5 @@ networks:
 volumes:
   postgres-data:
   postgres-data-guard:
+  redis-data:
+  mailpit-data:

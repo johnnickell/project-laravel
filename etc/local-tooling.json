@@ -16,6 +16,8 @@
   ],
   "images": [
     "api",
+    "horizon",
+    "cron",
     "server",
     "build",
     "runtime"

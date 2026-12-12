@@ -1,0 +1,107 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Providers;
+
+use App\Adapter\Console\BootstrapFirstAdminCommand;
+use App\Adapter\Console\RecoverInvitationsCommand;
+use App\Adapter\Mail\InvitationSecrets;
+use App\Adapter\Mail\LaravelInvitationMail;
+use App\Adapter\Persistence\Postgres\PostgresActivationGrants;
+use App\Adapter\Persistence\Postgres\PostgresAudit;
+use App\Adapter\Persistence\Postgres\PostgresPermissions;
+use App\Adapter\Persistence\Postgres\PostgresRoles;
+use App\Adapter\Persistence\Postgres\PostgresUsers;
+use App\Adapter\Persistence\UnavailableAgents;
+use App\Adapter\Queue\PrivateInvitationDelivery;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\DeliverUserInvitationHandler;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\ExpireInvitationDeliveryHandler;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\EventSubscriber\InvitationDeliverySubscriber;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\QueryHandler\FindInvitationDeliveryStatusHandler;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\ActivationCredentialGenerator;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\InvitationDeliveryCipher;
+use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryProvider;
+use Fight\AccessControl\Application\AccessControl\ManagedPolicy\CommandHandler\ReconcileManagedPolicyHandler;
+use Fight\AccessControl\Application\AccessControl\ManagedPolicy\QueryHandler\PreviewManagedPolicyHandler;
+use Fight\AccessControl\Application\AccessControl\User\CommandHandler\AssignRoleToUserHandler;
+use Fight\AccessControl\Application\AccessControl\User\CommandHandler\InvitePendingUserHandler;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
+use Fight\AccessControl\Domain\AccessControl\Agent\AgentRepository;
+use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
+use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
+use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
+use Fight\Common\Adapter\Messaging\Command\Sync\Routing\ServiceAwareCommandRouter;
+use Fight\Common\Adapter\Messaging\Command\Sync\RoutingCommandBus;
+use Fight\Common\Adapter\Messaging\Event\Sync\SimpleEventDispatcher;
+use Fight\Common\Adapter\Messaging\Query\Routing\ServiceAwareQueryRouter;
+use Fight\Common\Adapter\Messaging\Query\RoutingQueryBus;
+use Fight\Common\Adapter\ServiceContainer\Laravel\MessagingServiceProvider;
+use Fight\Common\Application\Messaging\Command\AsynchronousCommandBus;
+use Fight\Common\Application\Messaging\Command\CommandBus;
+use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
+use Fight\Common\Application\Messaging\Query\QueryBus;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
+use Laravel\Horizon\SupervisorCommandString;
+use Laravel\Horizon\WorkerCommandString;
+
+/**
+ * Composes released package handlers with Laravel storage, queue and mail.
+ */
+final class FirstAdminServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        SupervisorCommandString::$command = 'exec @php scripts/artisan horizon:supervisor';
+        WorkerCommandString::$command = 'exec @php scripts/artisan horizon:work';
+    }
+
+    public function register(): void
+    {
+        $this->app->register(MessagingServiceProvider::class);
+        $this->app->bind(UserRepository::class, PostgresUsers::class);
+        $this->app->bind(RoleRepository::class, PostgresRoles::class);
+        $this->app->bind(PermissionRepository::class, PostgresPermissions::class);
+        $this->app->bind(AgentRepository::class, UnavailableAgents::class);
+        $this->app->bind(ActivationGrantRepository::class, PostgresActivationGrants::class);
+        $this->app->bind(AuditEvidenceRepository::class, PostgresAudit::class);
+        $this->app->bind(ActivationCredentialGenerator::class, InvitationSecrets::class);
+        $this->app->bind(InvitationDeliveryCipher::class, InvitationSecrets::class);
+        $this->app->bind(CredentialDeliveryProvider::class, LaravelInvitationMail::class);
+
+        $this->app->singleton(SynchronousCommandBus::class, static function (Application $app): RoutingCommandBus {
+            $router = new ServiceAwareCommandRouter($app);
+            foreach ([ReconcileManagedPolicyHandler::class, InvitePendingUserHandler::class, AssignRoleToUserHandler::class] as $handler) {
+                $app->bind($handler);
+                $router->registerHandler($handler::commandRegistration(), $handler);
+            }
+            foreach ([DeliverUserInvitationHandler::class, ExpireInvitationDeliveryHandler::class] as $handler) {
+                $name = $handler::commandRegistration();
+                $app->bind($name, static fn (Application $app): PrivateInvitationDelivery => new PrivateInvitationDelivery($app->make($handler)));
+                $router->registerHandler($name, $name);
+            }
+
+            return new RoutingCommandBus($router);
+        });
+        $this->app->alias(SynchronousCommandBus::class, CommandBus::class);
+        $this->app->singleton(QueryBus::class, static function (Application $app): RoutingQueryBus {
+            $router = new ServiceAwareQueryRouter($app);
+            foreach ([PreviewManagedPolicyHandler::class, FindInvitationDeliveryStatusHandler::class] as $handler) {
+                $app->bind($handler);
+                $router->registerHandler($handler::queryRegistration(), $handler);
+            }
+
+            return new RoutingQueryBus($router);
+        });
+        $this->app->singleton(EventDispatcher::class, static function (Application $app): SimpleEventDispatcher {
+            $events = new SimpleEventDispatcher();
+            $events->register(new InvitationDeliverySubscriber($app->make(AsynchronousCommandBus::class)));
+
+            return $events;
+        });
+        $this->commands([BootstrapFirstAdminCommand::class, RecoverInvitationsCommand::class]);
+    }
+}
