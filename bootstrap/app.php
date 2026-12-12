@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 use App\Adapter\Http\Middleware\Api\V1\ApiTransport;
 use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\AdminSessionRequestAdmission;
-use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\ValidateRevocationReason;
+use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\ValidateAdminSessionInput;
+use App\Adapter\Http\Middleware\Api\V1\ValidateInput;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\LoadConfiguration;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -26,7 +27,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->trimStrings(except: [static fn (Request $request): bool => $request->is('api/v1/*')]);
         $middleware->convertEmptyStringsToNull(except: [static fn (Request $request): bool => $request->is('api/v1/*')]);
         $middleware->prependToPriorityList(SubstituteBindings::class, AdminSessionRequestAdmission::class);
-        $middleware->appendToPriorityList(SubstituteBindings::class, ValidateRevocationReason::class);
+        $middleware->appendToPriorityList(SubstituteBindings::class, ValidateInput::class);
+        $middleware->appendToPriorityList(ValidateInput::class, ValidateAdminSessionInput::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

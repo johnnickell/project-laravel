@@ -13,9 +13,9 @@ use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
 
 $list = Route::get('/v1/users/{userId}/sessions', [ListAdminSessionsAction::class, 'handle'])
-    ->middleware(AdminSessionRequestAdmission::class)->name('api.v1.admin-sessions.list');
+    ->name('api.v1.admin-sessions.list');
 $revoke = Route::delete('/v1/users/{userId}/sessions/{sessionId}', [RevokeAdminSessionAction::class, 'handle'])
-    ->middleware(AdminSessionRequestAdmission::class)->name('api.v1.admin-sessions.revoke');
+    ->name('api.v1.admin-sessions.revoke');
 
 app()->instance(AdminSessionRequestAdmission::class, new AdminSessionRequestAdmission(
     app(Router::class),

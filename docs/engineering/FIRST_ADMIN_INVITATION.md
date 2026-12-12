@@ -120,9 +120,10 @@ sequenceDiagram
     Bus->>PG: 15. Reclaim the same generation or clear expired material
 ```
 
-- **1–5:** [Laravel admission](../../app/Adapter/Console/BootstrapFirstAdminCommand.php) and
-  [bootstrap orchestration](../../app/Application/AccessControl/Bootstrap/BootstrapFirstAdmin.php)
-  use separate package operations. The wakeup and worker can run before role assignment completes.
+- **1–5:** The [Laravel CLI](../../app/Adapter/Console/BootstrapFirstAdminCommand.php) admits the reservation,
+  dispatches the package commands through the configured synchronous bus, and
+  [inspects persisted progress](../../app/Application/AccessControl/Bootstrap/FirstAdminProgress.php).
+  The wakeup and worker can run before role assignment completes.
 - **6–10:** [Laravel composition](../../app/Adapter/Providers/FirstAdminServiceProvider.php) binds the released handler
   to [PostgreSQL storage](../../app/Adapter/Persistence/Repository/EloquentActivationGrantRepository.php) and
   [configured SMTP](../../app/Adapter/Mail/LaravelInvitationMail.php). Horizon replaces the child after the job.
