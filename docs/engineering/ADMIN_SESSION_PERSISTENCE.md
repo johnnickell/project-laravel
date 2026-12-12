@@ -4,7 +4,7 @@ HTTP and trusted in-process callers use the configured Fight Common buses. The L
 actual User, operation and target before dispatch; AccessControl owns the handlers. Neither entry provisions
 Users, sessions or Agents.
 
-### Current protected request flow
+### Protected request flow
 
 This view describes [TASK-00030](../../planning/tasks/00030-TASK.md) in the same source revision as this file.
 Arrows describe runtime calls, not static dependencies. The request ends through the existing safe JSend
@@ -18,7 +18,9 @@ flowchart TD
     action -->|3. Consume matching request admission| target["AdminSessionAdmission: check target and revoke ownership"]
     trusted["Trusted non-HTTP caller"] -->|3. Admit afresh, then check revoke ownership| target
     target -->|4a. Fetch with QueryBus| query["AccessControl ListActiveSessionsHandler"]
-    target -->|4b. Execute with CommandBus| command["AccessControl RevokeSessionHandler"]
+    target -->|4b. Execute with CommandBus| guard["RequireAdminRevocationAdmission"]
+    guard -->|Consume exact command admission| command["AccessControl RevokeSessionHandler"]
+    guard -->|No matching admission| denied["Reject before handler"]
     query -->|5a. Fetch owner-scoped page and total| database[("Eloquent on PostgreSQL")]
     command -->|5b. Conditional update and restricted audit| transaction["Common unit of work on one connection"]
     transaction -->|Atomic write| database
@@ -29,7 +31,7 @@ flowchart TD
 | --- | --- |
 | 1–2 | [The API routes](../../routes/api.php) bind both actions. [Bootstrap](../../bootstrap/app.php) orders admission before protected binding. [The route middleware](../../app/Adapter/Http/Middleware/Api/V1/Users/Sessions/AdminSessionRequestAdmission.php) keeps admission on the exact request and clears it on exit. |
 | 3 | [The list action](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/ListAdminSessionsAction.php) and [the revoke action](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/RevokeAdminSessionAction.php) consume the matching admission. [The shared policy](../../app/Application/AccessControl/Admission/RefreshSession/AdminSessionAdmission.php) rejects self-management and checks the route owner before revoke dispatch. Trusted callers use the same policy with their actual authentication provider. |
-| 4 | [The providers](../../app/Adapter/Providers) register the package handlers on the configured buses. [The operation scope](../../app/Application/AccessControl/Admission/RefreshSession/AdmittedSessionOperation.php) carries the admitted actor and operation to the synchronous handler once. It does not carry a target or recheck the grant. |
+| 4 | [The configured bus](../../app/Adapter/Providers/FirstAdminServiceProvider.php) routes revocation through [the admission guard](../../app/Application/AccessControl/Admission/RefreshSession/RequireAdminRevocationAdmission.php). The guard consumes admission for that exact command before calling the published handler with its original envelope. [The operation scope](../../app/Application/AccessControl/Admission/RefreshSession/AdmittedSessionOperation.php) carries the admitted actor to the package authorization port once; it does not recheck the target or grant. |
 | 5–6 | [The Eloquent session repository](../../app/Adapter/Persistence/Repository/EloquentRefreshSessionRepository.php) returns domain snapshots and replaces only the exact revocation successor. [The restricted audit repository](../../app/Adapter/Persistence/Repository/PostgresAuditEvidenceRepository.php) writes on the owning transaction. The package handler dispatches its events directly. |
 
 The list uses `paginate()` with owner and usability filters and stable creation-time and ID order. The page and
