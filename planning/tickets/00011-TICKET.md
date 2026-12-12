@@ -95,7 +95,7 @@ not authorize source or workflow changes.
 <!-- planning:children -->
 | ID | Title | Status | Parent | Blocked by |
 | --- | --- | --- | --- | --- |
-| [TASK-00028](../tasks/00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | ready-for-agent | [TICKET-00011](00011-TICKET.md) | — |
+| [TASK-00028](../tasks/00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | ready-for-agent | [TICKET-00011](00011-TICKET.md) | [TASK-00030](../tasks/00030-TASK.md) |
 <!-- /planning:children -->
 
 ## Progress

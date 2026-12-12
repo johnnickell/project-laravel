@@ -5,7 +5,7 @@
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
-| Ready Frontier | [TASK-00019](tasks/00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | ready-for-agent | — |
+| Ready Frontier | [TASK-00031](tasks/00031-TASK.md) | Keep Git-Ignored Files Out of the Build Source Fingerprint | ready-for-agent | — |
 <!-- /planning:execution -->
 
 The [TASK Board](tasks/BOARD.md) owns execution order; validate routing with offline `./bin/planning-check`.
@@ -70,7 +70,8 @@ entrypoint finding is addressed by the current disposable-command lifecycle chan
 
 ## Route to 1.0
 
-1. Follow the [TASK Board](tasks/BOARD.md) for current execution. Preserve the existing gate until its
+1. Follow the [TASK Board](tasks/BOARD.md) for the implementation hold and
+   [TASK-00030](tasks/00030-TASK.md). Preserve the existing gate until its
    replacement lands. The accepted foundation work does not implement the broader API/SPA scope approved
    through WF-009.
 2. The successor-gate TASK plans are approved. [TASK-00028](tasks/00028-TASK.md) owns the shared PHP checks and

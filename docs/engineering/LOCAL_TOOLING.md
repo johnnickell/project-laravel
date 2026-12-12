@@ -115,14 +115,20 @@ image tags and named volumes. Retirement removes the PostgreSQL guard last among
 continue to refuse until the data volume is gone. Main data, shared images (including the PostgreSQL base image),
 unknown resources and resources with foreign consumers are not disposable. Guard checks include stopped containers.
 
-A normal `bin/build` first runs offline planning validation freshly. The checkout-local `var/build.json` points
-to the original successful full-gate receipt and log under ignored `.runs/build/`. Reuse requires identical
-source, installed dependencies/lockfile, governing instructions and generated artifacts, plus unchanged
-original evidence. Database contents/schema/identity, containers, runtime tools and inherited environment
-values are not fingerprinted or queried for cache reuse. Ordinary planning record Markdown is
-excluded from application inputs; planning conventions, agent instructions, ADRs, templates and executable
-planning inputs remain covered. Symlink targets and bytes/modes are covered. Missing, changed or unreadable
-evidence cannot qualify a hit. Concurrent builds refuse the same checkout's lock.
+A normal `bin/build` first runs offline planning validation freshly. Git supplies the application source paths:
+tracked files count even if they match an ignore rule, and eligible non-ignored untracked source also counts.
+Ignored untracked files, such as `storage/logs/laravel.log`, cannot change source identity. Ordinary planning
+record Markdown is checked separately; planning conventions, agent instructions, ADRs, templates and executable
+planning inputs remain source inputs. The verifier checks file bytes and modes. It follows source symlinks
+only to other eligible source files; an unqualified link or unavailable Git disallows reuse.
+
+The checkout-local `var/build.json` points to the original successful full-gate receipt and log under ignored
+`.runs/build/`. Identical source alone is not enough: the verifier separately compares the installed Composer
+and npm trees, required generated artifacts, and the original receipt and log. A local `.env`, if present,
+is checked separately because the gate may load it. Only its digest is kept in the private receipt; do not
+publish it or its values. Database contents, schema and identity, containers, runtime tools and inherited
+environment values are not queried for reuse. Missing, changed or unreadable required evidence cannot qualify
+a hit. Concurrent builds refuse the same checkout's lock.
 
 A cache hit skips build preparation, including dependency installation/update and image builds.
 On a miss, configured preparation runs first and its resulting dependency contents become the gate inputs.
@@ -132,7 +138,8 @@ Pest’s generated mutation-cache directory is a build output, so its first crea
 source fingerprint. Installed dependency code remains covered.
 A miss executes the entire existing gate and reports its reason and original exit. `--force` invalidates the
 pointer before fresh execution; failures never publish a success. Changing Pi roles or recreating runtime
-services does not invalidate an otherwise qualifying receipt. Old cache formats require one fresh build.
+services does not invalidate an otherwise qualifying receipt. Version 3 separates source from the other
+inputs. Older receipts remain historical evidence but require one full build before reuse is available.
 Report fresh planning separately from the named original application receipt; a cache hit does not provide
 independent Review/QA acceptance or permit publication/merge by itself.
 

@@ -107,6 +107,13 @@ extra permission check or mail/realtime work for this proof.
 The real Laravel/PostgreSQL runs in the child acceptance evidence prove storage round-trips, one-connection audit
 rollback and competing writes. The earlier synthetic WF-004 fixture did not exercise these handlers.
 
+## Approved pagination follow-up
+
+For [TASK-00030](../tasks/00030-TASK.md), use standard Eloquent pagination. Keep the same owner and usable-session
+filters for the count and rows, stable order, and empty/out-of-range page behavior. The count and page can differ
+if sessions change between the two reads; a single snapshot is no longer required. This replaces only the
+pagination requirement for the refactor. The accepted PostgreSQL proof above remains historical evidence.
+
 ## TASKs
 
 <!-- planning:children -->

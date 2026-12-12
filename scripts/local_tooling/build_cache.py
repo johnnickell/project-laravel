@@ -9,8 +9,11 @@ import subprocess
 import sys
 import time
 
-from .resources import Hold, require, run, text, write_private
+from .resources import Hold, require, run, write_private
 from .runtime import configuration
+
+
+SCHEMA = 3
 
 
 def digest(value):
@@ -37,29 +40,64 @@ def tree(path, exclude=None, seen=None):
     return digest(['file', mode, hashlib.sha256(path.read_bytes()).hexdigest()])
 
 
+def git_paths(root, *options):
+    result = subprocess.run(['git', 'ls-files', '-z', *options], cwd=root, capture_output=True)
+    require(result.returncode == 0 and not result.stderr, 'Git source discovery failed')
+    return {Path(os.fsdecode(name)) for name in result.stdout.split(b'\0') if name}
+
+
 def source(root, config):
-    excluded = {'.git', '.runs', 'var', '.idea', '.vscode', '.DS_Store', 'graphify-out',
-                '__pycache__', '.phpcs-cache', '.phpunit.cache', '.phpunit.result.cache', *config.get('outputs', [])}
-    def skip(path):
-        relative = path.relative_to(root)
-        parts = relative.parts
-        if parts and parts[0] in excluded:
-            return True
-        if relative.as_posix() in config.get('outputs', []):
-            return True
-        if path.name in ('.DS_Store', '__pycache__'):
-            return True
-        if relative.as_posix() in ('client/node_modules/.cache', 'client/node_modules/.vite-temp'):
-            return True
-        if parts and parts[0] == 'planning' and path.is_file() and not path.is_symlink():
-            return (path.suffix == '.md' and path.name not in ('CONVENTIONS.md', 'AGENTS.md', 'CLAUDE.md', 'SKILL.md')
-                    and not path.name.endswith('_TEMPLATE.md') and not {'agents', 'adr'} & set(parts))
-        return False
-    require((root / 'vendor/autoload.php').is_file(), 'Installed dependencies are missing')
-    # Generated trees may contain tracked entry points: those remain inputs even
-    # when untracked reports/cache files are verified as output artifacts.
-    tracked_runtime = text(['git', 'ls-files', '-z', '--', 'var', *config.get('outputs', [])], root).split('\0')
-    return digest([tree(root, skip), {name: tree(root / name) for name in tracked_runtime if name}])
+    tracked = git_paths(root, '--cached')
+    untracked = git_paths(root, '--others', '--exclude-standard')
+    separate = {Path(value) for value in ('vendor', 'client/node_modules', *config.get('outputs', []))}
+    local = {'.git', '.runs', 'var', '.idea', '.vscode', 'graphify-out', '.phpcs-cache',
+             '.phpunit.cache', '.phpunit.result.cache'}
+    paths = tracked | {path for path in untracked if path.parts[0] not in local
+                       and not {'.DS_Store', '__pycache__'}.intersection(path.parts)
+                       and not any(path.is_relative_to(directory) for directory in separate)}
+    # Ordinary planning Markdown has its own fresh check; executable policy still belongs to the gate.
+    paths = {path for path in paths if not (
+        path.parts[0] == 'planning' and path.suffix == '.md'
+        and path.name not in ('CONVENTIONS.md', 'AGENTS.md', 'CLAUDE.md', 'SKILL.md')
+        and not path.name.endswith('_TEMPLATE.md') and not {'agents', 'adr'}.intersection(path.parts)
+        and not (root / path).is_symlink())}
+    contents = {}
+    for relative in paths:
+        path = root / relative
+        require(path.parent.resolve() == path.parent, 'Aliased source directory disables caching')
+        try:
+            mode = path.lstat().st_mode
+        except FileNotFoundError:
+            contents[relative.as_posix()] = None
+            continue
+        require(not stat.S_ISDIR(mode), 'Git directory entry disables caching')
+        if stat.S_ISLNK(mode):
+            target = path.resolve(strict=True)
+            require(target.is_relative_to(root) and target.relative_to(root) in paths and target.is_file(),
+                    'Unqualified source link disables caching')
+        contents[relative.as_posix()] = tree(path)
+    return digest(contents)
+
+
+def build_inputs(root, config):
+    require((root / 'vendor/autoload.php').is_file() and (root / 'client/node_modules/.package-lock.json').is_file(),
+            'Installed dependencies are missing')
+    generated = {root / value for value in config.get('outputs', [])}
+    generated.update(root / 'client/node_modules' / value for value in ('.cache', '.vite-temp'))
+    dotenv = root / '.env'
+    try:
+        dotenv.lstat()
+    except FileNotFoundError:
+        dotenv_digest = None
+    else:
+        require(dotenv.is_file(), 'Local dotenv input cannot be qualified')
+        dotenv_digest = tree(dotenv)
+    return {
+        'source': source(root, config),
+        'dependencies': {name: tree(root / name, generated.__contains__) for name in ('vendor', 'client/node_modules')},
+        # The gate can load local dotenv settings; only a digest belongs in its private receipt.
+        'dotenv': dotenv_digest,
+    }
 
 
 def artifacts(root, config):
@@ -81,31 +119,30 @@ def main(root):
         planning = tree(root / 'planning')
         run([root / 'bin/planning-check'], root)
         require(planning == tree(root / 'planning'), 'Planning changed during validation')
-        source_fingerprint = None
+        inputs = None
         try:
-            source_fingerprint = source(root, config)
+            inputs = build_inputs(root, config)
         except (Hold, OSError, ValueError, KeyError) as error:
             print('Build cache unavailable: ' + str(error) + '; executing full gate', flush=True)
         reason = 'Explicit --force' if force else 'No qualifying successful receipt'
-        if cache.is_file() and not force and source_fingerprint is not None:
+        if cache.is_file() and not force and inputs is not None:
             try:
                 pointer = json.loads(cache.read_text())
                 receipt = root / pointer['receipt']
                 require(receipt.resolve().is_relative_to(root / '.runs/build'), 'Invalid receipt path')
                 evidence = json.loads(receipt.read_text())
-                require(pointer['schema'] == 2 and evidence['schema'] == 2
+                require(pointer['schema'] == SCHEMA and evidence['schema'] == SCHEMA
                         and evidence['exit'] == 0 and evidence['verification_exit'] == 0,
                         'Invalid original receipt')
                 require(pointer['receipt_sha256'] == tree(receipt), 'Original receipt changed')
-                require(evidence['source'] == source_fingerprint, 'Source/dependencies/instructions changed')
+                require(evidence['inputs'] == inputs, 'Source, installed dependencies or local dotenv changed')
                 require(evidence['outputs'] == artifacts(root, config), 'Generated artifacts changed or missing')
                 require(evidence['log_sha256'] == tree(receipt.parent / 'build.log'), 'Original evidence changed')
-                require(source_fingerprint == source(root, config),
-                        'Inputs changed during reuse checks')
+                require(inputs == build_inputs(root, config), 'Inputs changed during reuse checks')
                 require(planning == tree(root / 'planning'), 'Planning changed during reuse checks')
                 print('Planning validated freshly. Application gate reused: ' + str(receipt), flush=True)
                 return 0
-            except (Hold, OSError, ValueError, KeyError) as error:
+            except (Hold, OSError, ValueError, KeyError, TypeError) as error:
                 reason = str(error)
         cache.unlink(missing_ok=True)
         print('Build cache miss: ' + reason, flush=True)
@@ -115,14 +152,14 @@ def main(root):
         if prepare:
             run(prepare, root)
             try:
-                source_fingerprint = source(root, config)
+                inputs = build_inputs(root, config)
             except (Hold, OSError, ValueError, KeyError) as error:
-                source_fingerprint = None
+                inputs = None
                 print('Build cache unavailable after preparation: ' + str(error), flush=True)
         run_dir = root / '.runs/build' / (time.strftime('%Y%m%dT%H%M%SZ', time.gmtime()) + '-' + str(os.getpid()))
         run_dir.mkdir(parents=True, exist_ok=False)
         started = time.time()
-        receipt = {'schema': 2, 'command': config['gate'], 'started': started, 'exit': None, 'cache_miss': reason}
+        receipt = {'schema': SCHEMA, 'command': config['gate'], 'started': started, 'exit': None, 'cache_miss': reason}
         write_private(run_dir / 'receipt.json', json.dumps(receipt, indent=2) + '\n')
         with (run_dir / 'build.log').open('w') as log:
             process = subprocess.Popen(config['gate'], cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -133,12 +170,12 @@ def main(root):
                 log.flush()
             status = process.wait()
         receipt.update(exit=status, finished=time.time())
-        cacheable = status == 0 and source_fingerprint is not None
+        cacheable = status == 0 and inputs is not None
         if cacheable:
             try:
-                require(source_fingerprint == source(root, config), 'Build inputs changed during execution; no cache published')
+                require(inputs == build_inputs(root, config), 'Build inputs changed during execution; no cache published')
                 require(planning == tree(root / 'planning'), 'Planning changed during execution; no cache published')
-                receipt.update(source=source_fingerprint, outputs=artifacts(root, config),
+                receipt.update(inputs=inputs, outputs=artifacts(root, config),
                                log_sha256=tree(run_dir / 'build.log'))
             except (Hold, OSError, ValueError, KeyError) as error:
                 receipt['verification_error'] = str(error)
@@ -149,7 +186,7 @@ def main(root):
         receipt['cacheable'] = cacheable
         write_private(run_dir / 'receipt.json', json.dumps(receipt, indent=2) + '\n')
         if cacheable:
-            write_private(cache, json.dumps({'schema': 2, 'receipt': str((run_dir / 'receipt.json').relative_to(root)),
+            write_private(cache, json.dumps({'schema': SCHEMA, 'receipt': str((run_dir / 'receipt.json').relative_to(root)),
                                             'receipt_sha256': tree(run_dir / 'receipt.json')}) + '\n')
         print('Build receipt: ' + str(run_dir / 'receipt.json'), flush=True)
         return status

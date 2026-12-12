@@ -24,21 +24,23 @@ execution or select an implementation worktree.
 | [TASK-00010](00010-TASK.md) | Bind Laravel Workflows and Canonical Evidence | done | [TICKET-00013](../tickets/00013-TICKET.md) | [TASK-00009](00009-TASK.md) |
 | [TASK-00011](00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | done | [TICKET-00014](../tickets/00014-TICKET.md) | — |
 | [TASK-00012](00012-TASK.md) | Resolve Integrated Delivery Handoffs Without Cleanup Requests | done | — | — |
-| [TASK-00013](00013-TASK.md) | Protect Laravel dotenv overrides and document runtime configuration | needs-triage | — | — |
+| [TASK-00013](00013-TASK.md) | Protect Laravel dotenv overrides and document runtime configuration | needs-triage | — | [TASK-00030](00030-TASK.md) |
 | [TASK-00014](00014-TASK.md) | Enforce Shared Admission for Admin Session Operations | done | [TICKET-00008](../tickets/00008-TICKET.md) | — |
 | [TASK-00015](00015-TASK.md) | Provide Checkout-Local PostgreSQL and a Disposable Test Database | done | [TICKET-00009](../tickets/00009-TICKET.md) | — |
 | [TASK-00016](00016-TASK.md) | Persist Admin Session Authority and Revoke with Atomic Audit | done | [TICKET-00009](../tickets/00009-TICKET.md) | [TASK-00014](00014-TASK.md), [TASK-00015](00015-TASK.md) |
 | [TASK-00017](00017-TASK.md) | Deliver the Protected Admin Session API | done | [TICKET-00010](../tickets/00010-TICKET.md) | [TASK-00016](00016-TASK.md) |
 | [TASK-00018](00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | done | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00017](00017-TASK.md) |
-| [TASK-00019](00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | ready-for-agent | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00018](00018-TASK.md) |
+| [TASK-00019](00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | ready-for-agent | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00018](00018-TASK.md), [TASK-00030](00030-TASK.md) |
 | [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | ready-for-agent | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00019](00019-TASK.md) |
 | [TASK-00021](00021-TASK.md) | Provide Private API Documentation in the Workspace | ready-for-agent | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00020](00020-TASK.md) |
 | [TASK-00022](00022-TASK.md) | Administer Custom Roles and Inspect Permissions | ready-for-agent | [TICKET-00016](../tickets/00016-TICKET.md) | [TASK-00021](00021-TASK.md) |
 | [TASK-00023](00023-TASK.md) | Administer Users, Role Assignments, and Sessions | ready-for-agent | [TICKET-00016](../tickets/00016-TICKET.md) | [TASK-00022](00022-TASK.md) |
 | [TASK-00024](00024-TASK.md) | Issue and Recover Ordinary and Elevated Invitations | ready-for-agent | [TICKET-00016](../tickets/00016-TICKET.md) | [TASK-00023](00023-TASK.md) |
-| [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | ready-for-agent | — | — |
+| [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | ready-for-agent | — | [TASK-00030](00030-TASK.md) |
 | [TASK-00026](00026-TASK.md) | Repair Laravel formatting and architecture checks for owned PHP | done | — | — |
 | [TASK-00027](00027-TASK.md) | Align Laravel Adapter namespaces with their framework roles | done | — | [TASK-00017](00017-TASK.md) |
-| [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | ready-for-agent | [TICKET-00011](../tickets/00011-TICKET.md) | — |
+| [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | ready-for-agent | [TICKET-00011](../tickets/00011-TICKET.md) | [TASK-00030](00030-TASK.md) |
 | [TASK-00029](00029-TASK.md) | Run the local quality gate in the selected Compose stack | ready-for-agent | [TICKET-00007](../tickets/00007-TICKET.md) | [TASK-00028](00028-TASK.md) |
+| [TASK-00030](00030-TASK.md) | Use Eloquent Repositories and Shared Message Buses in Laravel | ready-for-agent | — | [TASK-00018](00018-TASK.md), [TASK-00031](00031-TASK.md) |
+| [TASK-00031](00031-TASK.md) | Keep Git-Ignored Files Out of the Build Source Fingerprint | ready-for-agent | — | — |
 <!-- /planning:index -->
