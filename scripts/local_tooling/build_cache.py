@@ -14,10 +14,11 @@ from .resources import Hold, require, run, write_private
 from .runtime import configuration
 
 
-SCHEMA = 8
+SCHEMA = 9
 VITE_DOTENV = ('.env', '.env.local', '.env.production', '.env.production.local')
 COMPOSER_HOME = Path('var/cache/composer')
-# These working caches can be refreshed by the gate but can also affect its result.
+# Check the font and Laravel working inputs, plus host analysis/coverage scratch separately.
+# The configured gate mounts private PHPStan/PHPUnit scratch instead of using the host copies.
 WORKING_CACHES = tuple(map(Path, (
     'var/cache/laravel/data', 'var/cache/laravel/views', 'var/cache/phpstan',
     'var/cache/phpunit/code-coverage', 'var/cache/phpunit/test-results', 'client/node_modules/.cache',

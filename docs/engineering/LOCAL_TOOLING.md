@@ -148,11 +148,16 @@ package, service, event and route manifests under `var/`. It skips gate scratch 
 and lock, regenerated Compose state, the throwaway Laravel config cache, npm download artifacts, and ordinary
 Laravel log and file-session payloads in their runtime directories.
 
-The gate can refresh its Laravel file and view caches, PHPStan cache, PHPUnit results and coverage cache, and
-Vite's working cache (including downloaded font inputs). These are inputs, not generated outputs. The verifier
-compares their state before the full gate (after dependency preparation) and again afterward. If a cache changed
-or cannot be measured safely, a passing gate reports fresh success but publishes no reusable evidence. Final cache
-contents alone do not prove what the tools read. A later hit requires the same cache state as the original gate.
+On a miss, `npm ci` replaces `client/node_modules`. Preparation then uses the locked Laravel Vite plugin to
+load the configured fonts into its working cache without building the frontend. The required Vite build still
+runs once in the full gate, using those font inputs. The full gate gives PHPStan and PHPUnit fresh,
+container-private scratch; it does not read or replace their host caches.
+
+The verifier compares the Laravel and Vite working caches and the host PHPStan and PHPUnit caches before the
+full gate (after preparation) and again afterward. This proof is separate from the generated outputs. If a
+cache changed or cannot be measured safely, a passing gate reports fresh success but publishes no reusable
+evidence. Final cache contents alone do not prove what the tools read. A later hit requires the same cache
+state as the original gate.
 Source, planning and qualified stable inputs must still pass their final checks. If the initial stable-input proof
 is unavailable, the full gate still runs and rechecks source and planning but cannot publish reusable evidence.
 
@@ -168,9 +173,8 @@ Pest’s generated mutation-cache directory is a build output, so its first crea
 source fingerprint. Installed dependency code remains covered.
 A miss executes the entire existing gate and reports its reason and original exit. `--force` invalidates the
 pointer before fresh execution; failures never publish a success. Changing Pi roles or recreating runtime
-services does not invalidate an otherwise qualifying receipt. Version 8 records equivalent pre- and post-gate
-working-cache inputs separately from generated outputs. Older receipts remain historical evidence; reuse requires
-a new full build with equivalent working-cache inputs.
+services does not invalidate an otherwise qualifying receipt. Version 9 requires a new full build under the
+updated font preparation and scratch layout. Older receipts remain historical evidence.
 Report fresh planning separately from the named original application receipt; a cache hit does not provide
 independent Review/QA acceptance or permit publication/merge by itself.
 
