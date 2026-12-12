@@ -53,8 +53,9 @@ Keep Laravel container and framework composition in `App\Adapter\Providers`; Dep
   `Mcp` here means HTTP-facing MCP only; there is no MCP entry today.
 - Put middleware at the narrowest scope it serves, not in each endpoint's folder. `ApiTransport` is registered
   globally but acts only on `/api/v1/*`, so it lives in `Middleware/Api/V1`. Both routes share
-  `AdminSessionRequestAdmission` in `Middleware/Api/V1/Users/Sessions`; the revoke-only `ValidateRevocationReason`
-  lives there and is declared on the revoke Action. `Http/Authentication/Api/V1` holds the bearer identity
+  `AdminSessionRequestAdmission` and `ValidateAdminSessionInput` in `Middleware/Api/V1/Users/Sessions`.
+  Both Actions declare them, and the revoke Action also declares `ValidateRevocationReason`.
+  `Http/Authentication/Api/V1` holds the bearer identity
   provider, not Laravel middleware. `Http/Input/Api/V1/Users/Sessions` holds the shared input mapper.
   `Http/Error` contains the globally bound failure presentation and redacted diagnostics. The public Blade
   homepage is registered in `routes/web.php`; it does not need an API-style Action or Responder.

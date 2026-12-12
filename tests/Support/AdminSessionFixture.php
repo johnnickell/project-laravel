@@ -6,13 +6,11 @@ namespace Tests\Support;
 
 use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
 use App\Application\AccessControl\Admission\RefreshSession\AdmittedSessionOperation;
-use App\Application\AccessControl\Admission\RefreshSession\RequireAdminRevocationAdmission;
 use App\Application\AccessControl\Admission\RefreshSession\SessionOperationAuthorization;
 use Closure;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContextProvider;
-use Fight\AccessControl\Application\AccessControl\Authorization\Service\SecurityContext;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\CommandHandler\RevokeSessionHandler;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\QueryHandler\ListActiveSessionsHandler;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
@@ -66,8 +64,7 @@ final class AdminSessionFixture
     public int $writes = 0;
     public bool $rejectReplacement = false;
     public readonly AdminSessionAdmission $admission;
-    /** @var (Closure(UserId, RefreshSessionId): SecurityContext)|null */
-    public ?Closure $requestAdmission = null;
+    public readonly AdmittedSessionOperation $admitted;
 
     private readonly RefreshSessionRepository $repository;
     private readonly Clock $clock;
@@ -112,35 +109,34 @@ final class AdminSessionFixture
             $this->repository,
             $roles,
             $permissions,
-            $this->clock,
-            fn (UserId $target, RefreshSessionId $session): SecurityContext => ($this->requestAdmission)($target, $session)
+            $this->clock
         );
+        $this->admitted = new AdmittedSessionOperation();
     }
 
     public function entry(
         TransactionalUnitOfWork $transaction,
         EventDispatcher $events
     ): TrustedAdminSessionCalls {
-        $admitted = new AdmittedSessionOperation();
+        $admitted = $this->admitted;
         $container = new Container();
         $container->instance(ListActiveSessionsHandler::class, new ListActiveSessionsHandler(
             $this->repository,
             $this->clock,
             new SessionOperationAuthorization($admitted, ListActiveSessions::class)
         ));
-        $handler = new RevokeSessionHandler(
+        $container->instance(RevokeSessionHandler::class, new RevokeSessionHandler(
             $this->repository,
             $this->clock,
             new SessionOperationAuthorization($admitted, RevokeSession::class),
             $transaction,
             $events,
             $this->audit
-        );
-        $container->instance(RequireAdminRevocationAdmission::class, new RequireAdminRevocationAdmission($this->admission, $admitted, static fn () => $handler));
+        ));
         $queries = new ServiceAwareQueryRouter($container);
         $queries->registerHandler(ListActiveSessions::class, ListActiveSessionsHandler::class);
         $commands = new ServiceAwareCommandRouter($container);
-        $commands->registerHandler(RevokeSession::class, RequireAdminRevocationAdmission::class);
+        $commands->registerHandler(RevokeSession::class, RevokeSessionHandler::class);
 
         return new TrustedAdminSessionCalls($this->admission, $admitted, new RoutingQueryBus($queries), new RoutingCommandBus($commands));
     }

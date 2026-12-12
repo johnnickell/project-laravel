@@ -8,12 +8,13 @@ use App\Adapter\Http\Action\Api\V1\Users\Sessions\ListAdminSessionsAction;
 use App\Adapter\Http\Action\Api\V1\Users\Sessions\RevokeAdminSessionAction;
 use App\Adapter\Http\Input\Api\V1\Users\Sessions\AdminSessionInput;
 use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\AdminSessionRequestAdmission;
+use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\ValidateAdminSessionInput;
 use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\ValidateRevocationReason;
 use App\Adapter\Http\Responder\Api\V1\Users\Sessions\ListAdminSessionsResponder;
 use App\Adapter\Http\Responder\Api\V1\Users\Sessions\RevokeAdminSessionResponder;
 use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
+use Closure;
 use Fight\AccessControl\Application\AccessControl\Authorization\Admission\PermissionAdmission;
-use Fight\AccessControl\Application\AccessControl\Authorization\Service\SecurityContext;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Command\RevokeSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\ListActiveSessions;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
@@ -81,7 +82,31 @@ final class AdminSessionHttpTest extends TestCase
         $admission->handle($request, static fn (): Response => new Response());
 
         $this->expectExceptionMessage('The route has no matching active session admission.');
-        $this->listAction($admission)->handle($request, $userId);
+        $this->input($admission)->handle($request, static fn () => self::fail('Admission escaped the request.'), 'list');
+    }
+
+    public function test_list_without_validated_input_stops_before_dispatch(): void
+    {
+        $this->expectExceptionMessage('The route has no validated session list input.');
+        $this->listAction()->handle(Request::create('/'));
+    }
+
+    #[TestWith([null, 'list', 'A user route parameter is required.'])]
+    #[TestWith(['user', 'unknown', 'Unknown admin session input declaration.'])]
+    #[TestWith(['user', 'revoke', 'The route has no validated revocation input.'])]
+    public function test_miswired_validation_cannot_reach_the_action(?string $user, string $operation, string $error): void
+    {
+        [, $admission] = $this->serving('user');
+        $request = Request::create('/');
+        $route = new Route(['GET'], '/{userId?}', []);
+        $route->bind($request);
+        if ($user !== null) {
+            $route->setParameter('userId', $user);
+        }
+        $request->setRouteResolver(static fn (): Route => $route);
+
+        $this->expectExceptionMessage($error);
+        $this->input($admission)->handle($request, static fn () => self::fail('Invalid wiring reached the Action.'), $operation);
     }
 
     public function test_list_uses_the_admitted_snapshot_and_explicit_safe_mapping(): void
@@ -90,11 +115,11 @@ final class AdminSessionHttpTest extends TestCase
         $session = $this->fixture->session($target);
         $userId = $target->getId()->toString();
         [$request, $admission] = $this->serving($userId);
-        $action = $this->listAction($admission);
-        $response = $admission->handle($request, function (Request $request) use ($action, $userId): Response {
+        $action = $this->listAction();
+        $response = $admission->handle($request, function (Request $request) use ($admission, $action): Response {
             $this->fixture->identity = null;
 
-            return $action->handle($request, $userId);
+            return $this->input($admission)->handle($request, $action->handle(...), 'list');
         });
         $data = json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR)['data'];
 
@@ -118,10 +143,8 @@ final class AdminSessionHttpTest extends TestCase
         $userId = $target->getId()->toString();
         $sessionId = $this->fixture->session($target)->getId()->toString();
         [$request, $admission] = $this->serving($userId, $sessionId);
-        $action = $this->listAction($admission);
-
         $this->expectExceptionMessage('The route has no matching active session admission.');
-        $admission->handle($request, static fn (Request $request): Response => $action->handle($request, $userId));
+        $admission->handle($request, fn (Request $request): Response => $this->input($admission)->handle($request, $this->listAction()->handle(...), 'list'));
     }
 
     public function test_revoke_request_admission_must_match_the_selected_session(): void
@@ -131,7 +154,7 @@ final class AdminSessionHttpTest extends TestCase
 
         $this->expectExceptionMessage('The route has no matching active session admission.');
         $admission->handle($request, static function (Request $request) use ($admission, $target): Response {
-            $admission->takeRevocation($request, $target, RefreshSessionId::generate());
+            $admission->take($request, RevokeSession::class, $target->toString(), RefreshSessionId::generate()->toString());
 
             return new Response();
         });
@@ -154,16 +177,13 @@ final class AdminSessionHttpTest extends TestCase
         $userId = $target->getId()->toString();
         $sessionId = $this->fixture->session($target)->getId()->toString();
         [$request, $admission] = $this->serving($userId, $sessionId, '{"reason":"  End old session  "}');
-        $action = $this->revokeAction($request, $admission);
+        $action = $this->revokeAction();
 
-        $response = $admission->handle($request, static fn (Request $request): Response => new ValidateRevocationReason()->handle(
-            $request,
-            static function (Request $request) use ($action, $userId, $sessionId): Response {
-                self::assertSame('End old session', $request->attributes->get(SessionRevocationReason::class)->toString());
+        $response = $this->revoke($admission, $request, static function (Request $request) use ($action): Response {
+            self::assertSame('End old session', $request->attributes->get(SessionRevocationReason::class)->toString());
 
-                return $action->handle($request, $userId, $sessionId);
-            }
-        ));
+            return $action->handle($request);
+        });
 
         self::assertSame('{"status":"success","data":null}', $response->getContent());
         self::assertSame(1, $this->fixture->writes);
@@ -175,13 +195,8 @@ final class AdminSessionHttpTest extends TestCase
         $userId = $this->fixture->user('target')->getId()->toString();
         $sessionId = RefreshSessionId::generate()->toString();
         [$request, $admission] = $this->serving($userId, $sessionId, '{"reason":"End old session"}');
-        $action = $this->revokeAction($request, $admission);
-
         $this->expectException(StateConflict::class);
-        $admission->handle($request, static fn (Request $request): Response => new ValidateRevocationReason()->handle(
-            $request,
-            static fn (Request $request): Response => $action->handle($request, $userId, $sessionId)
-        ));
+        $this->revoke($admission, $request, $this->revokeAction()->handle(...));
     }
 
     #[TestWith([true])]
@@ -194,20 +209,15 @@ final class AdminSessionHttpTest extends TestCase
         $this->fixture->sessions[$sessionId] = $session->revoke();
         $userId = ($missingUser ? UserId::generate() : $target->getId())->toString();
         [$request, $admission] = $this->serving($userId, $sessionId, '{"reason":"End old session"}');
-        $action = $this->revokeAction($request, $admission);
-
         $this->expectException(StateConflict::class);
-        $admission->handle($request, static fn (Request $request): Response => new ValidateRevocationReason()->handle(
-            $request,
-            static fn (Request $request): Response => $action->handle($request, $userId, $sessionId)
-        ));
+        $this->revoke($admission, $request, $this->revokeAction()->handle(...));
     }
 
     public function test_revoke_without_validated_input_stops_before_dispatch(): void
     {
-        [$request, $admission] = $this->serving('unused');
+        [$request] = $this->serving('unused');
         $this->expectException(LogicException::class);
-        $this->revokeAction($request, $admission)->handle($request, '', '');
+        $this->revokeAction()->handle($request);
     }
 
     #[TestWith(['{"reason":"first","reason":"second"}'])]
@@ -263,21 +273,33 @@ final class AdminSessionHttpTest extends TestCase
         return [$request, new AdminSessionRequestAdmission($router, $list, $revoke, $this->fixture->admission->authority(...))];
     }
 
-    private function listAction(AdminSessionRequestAdmission $requests): ListAdminSessionsAction
+    private function listAction(): ListAdminSessionsAction
     {
         $entry = $this->fixture->entry(self::createStub(TransactionalUnitOfWork::class), self::createStub(EventDispatcher::class));
 
-        return new ListAdminSessionsAction($requests, $this->fixture->admission, $entry->admitted, $entry->queries, new ListAdminSessionsResponder());
+        return new ListAdminSessionsAction($entry->queries, new ListAdminSessionsResponder());
     }
 
-    private function revokeAction(Request $request, AdminSessionRequestAdmission $requests): RevokeAdminSessionAction
+    private function revokeAction(): RevokeAdminSessionAction
     {
         $transaction = self::createStub(TransactionalUnitOfWork::class);
         $transaction->method('commitTransactional')->willReturnCallback(static fn (callable $work): mixed => $work());
         $entry = $this->fixture->entry($transaction, self::createStub(EventDispatcher::class));
 
-        $this->fixture->requestAdmission = static fn (UserId $target, RefreshSessionId $session): SecurityContext => $requests->takeRevocation($request, $target, $session);
+        return new RevokeAdminSessionAction($entry->commands, new RevokeAdminSessionResponder());
+    }
 
-        return new RevokeAdminSessionAction($this->fixture->admission, $entry->commands, new RevokeAdminSessionResponder());
+    private function input(AdminSessionRequestAdmission $requests): ValidateAdminSessionInput
+    {
+        return new ValidateAdminSessionInput($requests, $this->fixture->admission, $this->fixture->admitted);
+    }
+
+    /** @param Closure(Request): Response $next */
+    private function revoke(AdminSessionRequestAdmission $admission, Request $request, Closure $next): Response
+    {
+        return $admission->handle($request, fn (Request $request): Response => new ValidateRevocationReason()->handle(
+            $request,
+            fn (Request $request): Response => $this->input($admission)->handle($request, $next, 'revoke')
+        ));
     }
 }

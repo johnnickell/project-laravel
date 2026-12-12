@@ -7,6 +7,7 @@ namespace Tests\Support;
 use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
 use App\Application\AccessControl\Admission\RefreshSession\AdmittedSessionOperation;
 use Closure;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\Command\RevokeSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\ListActiveSessions;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\SessionView;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
@@ -47,6 +48,7 @@ final readonly class TrustedAdminSessionCalls
     public function revoke(UserId $target, RefreshSessionId $session, SessionRevocationReason $reason): void
     {
         $this->configure?->__invoke();
-        $this->admission->withRevocation($target, $session, $reason, $this->commands->execute(...));
+        $command = $this->admission->admitRevocation($target, $session, $reason);
+        $this->admitted->run(RevokeSession::class, $command->getActorId(), fn () => $this->commands->execute($command));
     }
 }

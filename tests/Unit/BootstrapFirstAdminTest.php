@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Application\AccessControl\Bootstrap\BootstrapFirstAdmin;
+use App\Adapter\Console\BootstrapFirstAdminCommand;
+use App\Application\AccessControl\Bootstrap\FirstAdminProgress;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
@@ -26,8 +27,15 @@ use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
+use Illuminate\Database\Connection;
+use Illuminate\Database\PostgresConnection;
+use Illuminate\Foundation\Application;
+use PDO;
+use PDOStatement;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 
 final class BootstrapFirstAdminTest extends TestCase
 {
@@ -47,9 +55,7 @@ final class BootstrapFirstAdminTest extends TestCase
             }
         });
 
-        $state = new BootstrapFirstAdmin($commands, $this->queries($id), $users)->complete($id, $email);
-
-        self::assertSame('committed', $state);
+        $this->assertResume('committed', $commands, $this->queries($id), $users, $id, $email);
         self::assertSame([ReconcileManagedPolicy::class, AssignRoleToUser::class], $seen);
     }
 
@@ -67,18 +73,18 @@ final class BootstrapFirstAdminTest extends TestCase
             self::assertInstanceOf(ReconcileManagedPolicy::class, $command);
         });
 
-        self::assertSame('invitation_only', new BootstrapFirstAdmin($commands, $this->queries($id), $users)->complete($id, $email));
+        $this->assertResume('invitation_only', $commands, $this->queries($id), $users, $id, $email);
     }
 
     public function test_preexisting_assignment_refuses_another_identity_before_effects(): void
     {
         $users = self::createMock(UserRepository::class);
-        $users->expects(self::once())->method('hasRoleAssignment')->with(RoleId::fromString(BootstrapFirstAdmin::ROLE_ID))->willReturn(true);
+        $users->expects(self::once())->method('hasRoleAssignment')->with(RoleId::fromString(FirstAdminProgress::ROLE_ID))->willReturn(true);
         $bus = self::createMock(CommandBus::class);
         $bus->expects(self::never())->method('execute');
         $id = UserId::generate();
 
-        self::assertSame('refused', new BootstrapFirstAdmin($bus, $this->queries($id), $users)->complete($id, EmailAddress::fromString('other@example.test')));
+        $this->assertResume('refused', $bus, $this->queries($id), $users, $id, EmailAddress::fromString('other@example.test'));
     }
 
     public function test_existing_incomplete_or_unrelated_state_cannot_be_substituted_for_the_reserved_invitation(): void
@@ -90,7 +96,7 @@ final class BootstrapFirstAdminTest extends TestCase
         $commands = self::createMock(CommandBus::class);
         $commands->expects(self::once())->method('execute')->with(self::isInstanceOf(ReconcileManagedPolicy::class));
 
-        self::assertSame('refused', new BootstrapFirstAdmin($commands, $this->queries($id), $users)->complete($id, $email));
+        $this->assertResume('refused', $commands, $this->queries($id), $users, $id, $email);
     }
 
     public function test_competing_assignment_between_policy_and_assignment_does_not_receive_another_grant(): void
@@ -103,7 +109,7 @@ final class BootstrapFirstAdminTest extends TestCase
         $commands = self::createMock(CommandBus::class);
         $commands->expects(self::once())->method('execute')->with(self::isInstanceOf(ReconcileManagedPolicy::class));
 
-        self::assertSame('refused', new BootstrapFirstAdmin($commands, $this->queries($id), $users)->complete($id, $email));
+        $this->assertResume('refused', $commands, $this->queries($id), $users, $id, $email);
     }
 
     public function test_an_incomplete_or_mutating_policy_plan_holds_before_invitation(): void
@@ -114,8 +120,35 @@ final class BootstrapFirstAdminTest extends TestCase
             $commands = self::createMock(CommandBus::class);
             $commands->expects(self::never())->method('execute');
             $query = $complete ? $this->queries($id, ManagedPolicyChangeAction::RECONCILE, false) : self::createStub(QueryBus::class);
-            self::assertSame('invitation_not_observed', new BootstrapFirstAdmin($commands, $query, self::createStub(UserRepository::class))->complete($id, $mailbox));
+            $this->assertResume('invitation_not_observed', $commands, $query, self::createStub(UserRepository::class), $id, $mailbox);
         }
+    }
+
+    private function assertResume(string $status, CommandBus $commands, QueryBus $query, UserRepository $users, UserId $id, EmailAddress $email): void
+    {
+        $statement = self::createStub(PDOStatement::class);
+        $statement->method('fetchColumn')->willReturn(1);
+        $pdo = self::createStub(PDO::class);
+        $pdo->method('query')->willReturn($statement);
+        $connection = $this->getMockBuilder(PostgresConnection::class)
+            ->setConstructorArgs([$pdo, 'unit-test', '', ['driver' => 'pgsql']])
+            ->onlyMethods(['select'])->getMock();
+        $connection->method('select')->willReturn([(object) ['user_id' => $id->toString(), 'email' => $email->canonical()]]);
+        $app = new Application();
+        $app->instance(Connection::class, $connection);
+        $app->instance(CommandBus::class, $commands);
+        $app->instance(QueryBus::class, $query);
+        $app->instance(UserRepository::class, $users);
+        $entry = new BootstrapFirstAdminCommand();
+        $entry->setLaravel($app);
+        $output = new BufferedOutput();
+        $input = new ArrayInput(['email' => $email->canonical(), '--confirm-bootstrap' => true, '--resume' => $id->toString()]);
+
+        self::assertSame($status === 'committed' ? 0 : 1, $entry->run($input, $output));
+        self::assertStringContainsString(
+            $status === 'committed' ? 'Invitation intent and administrator assignment committed.' : 'Bootstrap outcome: '.$status.'.',
+            $output->fetch()
+        );
     }
 
     private function queries(UserId $id, ManagedPolicyChangeAction $action = ManagedPolicyChangeAction::UNCHANGED, bool $invited = true): QueryBus

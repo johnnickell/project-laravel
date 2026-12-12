@@ -15,9 +15,6 @@ use App\Adapter\Persistence\Repository\EloquentRoleRepository;
 use App\Adapter\Persistence\Repository\EloquentUserRepository;
 use App\Adapter\Persistence\Repository\PostgresAuditEvidenceRepository;
 use App\Adapter\Queue\PrivateInvitationDelivery;
-use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
-use App\Application\AccessControl\Admission\RefreshSession\AdmittedSessionOperation;
-use App\Application\AccessControl\Admission\RefreshSession\RequireAdminRevocationAdmission;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\DeliverUserInvitationHandler;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\ExpireInvitationDeliveryHandler;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\EventSubscriber\InvitationDeliverySubscriber;
@@ -45,7 +42,6 @@ use Fight\Common\Adapter\Messaging\Query\RoutingQueryBus;
 use Fight\Common\Adapter\ServiceContainer\Laravel\MessagingServiceProvider;
 use Fight\Common\Application\Messaging\Command\AsynchronousCommandBus;
 use Fight\Common\Application\Messaging\Command\CommandBus;
-use Fight\Common\Application\Messaging\Command\CommandHandler;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Messaging\Query\QueryBus;
@@ -83,18 +79,13 @@ final class FirstAdminServiceProvider extends ServiceProvider
             $handlers = [
                 ReconcileManagedPolicyHandler::class,
                 InvitePendingUserHandler::class,
-                AssignRoleToUserHandler::class
+                AssignRoleToUserHandler::class,
+                RevokeSessionHandler::class
             ];
             foreach ($handlers as $handler) {
                 $app->bind($handler);
                 $router->registerHandler($handler::commandRegistration(), $handler);
             }
-            $app->bind(RequireAdminRevocationAdmission::class, static fn (Application $app): RequireAdminRevocationAdmission => new RequireAdminRevocationAdmission(
-                $app->make(AdminSessionAdmission::class),
-                $app->make(AdmittedSessionOperation::class),
-                static fn (): CommandHandler => $app->make(RevokeSessionHandler::class)
-            ));
-            $router->registerHandler(RequireAdminRevocationAdmission::commandRegistration(), RequireAdminRevocationAdmission::class);
             foreach ([DeliverUserInvitationHandler::class, ExpireInvitationDeliveryHandler::class] as $handler) {
                 $name = $handler::commandRegistration();
                 $app->bind($name, static fn (Application $app): PrivateInvitationDelivery => new PrivateInvitationDelivery($app->make($handler)));

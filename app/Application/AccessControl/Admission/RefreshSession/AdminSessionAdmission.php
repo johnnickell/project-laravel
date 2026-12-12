@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Application\AccessControl\Admission\RefreshSession;
 
-use Closure;
 use Fight\AccessControl\Application\AccessControl\Authorization\Admission\AdmissionMode;
 use Fight\AccessControl\Application\AccessControl\Authorization\Admission\PermissionAdmission;
 use Fight\AccessControl\Application\AccessControl\Authorization\Admission\PermissionDeclaration;
@@ -31,23 +30,20 @@ use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use LogicException;
 
-final class AdminSessionAdmission
+final readonly class AdminSessionAdmission
 {
     public const string READ = 'READ_SESSIONS';
     public const string REVOKE = 'DELETE_SESSIONS';
 
-    private readonly AuthoritativePrincipalResolver $principals; // @phpstan-ignore property.internalClass (Documented v0.11.1 User composition.)
-    private ?RevokeSession $admittedRevocation = null;
+    private AuthoritativePrincipalResolver $principals; // @phpstan-ignore property.internalClass (Documented v0.11.1 User composition.)
 
-    /** @param Closure(UserId, RefreshSessionId): SecurityContext $requestAdmission */
     public function __construct(
-        private readonly AuthenticationContextProvider $authentication,
-        private readonly UserRepository $users,
-        private readonly RefreshSessionRepository $sessions,
+        private AuthenticationContextProvider $authentication,
+        private UserRepository $users,
+        private RefreshSessionRepository $sessions,
         RoleRepository $roles,
-        private readonly PermissionRepository $permissions,
-        Clock $clock,
-        private readonly Closure $requestAdmission
+        private PermissionRepository $permissions,
+        Clock $clock
     ) {
         $this->principals = new AuthoritativePrincipalResolver($users, $sessions, $roles, $permissions, $clock); // @phpstan-ignore method.internalClass, new.internalClass (Documented v0.11.1 User composition.)
     }
@@ -115,46 +111,19 @@ final class AdminSessionAdmission
         return ['actor' => $actor, 'currentSession' => $principal->getRefreshSessionId()];
     }
 
-    /** @param Closure(RevokeSession): void $dispatch */
-    public function withRevocation(
+    public function admitRevocation(
         UserId $target,
         RefreshSessionId $sessionId,
         SessionRevocationReason $reason,
-        Closure $dispatch,
-        bool $http = false
-    ): void {
-        $operation = RevokeSession::class;
-        if ($http) {
-            $context = ($this->requestAdmission)($target, $sessionId);
-            $identity = $this->admitTarget($operation, $target, $context);
-        } else {
-            $identity = $this->admit($operation, $target);
-        }
-        $this->assertSessionOwner($target, $sessionId);
-        $command = new RevokeSession($identity['actor'], $identity['currentSession'], $sessionId, $reason);
-        $previous = $this->admittedRevocation;
-        $this->admittedRevocation = $command;
-        try {
-            $dispatch($command);
-        } finally {
-            $this->admittedRevocation = $previous;
-        }
-    }
-
-    public function consumeRevocation(RevokeSession $command): void
-    {
-        if ($this->admittedRevocation !== $command) {
-            throw new PermissionDenied('Session administration rejected.');
-        }
-        $this->admittedRevocation = null;
-    }
-
-    private function assertSessionOwner(UserId $target, RefreshSessionId $sessionId): void
-    {
+        ?SecurityContext $context = null
+    ): RevokeSession {
+        $identity = $context === null ? $this->admit(RevokeSession::class, $target) : $this->admitTarget(RevokeSession::class, $target, $context);
         $session = $this->sessions->getById($sessionId);
         if ($session === null || ! $session->getId()->equals($sessionId) || ! $session->getUserId()->equals($target)) {
             throw new StateConflict();
         }
+
+        return new RevokeSession($identity['actor'], $identity['currentSession'], $sessionId, $reason);
     }
 
     private function assertManagedPermission(AuthenticatedUserPrincipal $principal, PermissionName $required): void

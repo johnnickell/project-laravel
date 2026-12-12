@@ -6,7 +6,7 @@ Users, sessions or Agents.
 
 ### Protected request flow
 
-This view describes [TASK-00030](../../planning/tasks/00030-TASK.md) in the same source revision as this file.
+This view describes [TASK-00032](../../planning/tasks/00032-TASK.md) in the same source revision as this file.
 Arrows describe runtime calls, not static dependencies. The request ends through the existing safe JSend
 response; a trusted in-process caller receives the package result or exception instead.
 
@@ -14,13 +14,11 @@ response; a trusted in-process caller receives the package result or exception i
 flowchart TD
     route["GET or DELETE serving route"] -->|1. Authenticate and admit| middleware["AdminSessionRequestAdmission and package PermissionMiddleware"]
     middleware -->|Refused| deny["Safe failure before protected binding or validation"]
-    middleware -->|2. Bind and validate| action["Named Laravel action"]
-    action -->|3. Consume matching request admission| target["AdminSessionAdmission: check target and revoke ownership"]
-    trusted["Trusted non-HTTP caller"] -->|3. Admit afresh, then check revoke ownership| target
-    target -->|4a. Fetch with QueryBus| query["AccessControl ListActiveSessionsHandler"]
-    target -->|4b. Execute with CommandBus| guard["RequireAdminRevocationAdmission"]
-    guard -->|Consume exact command admission| command["AccessControl RevokeSessionHandler"]
-    guard -->|No matching admission| denied["Reject before handler"]
+    middleware -->|2. Bind and validate| input["ValidateAdminSessionInput"]
+    input -->|3. Check target and revoke ownership| target["AdminSessionAdmission"]
+    target -->|Checked message and admitted actor| action["Named Laravel action"]
+    action -->|4a. Fetch through QueryBus| query["AccessControl ListActiveSessionsHandler"]
+    action -->|4b. Execute through CommandBus| command["AccessControl RevokeSessionHandler"]
     query -->|5a. Fetch owner-scoped page and total| database[("Eloquent on PostgreSQL")]
     command -->|5b. Conditional update and restricted audit| transaction["Common unit of work on one connection"]
     transaction -->|Atomic write| database
@@ -29,9 +27,9 @@ flowchart TD
 
 | Steps | Source trace |
 | --- | --- |
-| 1–2 | [The API routes](../../routes/api.php) bind both actions. [Bootstrap](../../bootstrap/app.php) orders admission before protected binding. [The route middleware](../../app/Adapter/Http/Middleware/Api/V1/Users/Sessions/AdminSessionRequestAdmission.php) keeps admission on the exact request and clears it on exit. |
-| 3 | [The list action](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/ListAdminSessionsAction.php) and [the revoke action](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/RevokeAdminSessionAction.php) consume the matching admission. [The shared policy](../../app/Application/AccessControl/Admission/RefreshSession/AdminSessionAdmission.php) rejects self-management and checks the route owner before revoke dispatch. Trusted callers use the same policy with their actual authentication provider. |
-| 4 | [The configured bus](../../app/Adapter/Providers/FirstAdminServiceProvider.php) routes revocation through [the admission guard](../../app/Application/AccessControl/Admission/RefreshSession/RequireAdminRevocationAdmission.php). The guard consumes admission for that exact command before calling the published handler with its original envelope. [The operation scope](../../app/Application/AccessControl/Admission/RefreshSession/AdmittedSessionOperation.php) carries the admitted actor to the package authorization port once; it does not recheck the target or grant. |
+| 1–2 | [The API routes](../../routes/api.php) bind both actions. The actions declare their permissions and middleware. [Bootstrap](../../bootstrap/app.php) orders [admission](../../app/Adapter/Http/Middleware/Api/V1/Users/Sessions/AdminSessionRequestAdmission.php) before binding and protected input validation. |
+| 3 | [Input middleware](../../app/Adapter/Http/Middleware/Api/V1/Users/Sessions/ValidateAdminSessionInput.php) consumes the matching request admission and prepares the package message. [The shared admission policy](../../app/Application/AccessControl/Admission/RefreshSession/AdminSessionAdmission.php) rejects self-management and checks the route owner before revoke dispatch. Trusted callers use the same policy with their actual authentication provider. |
+| 4 | [List](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/ListAdminSessionsAction.php) calls `QueryBus`; [revoke](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/RevokeAdminSessionAction.php) calls `CommandBus`. [Composition](../../app/Adapter/Providers/FirstAdminServiceProvider.php) routes both directly to the published handlers. [The operation scope](../../app/Application/AccessControl/Admission/RefreshSession/AdmittedSessionOperation.php) exposes the admitted actor to the package handler's authorization port without rerunning entry admission. |
 | 5–6 | [The Eloquent session repository](../../app/Adapter/Persistence/Repository/EloquentRefreshSessionRepository.php) returns domain snapshots and replaces only the exact revocation successor. [The restricted audit repository](../../app/Adapter/Persistence/Repository/PostgresAuditEvidenceRepository.php) writes on the owning transaction. The package handler dispatches its events directly. |
 
 The list uses `paginate()` with owner and usability filters and stable creation-time and ID order. The page and

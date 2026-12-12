@@ -6,7 +6,7 @@ namespace Tests\Unit;
 
 use App\Adapter\Console\BootstrapFirstAdminCommand;
 use App\Adapter\Console\RecoverInvitationsCommand;
-use App\Application\AccessControl\Bootstrap\BootstrapFirstAdmin;
+use App\Application\AccessControl\Bootstrap\FirstAdminProgress;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
@@ -186,7 +186,7 @@ final class InvitationConsoleTest extends TestCase
         } else {
             $at = new DateTimeImmutable();
             $user = User::invite($verified, EmailAddress::fromString('unit@example.test'), $at);
-            $user->assignRole(RoleId::fromString(BootstrapFirstAdmin::ROLE_ID), $at);
+            $user->assignRole(RoleId::fromString(FirstAdminProgress::ROLE_ID), $at);
             $users->method('getById')->willReturn($user);
             $users->method('hasRoleAssignment')->willReturn(true);
             $queries->method('fetch')->willReturn(new InvitationDeliveryStatusView(
