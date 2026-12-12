@@ -11,10 +11,10 @@ for exact references and audit evidence. The [prior 1.4/0.8 handoff](planning/wa
 describes the earlier baseline, not the current lock.
 
 The application serves the HTML homepage and retains the Laravel default transaction connection and fail-closed
-JWT/HMAC credential selection. The trusted in-process admin session entry admits list and revoke separately.
-The real package handlers use [Laravel PostgreSQL adapters](docs/engineering/ADMIN_SESSION_PERSISTENCE.md).
-List reads current owner-scoped sessions; revoke commits the exact session update with restricted audit before
-publishing a success event. [TICKET-00009](planning/tickets/00009-TICKET.md) records the persistence and atomic
+JWT/HMAC credential selection. HTTP and trusted in-process callers admit list and revoke separately before
+calling the configured Fight Common buses. Package handlers use [Laravel Eloquent repositories](docs/engineering/ADMIN_SESSION_PERSISTENCE.md)
+on PostgreSQL. List reads the owner-scoped page; revoke checks the session owner at entry and commits the
+conditional update with restricted audit before the configured dispatcher publishes success. [TICKET-00009](planning/tickets/00009-TICKET.md) records the persistence and atomic
 audit proof, including the opt-in checkout-private test database. The two serving admin session routes use verified
 bearer identity and fresh permission admission before protected inputs. [TICKET-00010](planning/tickets/00010-TICKET.md)
 records the Kernel proof. This slice does not issue tokens, implement persistent HMAC replay prevention or serve

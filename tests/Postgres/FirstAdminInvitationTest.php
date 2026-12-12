@@ -13,13 +13,27 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUserInvitation;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\ExpireInvitationDelivery;
+use Fight\AccessControl\Domain\AccessControl\Agent\AgentCredentialId;
+use Fight\AccessControl\Domain\AccessControl\Agent\AgentId;
+use Fight\AccessControl\Domain\AccessControl\Agent\AgentRepository;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryClaimToken;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryFailure;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPermissionDefinition;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicyChangeAction;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Query\PreviewManagedPolicy;
+use Fight\AccessControl\Domain\AccessControl\Permission\Permission;
+use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
+use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
+use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
+use Fight\AccessControl\Domain\AccessControl\Permission\PermissionTier;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Application\Error\Exception\RuleViolation;
 use Fight\Common\Application\Messaging\Command\CommandBus;
+use Fight\Common\Application\Messaging\Query\QueryBus;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Queue;
@@ -41,6 +55,55 @@ final class FirstAdminInvitationTest extends TestCase
         } finally {
             $holder->selectOne('select pg_advisory_unlock(61835, 178)');
         }
+    }
+
+    public function test_empty_agent_authority_has_no_permission_assignment(): void
+    {
+        $this->withInvitationSchema(function (): void {
+            $agents = $this->app->make(AgentRepository::class);
+            self::assertFalse($agents->hasPermissionAssignment(PermissionId::generate()));
+        });
+    }
+
+    public function test_managed_policy_preview_sees_persisted_agent_membership(): void
+    {
+        $this->withInvitationSchema(function (Connection $connection): void {
+            $at = new DateTimeImmutable('2026-10-24T12:00:00+00:00');
+            $permission = PermissionId::generate();
+            $name = PermissionName::fromString('READ_FIXTURE');
+            $this->app->make(PermissionRepository::class)->add(Permission::defineManaged($permission, $name, PermissionTier::ADMIN_SAFE, $at));
+            $preview = new PreviewManagedPolicy(new ManagedPolicy([
+                new ManagedPermissionDefinition($permission, $name, PermissionTier::SUPER_ADMIN_ONLY)
+            ], []));
+            $queries = $this->app->make(QueryBus::class);
+            self::assertSame(ManagedPolicyChangeAction::RECONCILE, $queries->fetch($preview)->getPermissions()[0]->getAction());
+
+            $agent = AgentId::generate();
+            $credential = AgentCredentialId::generate();
+            $connection->table('access_agents')->insert([
+                'id'                             => $agent->toString(),
+                'name'                           => 'policy fixture',
+                'state'                          => 'active',
+                'credential_id'                  => $credential->toString(),
+                'credential_revision'            => 0,
+                'credential_envelope'            => 'synthetic-encrypted-fixture',
+                'permission_assignment_revision' => 1,
+                'created_at'                     => $at->format(DATE_ATOM),
+                'updated_at'                     => $at->format(DATE_ATOM)
+            ]);
+            $connection->table('access_agent_permissions')->insert([
+                'agent_id'      => $agent->toString(),
+                'permission_id' => $permission->toString()
+            ]);
+            $agents = $this->app->make(AgentRepository::class);
+            self::assertTrue($agents->hasPermissionAssignment($permission));
+            self::assertEquals([$permission], $agents->getById($agent)?->getPermissionIds());
+            self::assertEquals($agent, $agents->getByCredentialId($credential)?->getId());
+
+            $this->expectException(RuleViolation::class);
+            $this->expectExceptionMessage('Protected promotion conflicts with Agent membership.');
+            $queries->fetch($preview);
+        });
     }
 
     public function test_rollback_suppresses_issuance_and_explicit_resume_keeps_the_reserved_identity(): void
@@ -163,7 +226,8 @@ final class FirstAdminInvitationTest extends TestCase
         $this->app->instance('db.connection', $db);
         $migrations = [
             require database_path('migrations/2026_09_01_000001_create_access_control_authority.php'),
-            require database_path('migrations/2026_09_01_000002_create_first_admin_invitation.php')
+            require database_path('migrations/2026_09_01_000002_create_first_admin_invitation.php'),
+            require database_path('migrations/2026_09_01_000004_create_agent_authority.php')
         ];
         foreach ($migrations as $migration) {
             $migration->up($db);

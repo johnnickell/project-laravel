@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Persistence\Postgres;
+namespace App\Adapter\Persistence\Repository;
 
+use App\Adapter\Models\ActivationGrantRecord;
+use App\Adapter\Persistence\Postgres\StoredActivationGrant;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
@@ -15,59 +17,62 @@ use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Exception\Creden
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\ExpiredCredentialDelivery;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Illuminate\Database\Connection;
-use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Eloquent\Builder;
 use LogicException;
-use stdClass;
 
 /**
  * Stores the one initial generation and its guarded delivery transitions.
  */
-final readonly class PostgresActivationGrants implements ActivationGrantRepository
+final readonly class EloquentActivationGrantRepository implements ActivationGrantRepository
 {
-    public function __construct(private Connection $db)
+    public function __construct(private Connection $connection)
     {
     }
 
     public function findDue(DateTimeImmutable $at, int $limit): array
     {
-        return $this->recoverable()->where('expires_at', '>', StoredActivationGrant::timestamp($at))
-            ->where('next_attempt_at', '<=', StoredActivationGrant::timestamp($at))
-            ->orderBy('next_attempt_at')->orderBy('delivery_id')->limit($limit)->get()->map(
-                static function (stdClass $row): DueCredentialDelivery {
-                    $grant = StoredActivationGrant::hydrate($row);
-                    $work = $grant->getDelivery();
+        $records = $this->recoverable()->where('expires_at', '>', StoredActivationGrant::timestamp($at))
+            ->where('next_attempt_at', '<=', StoredActivationGrant::timestamp($at));
+        $records->getQuery()->orderBy('next_attempt_at')->orderBy('delivery_id')->limit($limit);
 
-                    return new DueCredentialDelivery(
-                        $grant->purpose(),
-                        $work->getId(),
-                        $grant->getUserId(),
-                        $work->getNextAttemptAt(),
-                        $grant->getRevision(),
-                        $work->getStatus()
-                    );
-                }
-            )->all();
+        return $records->get()->map(
+            static function (ActivationGrantRecord $row): DueCredentialDelivery {
+                $grant = StoredActivationGrant::hydrate($row);
+                $work = $grant->getDelivery();
+
+                return new DueCredentialDelivery(
+                    $grant->purpose(),
+                    $work->getId(),
+                    $grant->getUserId(),
+                    $work->getNextAttemptAt(),
+                    $grant->getRevision(),
+                    $work->getStatus()
+                );
+            }
+        )->all();
     }
 
     public function findExpired(DateTimeImmutable $at, int $limit): array
     {
-        return $this->recoverable()->where('expires_at', '<=', StoredActivationGrant::timestamp($at))
-            ->orderBy('expires_at')->orderBy('delivery_id')->limit($limit)->get()->map(
-                static function (stdClass $row): ExpiredCredentialDelivery {
-                    $grant = StoredActivationGrant::hydrate($row);
-                    $work = $grant->getDelivery();
+        $records = $this->recoverable()->where('expires_at', '<=', StoredActivationGrant::timestamp($at));
+        $records->getQuery()->orderBy('expires_at')->orderBy('delivery_id')->limit($limit);
 
-                    return new ExpiredCredentialDelivery(
-                        $grant->purpose(),
-                        $work->getId(),
-                        $grant->getUserId(),
-                        null,
-                        $grant->getExpiresAt(),
-                        $grant->getRevision(),
-                        $work->getStatus()
-                    );
-                }
-            )->all();
+        return $records->get()->map(
+            static function (ActivationGrantRecord $row): ExpiredCredentialDelivery {
+                $grant = StoredActivationGrant::hydrate($row);
+                $work = $grant->getDelivery();
+
+                return new ExpiredCredentialDelivery(
+                    $grant->purpose(),
+                    $work->getId(),
+                    $grant->getUserId(),
+                    null,
+                    $grant->getExpiresAt(),
+                    $grant->getRevision(),
+                    $work->getStatus()
+                );
+            }
+        )->all();
     }
 
     public function getById(ActivationGrantId $activationGrantId): ?ActivationGrant
@@ -99,7 +104,8 @@ final readonly class PostgresActivationGrants implements ActivationGrantReposito
     {
         $this->requireTransaction();
         $query = $this->table()->where('user_id', $predecessor->getUserId()->toString());
-        $row = $query->lockForUpdate()->first();
+        $query->getQuery()->lockForUpdate();
+        $row = $query->first();
         if ($row === null) {
             return false;
         }
@@ -153,7 +159,7 @@ final readonly class PostgresActivationGrants implements ActivationGrantReposito
 
     private function requireTransaction(): void
     {
-        if ($this->db->transactionLevel() === 0) {
+        if ($this->connection->transactionLevel() === 0) {
             throw new LogicException('Invitation writes require a transaction.');
         }
     }
@@ -165,11 +171,13 @@ final readonly class PostgresActivationGrants implements ActivationGrantReposito
         return $row === null ? null : StoredActivationGrant::hydrate($row);
     }
 
+    /** @return Builder<ActivationGrantRecord> */
     private function table(): Builder
     {
-        return $this->db->table('access_activation_grants')->useWritePdo();
+        return new Builder($this->connection->query()->useWritePdo())->setModel(new ActivationGrantRecord());
     }
 
+    /** @return Builder<ActivationGrantRecord> */
     private function recoverable(): Builder
     {
         return $this->table()->where('recoverable', true);

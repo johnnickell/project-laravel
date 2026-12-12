@@ -4,18 +4,16 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Adapter\Persistence\AdminRevocationSessions;
+use App\Application\AccessControl\Admission\RefreshSession\AdmittedSessionOperation;
 use Closure;
-use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
 use Fight\AccessControl\Domain\AccessControl\Permission\Permission;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Event\RefreshSessionRevoked;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\Exception\SessionAdministrationAuthorizationException;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\ListActiveSessions;
-use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
-use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionRepository;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\SessionRevocationReason;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
@@ -23,6 +21,7 @@ use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
+use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use Fight\Common\Domain\Repository\Pagination;
 use LogicException;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -30,7 +29,7 @@ use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Tests\Support\AdminSessionFixture;
 
-final class AdminSessionsTest extends TestCase
+final class AdminSessionAdmissionTest extends TestCase
 {
     private AdminSessionFixture $fixture;
 
@@ -149,7 +148,7 @@ final class AdminSessionsTest extends TestCase
         self::assertSame(0, $this->fixture->writes);
     }
 
-    public function test_in_transaction_owner_check_rejects_another_user_actor_and_absent_sessions_without_disclosure(): void
+    public function test_entry_owner_check_rejects_another_user_actor_and_absent_sessions_without_disclosure(): void
     {
         $actor = $this->fixture->user('admin', admin: true);
         $this->fixture->authenticate($actor, $this->fixture->session($actor));
@@ -162,7 +161,12 @@ final class AdminSessionsTest extends TestCase
         $entry = $this->fixture->entry($this->transaction(), $events);
 
         foreach ([$actorSession->getId(), $otherSession->getId(), RefreshSessionId::generate()] as $sessionId) {
-            $this->denies(fn () => $entry->revoke($target->getId(), $sessionId, $this->reason()));
+            try {
+                $entry->revoke($target->getId(), $sessionId, $this->reason());
+                self::fail('A session outside the route owner reached dispatch.');
+            } catch (StateConflict) {
+                self::assertSame(0, $this->fixture->writes);
+            }
         }
         self::assertSame(0, $this->fixture->writes);
     }
@@ -186,31 +190,6 @@ final class AdminSessionsTest extends TestCase
         self::assertTrue($this->fixture->sessions[$session->getId()->toString()]->isRevoked());
     }
 
-    public function test_session_owner_replaced_after_admission_is_checked_by_the_handler(): void
-    {
-        $actor = $this->fixture->user('admin', admin: true);
-        $this->fixture->authenticate($actor, $this->fixture->session($actor));
-        $target = $this->fixture->user('target');
-        $session = $this->fixture->session($target);
-        $differentOwner = $this->fixture->user('different-owner');
-        $this->fixture->grant($this->fixture->managedPermission('DELETE_SESSIONS'));
-        $transaction = self::createStub(TransactionalUnitOfWork::class);
-        $transaction->method('commitTransactional')->willReturnCallback(function (callable $work) use ($differentOwner, $session): mixed {
-            $this->fixture->session($differentOwner, $session->getId());
-
-            return $work();
-        });
-        $events = $this->createMock(EventDispatcher::class);
-        $events->expects($this->never())->method('trigger');
-        $entry = $this->fixture->entry($transaction, $events);
-
-        $this->denies(fn () => $entry->revoke($target->getId(), $session->getId(), $this->reason()));
-
-        $stored = $this->fixture->sessions[$session->getId()->toString()];
-        self::assertSame($differentOwner->getId(), $stored->getUserId());
-        self::assertFalse($stored->isRevoked());
-    }
-
     public function test_a_lost_session_revision_does_not_publish_success(): void
     {
         $actor = $this->fixture->user('admin', admin: true);
@@ -220,7 +199,7 @@ final class AdminSessionsTest extends TestCase
         $this->fixture->grant($this->fixture->managedPermission('DELETE_SESSIONS'));
         $this->fixture->rejectReplacement = true;
         $events = $this->createMock(EventDispatcher::class);
-        $events->expects($this->never())->method('trigger');
+        $events->expects($this->once())->method('trigger')->with(self::isInstanceOf(CommandFailedEvent::class));
         $entry = $this->fixture->entry($this->transaction(), $events);
 
         try {
@@ -246,13 +225,13 @@ final class AdminSessionsTest extends TestCase
         try {
             $entry->revoke($target->getId(), $session->getId(), $this->reason());
             self::fail('The post-commit failure was swallowed.');
-        } catch (RuntimeException $exception) {
-            self::assertSame($failure, $exception->getPrevious());
+        } catch (PermissionDenied $exception) {
+            self::assertSame($failure, $exception);
             self::assertTrue($this->fixture->sessions[$session->getId()->toString()]->isRevoked());
         }
     }
 
-    public function test_transaction_fault_is_not_reclassified_as_permission_denial_or_published_as_an_event(): void
+    public function test_transaction_fault_is_reported_once_without_replacing_it(): void
     {
         $actor = $this->fixture->user('admin', admin: true);
         $this->fixture->authenticate($actor, $this->fixture->session($actor));
@@ -263,7 +242,7 @@ final class AdminSessionsTest extends TestCase
         $failure = new RuntimeException('Storage unavailable.');
         $transaction->method('commitTransactional')->willThrowException($failure);
         $events = $this->createMock(EventDispatcher::class);
-        $events->expects($this->never())->method('trigger');
+        $events->expects($this->once())->method('trigger')->with(self::isInstanceOf(CommandFailedEvent::class));
         $entry = $this->fixture->entry($transaction, $events);
 
         try {
@@ -304,22 +283,15 @@ final class AdminSessionsTest extends TestCase
         );
     }
 
-    #[TestWith(['getByUserId'])]
-    #[TestWith(['getAllActiveByUserId'])]
-    #[TestWith(['getByCredential'])]
-    #[TestWith(['getByUsedCredential'])]
-    public function test_revocation_repository_refuses_unrelated_reads(string $method): void
+    public function test_consumed_scope_cannot_authorize_another_handler_call(): void
     {
+        $admitted = new AdmittedSessionOperation();
         $actor = UserId::generate();
-        $scope = new AdminRevocationSessions(self::createStub(RefreshSessionRepository::class), $actor);
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('Unsupported operation in admin revocation.');
-
-        match ($method) {
-            'getByUserId' => $scope->getByUserId($actor, new DateTimeImmutable(), new Pagination(1, 5)),
-            'getAllActiveByUserId' => $scope->getAllActiveByUserId($actor, new DateTimeImmutable()),
-            default => $scope->{$method}(RefreshCredential::fromString(str_repeat('ab', 32))),
-        };
+        $this->expectException(SessionAdministrationAuthorizationException::class);
+        $admitted->run(ListActiveSessions::class, $actor, static function () use ($admitted, $actor): void {
+            $admitted->assertAllowed(ListActiveSessions::class, $actor);
+            $admitted->assertAllowed(ListActiveSessions::class, $actor);
+        });
     }
 
     private function transaction(): TransactionalUnitOfWork

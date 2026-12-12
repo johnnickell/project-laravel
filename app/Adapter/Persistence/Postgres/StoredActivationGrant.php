@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Persistence\Postgres;
 
+use App\Adapter\Models\ActivationGrantRecord;
 use DateTimeImmutable;
 use DateTimeZone;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
@@ -11,14 +12,13 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
-use stdClass;
 
 /**
  * Maps durable invitation authority and its owned delivery together.
  */
 final class StoredActivationGrant extends ActivationGrant
 {
-    public static function hydrate(stdClass $row): self
+    public static function hydrate(ActivationGrantRecord $row): self
     {
         $data = json_decode($row->state, true, flags: JSON_THROW_ON_ERROR);
         $user = UserId::fromString($row->user_id);

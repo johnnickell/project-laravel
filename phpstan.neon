@@ -6,3 +6,6 @@ parameters:
     paths:
         - app
     tmpDir: var/cache/phpstan
+    parallel:
+        # Keep fresh PHPStan workers within the container's PHP memory limit when reflecting Eloquent.
+        jobSize: 8

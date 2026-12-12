@@ -2,19 +2,21 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Persistence\Postgres;
+namespace App\Adapter\Persistence\Repository;
 
 use App\Adapter\Models\PermissionRecord;
+use App\Adapter\Persistence\Postgres\StoredActivationGrant;
+use App\Adapter\Persistence\Postgres\StoredPermission;
 use Fight\AccessControl\Domain\AccessControl\Permission\Permission;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
 use Fight\Common\Domain\Repository\Pagination;
 use Illuminate\Database\Connection;
+use Illuminate\Database\Eloquent\Builder;
 use LogicException;
-use stdClass;
 
-final readonly class PostgresPermissions implements PermissionRepository
+final readonly class EloquentPermissionRepository implements PermissionRepository
 {
     public function __construct(private Connection $connection)
     {
@@ -27,7 +29,7 @@ final readonly class PostgresPermissions implements PermissionRepository
 
     public function getByName(PermissionName $name): ?Permission
     {
-        $row = $this->connection->table('access_permissions')->useWritePdo()->where('name', $name->toString())->first();
+        $row = $this->records()->where('name', $name->toString())->first();
 
         return $row === null ? null : self::hydrate($row);
     }
@@ -39,14 +41,15 @@ final readonly class PostgresPermissions implements PermissionRepository
      */
     public function getByIds(array $ids): array
     {
-        return $this->connection->table('access_permissions')->useWritePdo()
-            ->whereIn('id', array_map(static fn (PermissionId $id): string => $id->toString(), $ids))
-            ->get()->map(self::hydrate(...))->values()->all();
+        $records = $this->records();
+        $records->getQuery()->whereIn('id', array_map(static fn (PermissionId $id): string => $id->toString(), $ids));
+
+        return $records->get()->map(self::hydrate(...))->values()->all();
     }
 
     public function add(Permission $permission): void
     {
-        $this->connection->table('access_permissions')->insert(self::fields($permission));
+        $this->records()->insert(self::fields($permission));
     }
 
     public function getAll(Pagination $pagination): never
@@ -56,7 +59,7 @@ final readonly class PostgresPermissions implements PermissionRepository
 
     public function getManaged(): array
     {
-        return $this->connection->table('access_permissions')->useWritePdo()->where('managed', true)
+        return $this->records()->where('managed', true)
             ->get()->map(self::hydrate(...))->values()->all();
     }
 
@@ -67,8 +70,9 @@ final readonly class PostgresPermissions implements PermissionRepository
 
     public function replace(Permission $expected, Permission $replacement): bool
     {
-        $row = $this->connection->table('access_permissions')->where('id', $expected->getId()->toString())
-            ->lockForUpdate()->first();
+        $records = $this->records()->whereKey($expected->getId()->toString());
+        $records->getQuery()->lockForUpdate();
+        $row = $records->first();
 
         // Initial bootstrap verifies existing definitions; it never edits installed policy.
         return $row !== null && self::fields(self::hydrate($row)) === self::fields($expected)
@@ -93,8 +97,14 @@ final readonly class PostgresPermissions implements PermissionRepository
         ];
     }
 
-    private static function hydrate(stdClass $row): Permission
+    private static function hydrate(PermissionRecord $record): Permission
     {
-        return StoredPermission::hydrate(new PermissionRecord()->setRawAttributes((array) $row));
+        return StoredPermission::hydrate($record);
+    }
+
+    /** @return Builder<PermissionRecord> */
+    private function records(): Builder
+    {
+        return new Builder($this->connection->query()->useWritePdo())->setModel(new PermissionRecord());
     }
 }

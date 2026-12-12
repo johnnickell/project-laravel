@@ -20,8 +20,8 @@ substitute a requirements TICKET for an approved implementation TASK.
 
 ## Now
 
-Once the refactor plan reaches `develop`, [TASK-00030](00030-TASK.md), the Eloquent and shared
-message-bus refactor, is next. Keep all other implementation on hold until the refactor is accepted and integrated.
+Keep other implementation on hold until the [approved integration revision](00030-TASK.md#approved-revision-on-pr-49)
+is accepted and integrated. Do not merge PR #49 at its original ready head.
 
 The maintainer approved broad Agent OS adoption with Laravel-native exceptions in
 [EPIC-00001's amendment](../epics/00001-EPIC.md#approved-broad-adoption-amendment--2026-10-24).
@@ -62,7 +62,7 @@ No TASKs.
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 8 | [TASK-00030](00030-TASK.md) | Use Eloquent Repositories and Shared Message Buses in Laravel | — | ready-for-agent | [TASK-00018](00018-TASK.md), [TASK-00031](00031-TASK.md) | — |
+| 8 | [TASK-00030](00030-TASK.md) | Use Eloquent Repositories and Shared Message Buses in Laravel | — | ready-for-agent | [TASK-00018](00018-TASK.md), [TASK-00031](00031-TASK.md) | https://github.com/johnnickell/project-laravel/pull/49 |
 
 ## Waiting
 
