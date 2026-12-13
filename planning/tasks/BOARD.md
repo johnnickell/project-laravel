@@ -41,6 +41,7 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 <!-- planning:next -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
+| Needs Info | [TASK-00035](00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | needs-info | TASK-00033 |
 | Ready Frontier | [TASK-00033](00033-TASK.md) | Prevent the main Laravel API mount from holding isolated cleanup | ready-for-agent | — |
 <!-- /planning:next -->
 
@@ -68,6 +69,7 @@ No TASKs.
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
+| 4 | [TASK-00034](00034-TASK.md) | Prevent Laravel run evidence from escaping its owning run | — | ready-for-agent | [TASK-00033](00033-TASK.md); TASK-00033 | — |
 | 10 | [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md); TASK-00019 | — |
 | 11 | [TASK-00021](00021-TASK.md) | Provide Private API Documentation in the Workspace | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00020](00020-TASK.md); TASK-00020 | — |
 | 12 | [TASK-00022](00022-TASK.md) | Administer Custom Roles and Inspect Permissions | [TICKET-00016](../tickets/00016-TICKET.md) | ready-for-agent | [TASK-00021](00021-TASK.md); TASK-00021, TICKET-00015 | — |
@@ -77,7 +79,9 @@ No TASKs.
 
 ## Needs Info
 
-No TASKs.
+| Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| — | [TASK-00035](00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | — | needs-info | [TASK-00033](00033-TASK.md); TASK-00033 | — |
 
 ## Human Action
 
