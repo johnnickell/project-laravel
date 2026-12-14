@@ -1,7 +1,7 @@
 """Small native-command helpers; Compose owns resource identity, not a second ledger."""
 import json
 import os
-from pathlib import Path
+import stat
 import subprocess
 
 
@@ -32,8 +32,18 @@ def query(argv, cwd, env=None):
     return json.loads(run(argv, cwd, capture=True, env=env))
 
 
+def regular_file(path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1,
+            'Refusing non-regular or aliased file: ' + str(path))
+    return True
+
+
 def write_private(path, content):
-    require(not path.is_symlink(), 'Refusing aliased runtime configuration: ' + str(path))
+    regular_file(path)
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     temporary = path.with_suffix(path.suffix + '.tmp')
     # Exclusive creation refuses an unexpected concurrent writer/alias.
@@ -49,7 +59,7 @@ def registrations(root):
     for block in blocks:
         fields = dict(line.split(' ', 1) if ' ' in line else (line, '') for line in block.split('\0') if line)
         if 'worktree' in fields:
-            result.append({'path': str(Path(fields['worktree']).resolve()),
+            result.append({'path': fields['worktree'],
                            'branch': fields.get('branch', '').removeprefix('refs/heads/')})
     require(result, 'No registered Git worktrees')
     return result

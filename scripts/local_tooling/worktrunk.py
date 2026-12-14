@@ -4,7 +4,8 @@ from pathlib import Path
 import shutil
 import subprocess
 
-from .preparation import resolve
+from .preparation import locator_entry, pin_locator, resolve, runtime_paths
+from .source import consumers, protections
 from .resources import native_ids, query, registrations, require, run, text
 
 
@@ -38,7 +39,15 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
     live-source qualification remain required.
     """
     safe, checkout, project, entry = resolve(root, selector, removed=True)
-    require(root == safe, 'Run source removal from canonical safe checkout')
+    require(root == safe and selector == str(checkout) and checkout != safe,
+            'Run finish from canonical Git checkout with the exact disposable absolute path')
+    state, scratch = runtime_paths(safe, checkout, project)
+    paths = (state, scratch)
+
+    def verify_runtime():
+        require(runtime_paths(safe, checkout, project) == paths, 'Runtime path changed before removal')
+        locator = locator_entry(state, safe, checkout, project)
+        require(locator is None if runtime_free_fixture else locator == entry, 'Teardown locator changed before removal')
     require(not runtime_free_fixture or delivery is None,
             'Runtime-free fixture mode cannot replace delivery or QA runtime teardown')
 
@@ -54,8 +63,8 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
                 path = directory / name
                 require(not path.exists() and not path.is_symlink(),
                         'Runtime-free fixture has an application lifecycle declaration; use its owning teardown')
-        for path in (safe / 'var/worktrees' / project, safe / '.runs/compose' / project):
-            require(not path.exists() and not path.is_symlink(),
+        for path in filter(None, paths):
+            require(not path.exists(),
                     'Runtime-free fixture has generated runtime state; use its owning teardown')
         for kind in ('containers', 'volumes', 'networks'):
             require(not native_ids(safe, kind, project),
@@ -71,7 +80,7 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
 
     teardown()
     if entry is None:
-        require(not (safe / 'var/worktrees' / project).exists(),
+        require(not any(path and path.exists() for path in paths),
                 'Unlocated generated configuration remains; inspect exact state, never infer retirement')
         require(not checkout.exists() and not checkout.is_symlink() and
                 str(checkout) not in [value['path'] for value in registrations(safe)],
@@ -80,7 +89,7 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
                           'source_absent': True, 'registration_absent': True, 'runtime_absent': True,
                           'config_absent': True, 'branch_outcome': 'not_observed'}))
         return 0
-    require(checkout != safe and checkout != Path.cwd().resolve(),
+    require(not Path.cwd().resolve().is_relative_to(checkout),
             'Main/current checkout is never disposable; runtime qualification completed')
     branch = entry['branch']
     require(not runtime_free_fixture or not branch.startswith('qa/'),
@@ -104,20 +113,40 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
                     'Worktrunk ref postcondition changed; source/config closeout incomplete')
 
         postconditions()
-        # Recheck runtime after native removal, pinned to the original path.
-        # Runtime-free inspection never creates or disposes application state.
+        verify_runtime()
+        if delivery:
+            delivery(safe, checkout, ref)
+        # Recheck native runtime and both generated paths after Git changes.
         teardown()
-        postconditions()
-        state = safe / 'var/worktrees' / project
-        require(state.resolve() == state and not state.is_symlink(), 'Runtime state alias refused')
-        if state.exists():
-            shutil.rmtree(state)
+        for path in filter(None, (scratch, state)):
+            if not path.exists():
+                continue
+            protections(path, safe)
+            consumers((path,), safe)
+            postconditions()
+            verify_runtime()
+            if path == state:
+                # Keep the locator until the rest of the runtime is gone.
+                for child in state.iterdir():
+                    if child.name == 'locator.json':
+                        continue
+                    if child.is_dir() and not child.is_symlink():
+                        shutil.rmtree(child)
+                    else:
+                        child.unlink()
+                (state / 'locator.json').unlink()
+                state.rmdir()
+            else:
+                shutil.rmtree(path)
+        require(not any(path and path.exists() for path in paths), 'Generated runtime remains')
         print(json.dumps({'project': project, 'eligible_closeout': True, 'source_absent': True,
                           'registration_absent': True, 'runtime_absent': True, 'config_absent': True,
                           'ref': ref, 'branch_outcome': branch_outcome,
                           'retained_oid': expected_oid if branch_outcome == 'retained_unmerged' else None}))
         return 0
 
+    if present and not runtime_free_fixture:
+        pin_locator(state, entry, project)
     if not present and not ref_oid():
         return complete()
 
@@ -155,10 +184,6 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
     help_text = text(['wt', 'remove', '--help'], safe)
     require(all(option in help_text for option in ('--yes', '--foreground', '--format')),
             'Installed Worktrunk lacks qualified noninteractive removal support')
-    if present:
-        from .source import check
-        check(checkout, safe)
-    source_state()
     # Re-read complete effective pre/post hooks in BOTH contexts immediately before
     # the native effect, using the same inherited config/environment as removal.
     removal_hooks(safe, checkout if present else safe, runtime_free_fixture=runtime_free_fixture)
@@ -167,11 +192,17 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
         teardown()
     if delivery:
         delivery(safe, checkout, ref)
+    if present:
+        protections(checkout, safe)
+    for path in filter(None, paths):
+        if path.exists():
+            protections(path, safe)
+    consumers((checkout, *paths), safe)
     source_state()
+    verify_runtime()
     target = str(checkout) if present else branch
     require(target, 'No exact native removal target')
-    branch_options = ['--force-delete'] if delivery else []
-    result = subprocess.run(['wt', 'remove', *branch_options, '--foreground', '--format=json', '--yes', '--', target],
+    result = subprocess.run(['wt', 'remove', '--foreground', '--format=json', '--yes', '--', target],
                             cwd=safe, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True, timeout=120)
     require(result.returncode == 0, 'Worktrunk removal failed; inspect partial effects without force')
     # Exit zero alone includes declined/raced/failed native ref effects. Admit
@@ -184,6 +215,6 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
             actual.get('branch') == branch and actual.get('branch_checked_out_at', 'unknown') is None and
             (actual.get('path') == str(checkout) if present else
              actual.get('detached_worktree', 'unknown') is None and isinstance(actual.get('pruned'), bool)) and
-            actual.get('branch_outcome') in (('deleted',) if delivery else ('deleted', 'retained_unmerged')),
+            actual.get('branch_outcome') in ('deleted', 'retained_unmerged'),
             'Unqualified Worktrunk removal outcome; inspect actual source/ref/registration, never force')
     return complete(actual['branch_outcome'])

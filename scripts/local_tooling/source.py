@@ -7,6 +7,7 @@ import stat
 import subprocess
 import sys
 
+from .preparation import canonical_directory
 from .resources import query, require, text
 
 
@@ -24,7 +25,7 @@ def parent_mount_unused(container, mount, checkout, source, safe):
 for process in /proc/[0-9]*; do
     [ "$process" = "/proc/$$" ] && continue
     [ -d "$process" ] || continue
-    [ -r "$process/cmdline" ] && [ -r "$process/maps" ] && [ -r "$process/fd" ] || exit 2
+    [ -r "$process/cmdline" ] && [ -r "$process/maps" ] && [ -r "$process/fd" ] && [ -x "$process/fd" ] || exit 2
     grep -F -q -- "$1" "$process/cmdline" "$process/maps"
     status=$?
     [ "$status" -eq 0 ] && exit 3
@@ -79,25 +80,61 @@ def readonly_docker_handles(output, safe):
             qualified.add(pid)
 
 
-def check(checkout, safe):
-    # Exact/child mounts always hold, including stopped containers. Parent-only
-    # exposure needs positive live qualification, not shared shutdown.
-    ids = text(['docker', 'ps', '-aq'], safe).splitlines()
-    for container in query(['docker', 'inspect', *ids], safe) if ids else []:
+def consumers(paths, safe):
+    from .runtime import container_inventory
+
+    paths = [path for path in dict.fromkeys(paths) if path and canonical_directory(path).exists()]
+    if not paths:
+        return
+    overlaps = []
+    containers = container_inventory(safe)
+    names = sorted({mount['Name'] for container in containers for mount in container['Mounts']
+                    if mount['Type'] == 'volume'})
+    volumes = {value['Name']: value for value in query(['docker', 'volume', 'inspect', *names], safe)} if names else {}
+    require(set(names) == set(volumes), 'Docker volume mount visibility unavailable')
+    # Classify all mounts before probing. Exact/child binds hold even if stopped.
+    for container in containers:
         for mount in container['Mounts']:
-            if mount['Type'] == 'bind':
-                source = Path(mount['Source']).resolve()
-                require(source != checkout and checkout not in source.parents,
-                        'Source bind dependency remains; qualify the actual consumer before source removal')
-                if source in checkout.parents:
-                    parent_mount_unused(container, mount, checkout, source, safe)
-    result = subprocess.run(['lsof', '-nP', '-Fpuaftn', '+D', str(checkout)], cwd=safe,
+            kind = mount['Type']
+            if kind == 'tmpfs':
+                continue
+            if kind == 'volume':
+                volume = volumes[mount['Name']]
+                require(volume['Driver'] == 'local', 'Cannot prove non-local volume mount disjoint')
+                options = volume.get('Options') or {}
+                if not options or options.get('type') == 'tmpfs':
+                    continue
+                require(set(options.get('o', '').split(',')) & {'bind', 'rbind'} and options.get('device'),
+                        'Cannot prove customized volume mount disjoint')
+                raw = Path(options['device'])
+            else:
+                require(kind == 'bind', 'Unknown Docker mount type; cannot prove disjointness')
+                raw = Path(mount['Source'])
+            require(raw.is_absolute(), 'Docker bind source visibility unavailable')
+            resolved = raw.resolve()
+            for path in paths:
+                if not any(path.is_relative_to(root) or root.is_relative_to(path) for root in (raw, resolved)):
+                    continue
+                require(raw == resolved and raw in path.parents,
+                        'Exact, nested or aliased bind dependency remains; qualify the actual consumer')
+                overlaps.append((container, mount, path, raw))
+    for container, mount, path, raw in overlaps:
+        parent_mount_unused(container, mount, path, raw, safe)
+    for path in paths:
+        host_consumers(path, safe)
+
+
+def host_consumers(path, safe):
+    result = subprocess.run(['lsof', '-nP', '-Fpuaftn', '+D', str(path)], cwd=safe,
                             capture_output=True, text=True, timeout=60)
     require(result.returncode in (0, 1) and not result.stderr.strip(), 'Source consumer visibility unavailable')
     # All actual container mounts/processes were checked above. Cached read-only
     # Docker VM handles are not an active task; unknown readers/writers still hold.
     if result.stdout.strip():
         readonly_docker_handles(result.stdout, safe)
+
+
+def protections(checkout, safe):
     device = checkout.parent.stat().st_dev
     if sys.platform.startswith('linux'):
         for line in Path('/proc/self/mountinfo').read_bytes().splitlines():

@@ -44,6 +44,37 @@ directory is mounted read-only so linked-worktree locators function without a me
 For the checkout-private Redis, Horizon, cron and Mailpit services, see [first administrator setup and
 invitation delivery](FIRST_ADMIN_INVITATION.md). Starting these services does not create a user or send a new invitation.
 
+## Worktree layout support
+
+Resolve canonical main from the first Git worktree registration and verify that it and the selected checkout
+share the same Git common directory. This works even from a linked subdirectory. Build and Work reuse the exact
+registered checkout, including an explicit `--checkout`. Sync follows its existing binding and only allocates
+when recreating a removed checkout. Land uses the bound path and runtime, never the current directory as a guess.
+
+The regular [layout declaration](../../.config/fight-worktree-layout) opts new allocations into this layout:
+
+```text
+<main-parent>/
+  <main-basename>/                        main source, main data and canonical .runs/ evidence
+  .worktrees/<main-basename>/
+    source/<slug>/                        one Git registration; private app dependencies and assets
+    runtime/<compose-project>/            locator, Compose overrides and scratch, browser config, gate output
+```
+
+Use a provider that supports `sibling-v1`. For a manual allocation, verify the base, exact empty source slot,
+approved branch and effective Worktrunk start hooks, then run
+`wt -C "$main" switch --create "$branch" --base develop --path "$checkout" --no-cd`.
+Match the returned registration and revision before starting the runtime. Never mount the shared workspace
+parent or link through main. The only Git mount is the exact common directory, read-only.
+
+Existing checkouts keep their registered paths and legacy `var/worktrees/<project>/` and `.runs/compose/<project>/`
+state. Removing the declaration rolls back only new allocations. Keep the two readers and do not move source or
+state. `./bin/runtime inspect --worktree /exact/path` reports the project, runtime and locator for either layout,
+including from canonical main after source removal. For a live registration it also reports the branch and
+revision. Use the project, TASK, run and revision to recover canonical `.runs/` evidence in a fresh session;
+absolute paths and private locator contents stay local. Aliases, a foreign sibling slot or competing state are
+holds, not migration instructions.
+
 ## Checkout PostgreSQL
 
 `./bin/up` prepares the local PostgreSQL service and waits for it before starting the API. It does not run
@@ -122,8 +153,9 @@ record Markdown is checked separately; planning conventions, agent instructions,
 planning inputs remain source inputs. The verifier checks file bytes and modes. It follows source symlinks
 only to other eligible source files; an unqualified link or unavailable Git disallows reuse.
 
-The checkout-local `var/build.json` points to the original successful full-gate receipt and log under ignored
-`.runs/build/`. Identical source alone is not enough: the verifier separately compares the installed Composer
+For main and legacy checkouts, `var/build.json` points to the original successful receipt and log under
+`.runs/build/`. Sibling checkouts keep the pointer, lock, receipt and log under their runtime `build/`,
+and the throwaway production copy under runtime `production/`. Identical source alone is not enough: the verifier separately compares the installed Composer
 and npm trees, required generated artifacts, and the original receipt and log. It checks the root `.env` and the
 settings files that the production Vite build reads in `client/`: `.env`, `.env.local`, `.env.production`, and
 `.env.production.local`. The verifier compares their presence and digests for reuse and again after a full gate
@@ -178,11 +210,9 @@ updated font preparation and scratch layout. Older receipts remain historical ev
 Report fresh planning separately from the named original application receipt; a cache hit does not provide
 independent Review/QA acceptance or permit publication/merge by itself.
 
-Ignored `var/worktrees/<project>/` in canonical main contains generated Compose configuration and a locator,
-not a second resource inventory or a worker/PID admission ledger. Application boot never depends on `.runs/`.
-Keep evidence while consumed; record final results in the existing work record/PR before retiring exact owned
-scratch and generated output. Preserve unknown/unique data and unrelated sessions. No new TASK record is
-required for this explicitly authorized rollout.
+Each runtime locator pins the checkout path, project and runtime directory. It is not a Docker inventory or
+worker/PID ledger. Application boot never depends on canonical `.runs/`. Preserve evidence while it is needed,
+including gate logs before pruning their disposable output. Keep unique data and unrelated sessions.
 
 ## Retire Docker before source
 
@@ -198,9 +228,13 @@ the canonical safe checkout:
 ```
 
 The outcome must survive outside disposable source. Finish invokes down first and checks the exact live PR,
-ref and published OID. The shared guarded remover then requires clean tracked/untracked source, no active source consumers and no filesystem protections.
+ref and published OID. The guarded remover requires clean tracked/untracked source, no active consumers of source or runtime, and no
+filesystem protections. It inventories Docker mounts before looking at processes. Disjoint mounts need no
+process probe; exact or nested binds hold even if stopped, and parent binds need positive live consumer proof.
+Host checks still apply. It rechecks generated paths after Git removal before deleting them.
 All ignored files inside the delivered task checkout are disposable, including dependency installs and
-build output. Save anything needed for delivery in the PR or surviving outcome before running finish. It rechecks effective
+build output. Save anything needed for delivery in the PR or surviving outcome outside both source and runtime before
+running finish. It rechecks effective
 pre/post-remove hooks in both canonical and target contexts. The exact hook in `.config/wt.toml` calls plain
 canonical `down` as a final runtime check; it does not request retirement. If the canonical checkout still uses
 the older down implementation, its initial teardown refuses guarded data. After delivery authority and proof are
@@ -216,10 +250,11 @@ Land must verify required delivery proof before invoking `finish`. Ready state a
 are not sufficient. On the general path, an open PR qualifies once it is ready for review and its exact head
 is published, subject to the TASK's proof requirements; pending merge-only checks do not block cleanup.
 A verified merged PR can qualify under the existing cleanup-only rules.
-Finish removes the checkout with Worktrunk's ordinary clean-source check and uses its
-`--force-delete` branch option for the exact published local branch. The remote PR branch survives.
-Verify source, registration, local ref, runtime and generated config absence separately.
-After successful retirement, repeat using the original absolute path; do not redirect through a surviving ref.
+Finish removes the checkout with Worktrunk's ordinary clean-source check. It deletes an eligible local ref
+or reports `retained_unmerged` for the unchanged local ref; it never force-deletes the branch or changes the
+remote PR branch. Verify source, registration, local ref outcome, Docker resources and generated state separately.
+If interrupted after Git removal, use the original absolute path and surviving locator to resume. Repeat using
+that same path after retirement; do not redirect through a surviving ref.
 
 ## Runtime-free qualification fixtures
 

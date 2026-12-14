@@ -47,8 +47,10 @@ Use `var/cache/` for Laravel and developer-tool cache artifacts. `.runs/` is ign
 
 ## Run and Worktree Isolation
 
-Ordinary coordination scratch belongs in `.runs/<YYYY-MM-DD>-<slug>/`. Canonical Review, QA and Build
-coordination are [base-worktree exceptions](planning/agents/workflow-binding.md#resolve-canonical-evidence).
+Use the [worktree layout rules](docs/engineering/LOCAL_TOOLING.md#worktree-layout-support) for fresh sibling
+allocations and exact registered checkout reuse. Never move a bound worktree. Keep workflow coordination,
+locks and independent reports in [canonical `.runs/`](planning/agents/workflow-binding.md#resolve-canonical-evidence),
+outside disposable source and runtime. Ordinary scratch belongs in `.runs/<YYYY-MM-DD>-<slug>/`.
 All `.runs/` paths are ignored and must never be staged.
 
 ## Branch Conventions

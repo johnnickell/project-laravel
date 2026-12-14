@@ -1,30 +1,91 @@
-"""Resolve native Git registrations for project-owned local tooling."""
+"""Resolve native Git registrations and their pinned runtime locations."""
 import hashlib
 import json
 from pathlib import Path
 
-from .resources import registrations, require
+from .resources import registrations, regular_file, require, text, write_private
 
 
 def identity(safe, checkout):
     return 'fight-wt-' + hashlib.sha256((str(safe) + '\0' + str(checkout)).encode()).hexdigest()[:12]
 
 
+def canonical_directory(path):
+    require(path.is_absolute(), 'Expected an absolute worktree/runtime path: ' + str(path))
+    for part in (*reversed(path.parents), path):
+        try:
+            part.lstat()
+        except FileNotFoundError:
+            continue
+        require(not part.is_symlink() and part.is_dir(), 'Aliased or non-directory worktree/runtime path: ' + str(part))
+    require(path.resolve() == path, 'Aliased worktree/runtime path: ' + str(path))
+    return path
+
+
+def sibling_root(safe):
+    return safe.parent / '.worktrees' / safe.name
+
+
+def runtime_paths(safe, checkout, project):
+    legacy = canonical_directory(safe / 'var/worktrees' / project)
+    if checkout == safe:
+        return legacy, None
+    scratch = canonical_directory(safe / '.runs/compose' / project)
+    external = canonical_directory(sibling_root(safe) / 'runtime' / project)
+    sibling = checkout.parent == sibling_root(safe) / 'source'
+    require(sibling or not checkout.is_relative_to(safe.parent / '.worktrees'), 'Foreign sibling source slot')
+    require(not (sibling and (legacy.exists() or scratch.exists())) and (sibling or not external.exists()),
+            'Competing worktree runtime layout; preserve existing state')
+    return (external, None) if sibling else (legacy, scratch)
+
+
+def locator_entry(state, safe, checkout, project):
+    locator = state / 'locator.json'
+    if not regular_file(locator):
+        return None
+    entry = json.loads(locator.read_text())
+    require(isinstance(entry, dict) and entry.get('path') == str(checkout) and entry.get('project') == project
+            and isinstance(entry.get('branch'), str)
+            and entry.get('runtime', str(safe / 'var/worktrees' / project)) == str(state), 'Locator identity mismatch')
+    if entry['branch']:
+        text(['git', 'check-ref-format', 'refs/heads/' + entry['branch']], safe)
+    return {key: entry[key] for key in ('path', 'branch')}
+
+
+def pin_locator(state, entry, project):
+    write_private(state / 'locator.json', json.dumps({**entry, 'project': project, 'runtime': str(state)}) + '\n')
+
+
+def git_path(root, option):
+    return Path(text(['git', 'rev-parse', '--path-format=absolute', option], root))
+
+
 def resolve(root, selector=None, removed=False):
     entries = registrations(root)
-    safe = Path(entries[0]['path'])
+    safe = canonical_directory(Path(entries[0]['path']))
+    common = git_path(root, '--git-common-dir')
+    require(common.resolve() == common == git_path(safe, '--git-common-dir')
+            and git_path(safe, '--show-toplevel') == safe, 'Canonical Git checkout identity mismatch')
     if selector is None:
         return safe, safe, safe.name, entries[0]
     found = [entry for entry in entries if selector in
              (entry['path'], entry['branch'], Path(entry['path']).name)]
     require(len(found) <= 1, 'Ambiguous worktree; use the exact registered path')
+    require(found or (removed and Path(selector).is_absolute() and str(Path(selector)) == selector),
+            'Expected a registered worktree or exact retired absolute path')
+    checkout = canonical_directory(Path(found[0]['path'] if found else selector))
     if found:
-        checkout = Path(found[0]['path'])
-        return safe, checkout, identity(safe, checkout), found[0]
-    require(removed and Path(selector).is_absolute(), 'Expected a registered worktree or exact retired absolute path')
-    checkout = Path(selector)
+        require(checkout.is_dir() and git_path(checkout, '--show-toplevel') == checkout
+                and git_path(checkout, '--git-common-dir') == common, 'Registered Git checkout identity mismatch')
+    else:
+        require(not checkout.exists(), 'Unregistered source exists; retain it')
+    if checkout == safe:
+        return safe, safe, safe.name, entries[0]
     project = identity(safe, checkout)
-    locator = safe / 'var/worktrees' / project / 'locator.json'
-    entry = json.loads(locator.read_text()) if locator.is_file() else None
-    require(entry is None or (entry['path'] == str(checkout) and entry['project'] == project), 'Locator identity mismatch')
-    return safe, checkout, project, entry
+    state, scratch = runtime_paths(safe, checkout, project)
+    locator = locator_entry(state, safe, checkout, project)
+    if not found and locator is None:
+        require(checkout.parent in (safe / '.runs/worktrees', sibling_root(safe) / 'source')
+                and not state.exists() and not (scratch and scratch.exists()),
+                'Unregistered path lacks exact runtime locator')
+    return safe, checkout, project, found[0] if found else locator

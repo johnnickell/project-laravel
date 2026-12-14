@@ -72,7 +72,7 @@ def render_sites(source, hosts):
                      .replace('@HOST@', host) for role, host in hosts.items())
 
 
-def prepare(provider, safe, checkout, project, binding, zone, hosts):
+def prepare(provider, state, checkout, binding, zone, hosts):
     for host in hosts.values():
         loopback(host)
     network, = query(['docker', 'network', 'inspect', NETWORK], checkout)
@@ -81,8 +81,8 @@ def prepare(provider, safe, checkout, project, binding, zone, hosts):
             'Expected the selected supplier-owned ingress bridge; do not adopt a foreign network')
     cert, key = verified_leaf(provider, zone, hosts.values())
 
-    state = safe / 'var/worktrees' / project / 'browser-tools'
-    require(state.resolve() == state, 'Aliased browser gateway state refused')
+    from .preparation import canonical_directory
+    state = canonical_directory(state / 'browser-tools')
     source = checkout / 'etc/docker/https'
     sites = state / 'sites.conf'
     write_private(sites, render_sites(source, hosts))
