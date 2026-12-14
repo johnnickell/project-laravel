@@ -47,4 +47,5 @@ execution or select an implementation worktree.
 | [TASK-00033](00033-TASK.md) | Prevent the main Laravel API mount from holding isolated cleanup | done | — | — |
 | [TASK-00034](00034-TASK.md) | Prevent Laravel run evidence from escaping its owning run | done | — | [TASK-00033](00033-TASK.md) |
 | [TASK-00035](00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | needs-info | — | [TASK-00033](00033-TASK.md) |
+| [TASK-00036](00036-TASK.md) | Preserve Laravel receipt links during historical run cleanup | ready-for-agent | — | [TASK-00034](00034-TASK.md) |
 <!-- /planning:index -->
