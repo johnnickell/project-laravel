@@ -53,9 +53,66 @@ final readonly class EloquentUserRepository implements UserRepository
         throw new LogicException('Operation is not supported by admin session authority.');
     }
 
-    public function replaceAuthenticationAuthorityAndAddRefreshSession(User $expected, User $replacement, RefreshSession $session): never
+    public function replaceAuthenticationAuthorityAndAddRefreshSession(User $expected, User $replacement, RefreshSession $session): bool
     {
-        throw new LogicException('Operation is not supported by admin session authority.');
+        $this->requireTransaction();
+        if (
+            ! $session->getUserId()->equals($expected->getId()) || $session->getAuthenticationVersion() !== $replacement->getAuthenticationVersion()
+            || $session->getRevision() !== 0 || $session->isRevoked()
+        ) {
+            return false;
+        }
+        $password = $replacement->getPasswordHash();
+        if ($password === null || ! in_array($expected->getState(), [UserState::PENDING_ACTIVATION, UserState::ACTIVE], true)) {
+            return false;
+        }
+
+        $row = $this->records()->whereKey($expected->getId()->toString());
+        $row->lockForUpdate()->first(['id']);
+        $stored = $this->getById($expected->getId());
+        if ($stored === null || self::fields($stored) !== self::fields($expected) || self::roles($stored) !== self::roles($expected)) {
+            return false;
+        }
+        $next = clone $stored;
+        $at = $session->getCreatedAt();
+        if ($stored->getState() === UserState::PENDING_ACTIVATION) {
+            $next->activate($password, $at);
+        } else {
+            $next->recordSuccessfulLogin($at, $stored->getPasswordHash()?->toString() === $password->toString() ? null : $password);
+        }
+        $fields = self::fields($replacement);
+        if (self::fields($next) !== $fields || self::roles($next) !== self::roles($replacement)) {
+            return false;
+        }
+
+        // Keep the User write and both parts of the new session atomic even if an insert fails.
+        return $this->connection->transaction(function () use ($row, $fields, $session, $at): bool {
+            $id = $session->getId()->toString();
+            $updated = $row->update([
+                'state'                             => $fields['state'],
+                'password_hash'                     => $fields['password_hash'],
+                'authentication_authority_revision' => $fields['authentication_authority_revision'],
+                'updated_at'                        => $fields['updated_at']
+            ]);
+            if ($updated !== 1) {
+                return false;
+            }
+            $this->connection->table('access_refresh_sessions')->insert([
+                'id'                     => $id,
+                'user_id'                => $session->getUserId()->toString(),
+                'created_at'             => StoredActivationGrant::timestamp($at),
+                'last_activity_at'       => StoredActivationGrant::timestamp($at),
+                'idle_expires_at'        => StoredActivationGrant::timestamp($session->getIdleExpiresAt()),
+                'absolute_expires_at'    => StoredActivationGrant::timestamp($session->getAbsoluteExpiresAt()),
+                'authentication_version' => $session->getAuthenticationVersion(),
+                'remembered'             => $session->isRemembered(),
+                'revoked'                => false,
+                'revision'               => 0
+            ]);
+            $this->connection->table('access_session_digests')->insert(['session_id' => $id, 'digest' => $session->getCredentialDigest()]);
+
+            return true;
+        });
     }
 
     public function validateRoleAssignmentReference(RoleId $roleId): bool

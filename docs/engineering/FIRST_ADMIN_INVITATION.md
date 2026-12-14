@@ -80,10 +80,14 @@ Leave `MAIL_URL` unset for credential mail so a DSN cannot override the configur
 container encryption defaults are development-only. Keep queue and logs private, and disable stack traces and
 query/protocol debug listeners on these processes.
 
-The link is `/activate` on the configured HTTPS origin, with a delivery reference and opaque credential in the
-fragment so they are not sent in an HTTP request URL. TASK-00019 owns browser redemption: resolve the exact
-activation delivery to its User and submit proof only on explicit user intent. Mailpit capture proves mail
-rendering and transport, not redemption, external provider acceptance or real inbox arrival.
+New invitation mail links to `/activate` on the configured HTTPS origin with `user_id` and `credential` in the
+fragment. The mail worker resolves the actual User ID from the exact persisted delivery, not from the recipient's
+email or by reusing the delivery ID. The fragment is not sent in the HTTP request URL; redemption must be an
+explicit form submission. Configure the [account workspace](ACCOUNT_WORKSPACE.md) before sending a live invitation.
+Older mail containing `delivery` and `credential` is not supported by the new browser
+contract. Use a fresh synthetic invitation for local verification; do not treat this format cutover as authority to
+reissue credentials or change eligibility. Mailpit capture proves mail rendering and transport, not redemption,
+external provider acceptance or real inbox arrival.
 
 ## Invitation flow
 

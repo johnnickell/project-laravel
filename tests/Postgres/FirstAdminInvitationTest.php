@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Postgres;
 
 use Closure;
+use DateInterval;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryProvider;
@@ -30,14 +31,30 @@ use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionTier;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionRepository;
+use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
+use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Application\Error\Exception\RuleViolation;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
+use Illuminate\Contracts\Mail\Factory;
+use Illuminate\Contracts\Mail\Mailer;
 use Illuminate\Database\Connection;
+use Illuminate\Database\QueryException;
+use Illuminate\Mail\Message;
+use Illuminate\Mail\SentMessage;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Queue;
 use RuntimeException;
+use Symfony\Component\Mailer\Envelope;
+use Symfony\Component\Mailer\SentMessage as TransportMessage;
+use Symfony\Component\Mime\Address;
+use Symfony\Component\Mime\Email;
 use Tests\Support\DisposablePostgres;
 use Tests\TestCase;
 
@@ -198,6 +215,107 @@ final class FirstAdminInvitationTest extends TestCase
             $evidence = json_decode($audit->evidence, true, flags: JSON_THROW_ON_ERROR);
             self::assertSame('expired', $evidence['facts']['delivery_status']);
             self::assertSame(CredentialDeliveryFailure::RETRYABLE_PROVIDER->value, $evidence['facts']['failure']);
+        });
+    }
+
+    public function test_delivery_mail_uses_the_persisted_invited_user_not_the_delivery_id(): void
+    {
+        $this->withInvitationSchema(function (Connection $db): void {
+            [$grants, $initial] = $this->bootstrapGrant($db);
+            $id = $initial->getDelivery()->getId();
+            $invitedUser = $db->table('access_first_admin')->sole(['user_id'])->user_id;
+            $this->setDeliveryClock($initial->getDelivery()->getNextAttemptAt());
+            $this->app['config']->set('app.url', 'https://app.example.test');
+            $this->app['config']->set('mail.default', 'private');
+            $this->app['config']->set('mail.mailers.private', ['transport' => 'smtp', 'timeout' => 10]);
+            $hasExpectedLink = false;
+            $mailer = self::createStub(Mailer::class);
+            $mailer->method('raw')->willReturnCallback(static function (string $text, callable $build) use ($invitedUser, $id, &$hasExpectedLink): SentMessage {
+                $hasExpectedLink = str_contains($text, 'https://app.example.test/activate#user_id='.$invitedUser.'&credential=')
+                    && ! str_contains($text, $id->toString());
+                $from = new Address('from@example.test');
+                $email = new Email()->from($from)->text($text);
+                $build(new Message($email));
+
+                return new SentMessage(new TransportMessage($email, new Envelope($from, $email->getTo())));
+            });
+            $factory = self::createStub(Factory::class);
+            $factory->method('mailer')->willReturn($mailer);
+            $this->app->instance(Factory::class, $factory);
+
+            $this->app->make(CommandBus::class)->execute(new DeliverUserInvitation(SystemId::generate(), $initial->getUserId(), $id));
+
+            self::assertTrue($hasExpectedLink);
+            self::assertSame(CredentialDeliveryStatus::DELIVERED, $grants->getByDeliveryId($id)?->getDelivery()->getStatus());
+        });
+    }
+
+    public function test_redemption_persists_consumed_authority_and_clears_recoverable_invitation_material(): void
+    {
+        $this->withInvitationSchema(function (Connection $db): void {
+            [$grants, $issued] = $this->bootstrapGrant($db);
+            $at = $issued->getDelivery()->getNextAttemptAt();
+            $consumed = $issued->consume($at);
+
+            self::assertTrue($db->transaction(static fn () => $grants->replace($issued, $consumed)));
+            $stored = $grants->getById($issued->getId());
+            self::assertEquals($at, $stored->getConsumedAt());
+            self::assertSame($issued->getRevision() + 1, $stored->getRevision());
+            self::assertFalse($stored->getDelivery()->hasRecoverableMaterial());
+            self::assertSame([], $grants->findDue($at, 1));
+            self::assertFalse($db->transaction(static fn () => $grants->replace($issued, $consumed)));
+        });
+    }
+
+    public function test_authentication_authority_and_first_session_commit_together(): void
+    {
+        $this->withInvitationSchema(function (Connection $db): void {
+            [, $issued] = $this->bootstrapGrant($db);
+            $users = $this->app->make(UserRepository::class);
+            $sessions = $this->app->make(RefreshSessionRepository::class);
+            $expected = $users->getById($issued->getUserId());
+            self::assertNotNull($expected);
+            $at = $expected->getUpdatedAt()->modify('+1 second');
+            $replacement = clone $expected;
+            $replacement->activate(PasswordHash::fromString(password_hash('synthetic fixture password', PASSWORD_BCRYPT, ['cost' => 4])), $at);
+            $credential = RefreshCredential::fromString(str_repeat('a', 64));
+            $session = RefreshSession::start(RefreshSessionId::generate(), $replacement->getId(), $credential, $at, $at->modify('+1 hour'), $at->modify('+2 hours'), $replacement->getAuthenticationVersion(), false);
+            $wrongSession = RefreshSession::start(RefreshSessionId::generate(), UserId::generate(), $credential, $at, $at->modify('+1 hour'), $at->modify('+2 hours'), $replacement->getAuthenticationVersion(), false);
+
+            self::assertFalse($db->transaction(static fn () => $users->replaceAuthenticationAuthorityAndAddRefreshSession($expected, $replacement, $wrongSession)));
+            self::assertSame(UserState::PENDING_ACTIVATION, $users->getById($expected->getId())?->getState());
+            self::assertNull($sessions->getById($wrongSession->getId()));
+            self::assertTrue($db->transaction(static fn () => $users->replaceAuthenticationAuthorityAndAddRefreshSession($expected, $replacement, $session)));
+            self::assertSame(UserState::ACTIVE, $users->getById($expected->getId())?->getState());
+            self::assertEquals($session->getId(), $sessions->getByCredential($credential)?->getId());
+            self::assertFalse($db->transaction(static fn () => $users->replaceAuthenticationAuthorityAndAddRefreshSession($expected, $replacement, $session)));
+
+            $active = $users->getById($expected->getId());
+            self::assertNotNull($active);
+            $login = clone $active;
+            $login->recordSuccessfulLogin($at);
+            $colliding = RefreshSession::start(RefreshSessionId::generate(), $active->getId(), $credential, $at, $at->modify('+1 hour'), $at->modify('+2 hours'), $active->getAuthenticationVersion(), false);
+            $db->transaction(static function () use ($users, $sessions, $active, $login, $colliding): void {
+                try {
+                    $users->replaceAuthenticationAuthorityAndAddRefreshSession($active, $login, $colliding);
+                    self::fail('A duplicate session digest was accepted.');
+                } catch (QueryException $error) {
+                    self::assertSame('23505', $error->getCode());
+                }
+                self::assertSame($active->getAuthenticationAuthorityRevision(), $users->getById($active->getId())?->getAuthenticationAuthorityRevision());
+                self::assertNull($sessions->getById($colliding->getId()));
+            });
+
+            $freshCredential = RefreshCredential::fromString(str_repeat('b', 64));
+            $rotateAt = $at->modify('+5 minutes');
+            $rotated = $session->rotate($freshCredential, $rotateAt, $rotateAt->modify('+1 hour'));
+            self::assertTrue($db->transaction(static fn () => $sessions->replace($session, $rotated)));
+            self::assertFalse($db->transaction(static fn () => $sessions->replace($session, $rotated)));
+            self::assertNull($sessions->getByCredential($credential));
+            $storedRotation = $sessions->getByCredential($freshCredential);
+            self::assertSame(1, $storedRotation?->getRevision());
+            self::assertEquals($session->getId(), $sessions->getByUsedCredential($credential)?->getId());
+            self::assertTrue($storedRotation?->matchesMostRecentlyUsedCredentialWithin($credential, $rotateAt, new DateInterval('PT1S')));
         });
     }
 

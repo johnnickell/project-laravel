@@ -7,7 +7,10 @@ namespace App\Adapter\Mail;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryInvocation;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryProvider;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Mail\Factory;
 use Illuminate\Mail\Message;
@@ -18,8 +21,11 @@ use Throwable;
  */
 final readonly class LaravelInvitationMail implements CredentialDeliveryProvider
 {
-    public function __construct(private Factory $mail, private Repository $config)
-    {
+    public function __construct(
+        private Factory $mail,
+        private Repository $config,
+        private ActivationGrantRepository $grants
+    ) {
     }
 
     public function deliver(CredentialDeliveryInvocation $invocation): CredentialDeliveryOutcome
@@ -41,10 +47,21 @@ final readonly class LaravelInvitationMail implements CredentialDeliveryProvider
             return CredentialDeliveryOutcome::RETRYABLE_FAILURE;
         }
         try {
+            $deliveryId = ActivationDeliveryId::fromString($invocation->getIdempotencyId());
+            $grant = $this->grants->getByDeliveryId($deliveryId);
+            $delivery = $grant?->getDelivery();
+            if (
+                $grant?->getOrigin() !== ActivationOrigin::PRIVATE_INVITATION
+                || $delivery?->getStatus() !== CredentialDeliveryStatus::CLAIMED
+                || ! $delivery->getId()->equals($deliveryId)
+                || $delivery->getEmail()->canonical() !== $invocation->getEmail()->canonical()
+            ) {
+                return CredentialDeliveryOutcome::RETRYABLE_FAILURE;
+            }
             $link = rtrim($origin, '/').'/activate#'.http_build_query([
-                'delivery'   => $invocation->getIdempotencyId(),
+                'user_id'    => $grant->getUserId()->toString(),
                 'credential' => $invocation->getCredential()
-            ]);
+            ], encoding_type: PHP_QUERY_RFC3986);
             $sent = $this->mail->mailer($mailer)->raw(
                 "You have been invited to set up the first administrator account.\n\nActivate your account: ".$link,
                 static function (Message $message) use ($invocation): void {

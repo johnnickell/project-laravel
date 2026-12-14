@@ -16,6 +16,7 @@ return [
             'previous'       => env('FIGHT_ACCESS_PREVIOUS_KEY'),
             'last_issued_at' => env('FIGHT_ACCESS_LAST_ISSUED_AT')
         ],
+        'csrf'   => env('FIGHT_ACCOUNT_CSRF_KEY'),
         'jwt'    => [
             'secret'    => env('FIGHT_JWT_SECRET'),
             'algorithm' => env('FIGHT_JWT_ALGORITHM', 'HS256')

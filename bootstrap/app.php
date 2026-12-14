@@ -6,6 +6,7 @@ use App\Adapter\Http\Middleware\Api\V1\ApiTransport;
 use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\AdminSessionRequestAdmission;
 use App\Adapter\Http\Middleware\Api\V1\Users\Sessions\ValidateAdminSessionInput;
 use App\Adapter\Http\Middleware\Api\V1\ValidateInput;
+use Fight\AccessControl\Adapter\Middleware\Laravel\PermissionMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\LoadConfiguration;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -26,6 +27,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->remove(HandleCors::class);
         $middleware->trimStrings(except: [static fn (Request $request): bool => $request->is('api/v1/*')]);
         $middleware->convertEmptyStringsToNull(except: [static fn (Request $request): bool => $request->is('api/v1/*')]);
+        $middleware->prependToPriorityList(SubstituteBindings::class, PermissionMiddleware::class);
         $middleware->prependToPriorityList(SubstituteBindings::class, AdminSessionRequestAdmission::class);
         $middleware->appendToPriorityList(SubstituteBindings::class, ValidateInput::class);
         $middleware->appendToPriorityList(ValidateInput::class, ValidateAdminSessionInput::class);

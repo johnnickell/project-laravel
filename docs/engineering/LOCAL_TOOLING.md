@@ -197,19 +197,16 @@ settings files that the production Vite build reads in `client/`: `.env`, `.env.
 before publishing reusable evidence. A dotenv file that is not a readable regular file (for example,
 a symlink) disables reuse. The private receipt stores no dotenv values; do not publish the receipt or the values.
 
-Vite's `client/src/css/app.css` entry also tells Tailwind to scan Laravel's pagination templates in `vendor/`
-and compiled Blade views matching `storage/framework/views/*.php`. The verifier separately checks which
-files match both globs and their digests, before reuse and after a full gate. Adding, editing or removing an
-ignored compiled view can invalidate evidence without changing source identity. Aliased scan paths,
-non-regular matches or unrecognized input directives in this stylesheet disable reuse.
+The Vite workspace imports the published React Foundation stylesheet and local CSS. It does not scan Blade
+templates for utility classes. The verifier already measures the Vite sources and installed npm tree.
 
 Both Composer validation and dependency preparation use `var/cache/composer/` as Composer home. The verifier
 checks that home's configuration, auth, global manifests and installed packages before reuse and after the gate.
 Only its download cache is excluded. Aliases, custom Composer input locations or unrecognized configuration
 that prevent a local proof disable reuse. The receipt stores only a digest of Composer home, not its contents.
 
-Git ignore rules do not constrain the gate's readers. Laravel can load an ignored config file, and Tailwind's
-default Vite scan can read a file ignored only by host Git. The verifier separately checks the names, modes and
+Git ignore rules do not constrain the gate's readers. Laravel can load an ignored config file, and Vite can
+resolve an explicit import to a file ignored only by host Git. The verifier separately checks the names, modes and
 bytes of other Git-ignored untracked files and the repository-local Git exclude file. This includes Laravel's
 package, service, event and route manifests under `var/`. It skips gate scratch in `.runs/`, the build pointer
 and lock, regenerated Compose state, the throwaway Laravel config cache, npm download artifacts, and ordinary
@@ -218,7 +215,8 @@ Laravel log and file-session payloads in their runtime directories.
 On a miss, `npm ci` replaces `client/node_modules`. Preparation then uses the locked Laravel Vite plugin to
 load the configured fonts into its working cache without building the frontend. The required Vite build still
 runs once in the full gate, using those font inputs. The full gate gives PHPStan and PHPUnit fresh,
-container-private scratch; it does not read or replace their host caches.
+container-private scratch. Vite's `var/cache/vite` command scratch is also container-private in the gate;
+none of these checks reads or replaces its host scratch.
 
 The verifier compares the Laravel and Vite working caches and the host PHPStan and PHPUnit caches before the
 full gate (after preparation) and again afterward. This proof is separate from the generated outputs. If a

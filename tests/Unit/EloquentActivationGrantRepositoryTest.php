@@ -160,8 +160,17 @@ final class EloquentActivationGrantRepositoryTest extends TestCase
         self::assertFalse(new EloquentActivationGrantRepository($db)->replace($claimed, StoredActivationGrant::hydrate(new ActivationGrantRecord()->setRawAttributes((array) $row))));
     }
 
+    public function test_consumed_invitation_cannot_be_written_again_using_its_current_revision(): void
+    {
+        $consumed = self::issued()->consume(self::now()->modify('+1 second'));
+        $db = $this->updateConnection($consumed);
+        $db->expects(self::never())->method('update');
+
+        self::assertFalse(new EloquentActivationGrantRepository($db)->replace($consumed, $consumed));
+    }
+
     #[DataProvider('transitions')]
-    public function test_exact_delivery_transitions_reach_the_guarded_write(ActivationGrant $expected, ActivationGrant $next): void
+    public function test_exact_invitation_transitions_reach_the_guarded_write(ActivationGrant $expected, ActivationGrant $next): void
     {
         $db = $this->updateConnection($expected);
         $db->expects(self::once())->method('update')->willReturn(1);
@@ -177,7 +186,9 @@ final class EloquentActivationGrantRepositoryTest extends TestCase
         $claimed = $initial->claimDelivery($token, $at, $at->modify('+5 minutes'));
         $outcome = $at->modify('+1 second');
         yield 'claim' => [$initial, $claimed];
-        yield 'successful' => [$claimed, $claimed->confirmDelivery($token, $outcome)];
+        $delivered = $claimed->confirmDelivery($token, $outcome);
+        yield 'successful delivery' => [$claimed, $delivered];
+        yield 'explicit redemption' => [$delivered, $delivered->consume($outcome->modify('+1 second'))];
         yield 'transient provider failure' => [$claimed, $claimed->failDelivery($token, $outcome, CredentialDeliveryFailure::RETRYABLE_PROVIDER)];
         yield 'permanent failure' => [$claimed, $claimed->failDeliveryPermanently($token, $outcome)];
         yield 'expiry without an earlier attempt' => [$initial, $initial->expireDeliveryAt($initial->getExpiresAt())];

@@ -211,7 +211,7 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
 
     if present and not runtime_free_fixture:
         finish_identity(present)
-        pin_locator(state, entry, project)
+        pin_locator(state, safe, checkout, entry, project)
     if not present:
         surviving_oid = ref_oid()
         if retiring or not surviving_oid:
@@ -257,7 +257,7 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
     require(target, 'No exact native removal target')
     if present and not runtime_free_fixture:
         verify_runtime(pinned=False)
-        pin_locator(state, entry, project, retirement_oid=expected_oid)
+        pin_locator(state, safe, checkout, entry, project, retirement_oid=expected_oid)
     verify_runtime()
     result = subprocess.run(['wt', 'remove', '--foreground', '--format=json', '--yes', '--', target],
                             cwd=safe, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True, timeout=120)
