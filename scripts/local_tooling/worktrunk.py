@@ -7,6 +7,7 @@ import subprocess
 from .preparation import locator_entry, pin_locator, resolve, retiring_locator, runtime_paths
 from .source import consumers, protections
 from .resources import native_ids, query, registrations, require, run, text
+from .runtime import down
 
 
 DOWN_HOOK = '{{ primary_worktree_path }}/bin/down --worktree {{ worktree_path }}'
@@ -31,7 +32,7 @@ def removal_hooks(safe, checkout, *, runtime_free_fixture=False):
 def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=False):
     """Qualify runtime, then one non-force native removal for delivery or owned fixtures
 
-    Application paths run public Docker teardown first. Explicit runtime-free
+    Application paths qualify the finish subject before Docker teardown. Explicit runtime-free
     qualification fixtures instead require absent declarations, state and native
     resources; missing bin/down alone is never proof. This mode cannot deliver a
     published subject or remove a QA-purpose checkout and admits no removal hooks.
@@ -60,10 +61,52 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
     require(not runtime_free_fixture or delivery is None,
             'Runtime-free fixture mode cannot replace delivery or QA runtime teardown')
 
-    def teardown():
+    branch = entry['branch'] if entry else ''
+    ref = 'refs/heads/' + branch if branch else None
+    present = checkout.exists()
+    require(not runtime_free_fixture or not branch.startswith('qa/'),
+            'Runtime-free fixture mode cannot remove a QA-purpose ref')
+
+    def ref_oid():
+        rows = text(['git', 'for-each-ref', '--format=%(refname) %(objectname)', ref], safe).splitlines() if ref else []
+        return next((row.split()[1] for row in rows if row.split()[0] == ref), '')
+
+    def fixture_proof():
+        require(text(['git', 'rev-parse', '--verify', '--end-of-options', expected_oid + '^{commit}'], safe)
+                == expected_oid, 'Use the exact fixture commit OID')
+        run(['git', 'merge-base', '--is-ancestor', expected_oid, 'HEAD'], safe)
+
+    def finish_identity(live):
+        require(resolve(safe, str(checkout), removed=True) == (safe, checkout, project, entry)
+                and checkout.exists() == live and runtime_paths(safe, checkout, project) == paths,
+                'Finish registration or runtime identity changed; retain it')
+        if live:
+            locator = locator_entry(state, safe, checkout, project)
+            require(locator is None or locator == entry, 'Finish locator belongs to another registration; retain it')
+            require(text(['git', 'rev-parse', 'HEAD'], checkout) == expected_oid,
+                    'Source OID changed; retain live runtime and source')
+        elif branch:
+            require(not any(value['branch'] == branch for value in registrations(safe)),
+                    'Surviving ref is checked out in another worktree; retain runtime and source')
+        current = ref_oid()
+        require(not ref or current == expected_oid or (not live and not current),
+                'Exact source ref/OID changed; retain runtime and source')
+
+    def teardown(live):
         if not runtime_free_fixture:
-            # Application source/publication holds cannot suppress public down.
-            run([safe / 'bin/down', '--worktree', str(checkout), '--retire'], safe)
+            if entry is not None:
+                finish_identity(live)
+                if delivery:
+                    delivery(safe, checkout, ref)
+                else:
+                    fixture_proof()
+
+            def before_effect():
+                # Git removal follows verified Docker absence, never the reverse on recovery.
+                require(live, 'Native runtime remains after source removal or without a locator; use separately authorized down')
+                finish_identity(live)
+
+            down(safe, str(checkout), retire=True, before_effect=before_effect)
             return
         require(not text(['git', 'remote'], safe),
                 'Runtime-free fixture must be a local generated repository without remotes')
@@ -87,7 +130,7 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
         require(project not in builders and not cache,
                 'Runtime-free fixture has a task builder/cache; use its owning teardown')
 
-    teardown()
+    teardown(present)
     if entry is None:
         require(not any(path and (path.exists() or path.is_symlink()) for path in (*paths, final_locator)),
                 'Unlocated generated configuration remains; inspect exact state, never infer retirement')
@@ -101,16 +144,6 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
         return 0
     require(not Path.cwd().resolve().is_relative_to(checkout),
             'Main/current checkout is never disposable; runtime qualification completed')
-    branch = entry['branch']
-    require(not runtime_free_fixture or not branch.startswith('qa/'),
-            'Runtime-free fixture mode cannot remove a QA-purpose ref')
-    ref = 'refs/heads/' + branch if branch else None
-    present = str(checkout) in [value['path'] for value in registrations(safe)]
-    require(present == checkout.exists(), 'Source path/registration mismatch; inspect partial effects')
-
-    def ref_oid():
-        rows = text(['git', 'for-each-ref', '--format=%(refname) %(objectname)', ref], safe).splitlines() if ref else []
-        return next((row.split()[1] for row in rows if row.split()[0] == ref), '')
 
     def complete(branch_outcome='already_absent'):
         def postconditions():
@@ -124,10 +157,10 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
 
         postconditions()
         verify_runtime(final=retiring)
-        if delivery:
-            delivery(safe, checkout, ref)
-        # Recheck native runtime and both generated paths after Git changes.
-        teardown()
+        # Recheck proof, native runtime and both generated paths after Git changes.
+        if runtime_free_fixture:
+            fixture_proof()
+        teardown(False)
         if not retiring:
             for path in filter(None, (scratch, state)):
                 if not path.exists():
@@ -161,6 +194,8 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
             if state.exists():
                 state.rmdir()
             verify_runtime(final=True)
+            if delivery is None:
+                fixture_proof()
             final_locator.unlink()
         require(not any(path and (path.exists() or path.is_symlink()) for path in (*paths, final_locator)),
                 'Generated runtime remains')
@@ -171,6 +206,7 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
         return 0
 
     if present and not runtime_free_fixture:
+        finish_identity(present)
         pin_locator(state, entry, project)
     if not present:
         surviving_oid = ref_oid()
@@ -178,30 +214,17 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
             return complete('retained_unmerged' if surviving_oid else 'already_absent')
 
     def source_state():
-        entries = registrations(safe)
+        finish_identity(present)
         if present:
-            current = next((value for value in entries if value['path'] == str(checkout)), None)
-            require(current == entry, 'Source registration changed before removal')
-            require(text(['git', 'rev-parse', 'HEAD'], checkout) == expected_oid,
-                    'Source OID changed; unique work retained')
             require(not text(['git', 'status', '--porcelain', '--untracked-files=all'], checkout),
                     'Dirty/unique source retained')
             if delivery is None:
                 require(not text(['git', 'ls-files', '--others', '--ignored', '--exclude-standard'], checkout),
                         'Ignored/private output remains; dispose only known temporary output after consumers end')
         else:
-            require(not checkout.exists() and not checkout.is_symlink() and
-                    not any(value['path'] == str(checkout) for value in entries),
-                    'Absent source path/registration changed before removal')
-            require(not any(value['branch'] == branch for value in entries),
-                    'Surviving ref is checked out in a registered worktree; source/ref retained')
-        if ref:
-            require(text(['git', 'rev-parse', ref], safe) == expected_oid,
-                    'Exact source ref/OID changed; unique work retained')
-        if not delivery:
-            # Interrupted native removal may leave only the exact fixture ref.
-            # The same canonical ancestry proof applies with or without source.
-            run(['git', 'merge-base', '--is-ancestor', expected_oid, 'HEAD'], safe)
+            require(ref and ref_oid() == expected_oid, 'Exact surviving ref changed before removal')
+        if delivery is None:
+            fixture_proof()
 
     source_state()
     if delivery:
@@ -216,7 +239,7 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
     removal_hooks(safe, checkout if present else safe, runtime_free_fixture=runtime_free_fixture)
     # Runtime/hook inventory is native work too: recheck source ownership last.
     if runtime_free_fixture:
-        teardown()
+        teardown(present)
     if delivery:
         delivery(safe, checkout, ref)
     if present:

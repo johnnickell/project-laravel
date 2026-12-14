@@ -216,8 +216,10 @@ including gate logs before pruning their disposable output. Keep unique data and
 
 ## Retire Docker before source
 
-The single `bin/runtime finish` command below runs public `bin/down --worktree PATH --retire` first. Repeating it uses
-native Docker inventories; unavailable inventory is an error. Preserve the locator until source retirement.
+The single `bin/runtime finish` command below uses the same Docker teardown as `bin/down --worktree PATH --retire`.
+It verifies the exact registration, ref, revision and publication before retiring Docker, and rechecks local identity
+at the Docker effect. Repeating it uses native Docker inventories; unavailable inventory is an error.
+Preserve the locator until source retirement.
 Do not delete source with raw Git/rm, force Worktrunk or bypass its hooks.
 
 After required independent acceptance, exact publication verification and durable outcome recording, run from
@@ -227,9 +229,9 @@ the canonical safe checkout:
 ./bin/runtime finish --worktree /absolute/registered/path   --outcome /absolute/surviving/outcome.md --published-oid FULL_OID   --pr https://github.com/OWNER/REPOSITORY/pull/NUMBER
 ```
 
-The outcome must survive outside disposable source. Finish invokes down first and checks the exact live PR,
-ref and published OID. The guarded remover requires clean tracked/untracked source, no active consumers of source or runtime, and no
-filesystem protections. It inventories Docker mounts before looking at processes. Disjoint mounts need no
+The outcome must survive outside disposable source and runtime. A stale finish cannot retire a changed checkout.
+Separately authorized Docker-only down is still available. Once the finish subject qualifies, Docker retirement
+can proceed even if dirty source, an active reader or filesystem protections hold source removal. It inventories Docker mounts before looking at processes. Disjoint mounts need no
 process probe; exact or nested binds hold even if stopped, and parent binds need positive live consumer proof.
 Host checks still apply. It rechecks generated paths after Git removal before deleting them.
 All ignored files inside the delivered task checkout are disposable, including dependency installs and
@@ -264,8 +266,10 @@ Git removed  ->  clear generated files  ->  move locator next to runtime directo
 ```
 
 `runtime inspect` reports either locator location during recovery. Rerun with the same durable outcome and
-publication proof, never a surviving ref as selector. After retirement, repeating the exact path, including a
-non-default path, only checks for absence when no locator remains. Existing unregistered source, unexplained
+publication proof, never a surviving ref as selector. A local qualification fixture without a publication
+callback must reprove that its exact commit is in canonical history, including after Git removal. If native
+resources reappear after source removal, finish holds them for separate teardown qualification. After retirement,
+repeating the exact path, including a non-default path, only checks for absence when no locator remains. Existing unregistered source, unexplained
 state or native resources hold; an already-absent result does not verify a ref or a publication.
 
 ## Runtime-free qualification fixtures

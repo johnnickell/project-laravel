@@ -159,7 +159,7 @@ def image_tags(root, project):
     return expected & set(text(['docker', 'image', 'ls', '--format', '{{.Repository}}:{{.Tag}}'], root).splitlines())
 
 
-def down(root, selector=None, retire=False):
+def down(root, selector=None, retire=False, *, before_effect=None):
     safe, checkout, project, entry, isolated = selected(root, selector, main=True, removed=True)
     require(not retire or isolated, 'Only an explicitly selected worktree can be retired')
     state, _ = runtime_paths(safe, checkout, project)
@@ -173,9 +173,16 @@ def down(root, selector=None, retire=False):
     require(entry is not None, 'Native runtime remains without an exact locator; retain it')
     require(not retiring_locator(state).exists() or not isolated,
             'Native runtime reappeared after final retirement began; inspect it')
+    def effect(argv, cwd=safe, **kwargs):
+        if before_effect:
+            before_effect()
+        run(argv, cwd, **kwargs)
+
     legacy = configuration(root).get('legacy_down', [])
     if legacy:
-        run([*legacy, str(checkout)], root)
+        effect([*legacy, str(checkout)], root)
+    if before_effect:
+        before_effect()
     if checkout.is_dir():
         pin_locator(state, entry, project)
     cleanup = state / 'down.json'
@@ -184,17 +191,17 @@ def down(root, selector=None, retire=False):
                '--env-file', '/dev/null', '--file', str(cleanup), 'down', '--remove-orphans']
     if retire:
         command.append('--volumes')
-    run(command, safe, env=environment())
+    effect(command, env=environment())
     # Native Compose omits labeled plain `docker run` jobs such as docs previews.
     # Requalify ownership before retiring the exact remaining project containers.
     guard(safe, checkout, project)
     remaining = native_ids(safe, 'containers', project)
     if remaining:
-        run(['docker', 'container', 'stop', *remaining], safe)
+        effect(['docker', 'container', 'stop', *remaining])
         guard(safe, checkout, project)
         remaining = native_ids(safe, 'containers', project)
         if remaining:
-            run(['docker', 'container', 'rm', *remaining], safe)
+            effect(['docker', 'container', 'rm', *remaining])
     # Empty models cannot enumerate declared volumes/networks: retire remaining exact native objects.
     for kind in ('networks', 'volumes'):
         if kind == 'volumes' and not retire:
@@ -203,13 +210,13 @@ def down(root, selector=None, retire=False):
         marker = project + '_' + POSTGRES_DATA_GUARD
         for resource in sorted(native_ids(safe, kind, project), key=lambda name: name == marker):
             guard(safe, checkout, project)
-            run(['docker', kind[:-1], 'rm', resource], safe)
+            effect(['docker', kind[:-1], 'rm', resource])
     for kind in ('containers', 'networks', 'volumes'):
         if kind != 'volumes' or retire:
             require(not native_ids(safe, kind, project), 'Remaining project resources: ' + kind)
     if retire:
         for tag in sorted(image_tags(root, project)):
-            run(['docker', 'image', 'rm', tag], safe)
+            effect(['docker', 'image', 'rm', tag])
         require(not image_tags(root, project), 'Remaining task image tags')
     print('Runtime retired; shared images and build caches retained' if retire
           else 'Runtime stopped; named data volumes and images retained', flush=True)
