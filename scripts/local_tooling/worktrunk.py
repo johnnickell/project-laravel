@@ -47,16 +47,16 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
     final_locator = retiring_locator(state)
     retiring = final_locator.exists()
 
-    def verify_runtime(*, final=False):
+    def verify_runtime(*, final=False, pinned=True):
         require(runtime_paths(safe, checkout, project) == paths, 'Runtime path changed before removal')
+        revision = expected_oid if pinned and not runtime_free_fixture else None
+        locator = locator_entry(state, safe, checkout, project, retiring=final, retirement_oid=revision)
         if final:
             require(resolve(safe, str(checkout), removed=True) == (safe, checkout, project, entry)
-                    and locator_entry(state, safe, checkout, project, retiring=True) == entry,
-                    'Retirement locator changed before removal')
+                    and locator == entry, 'Retirement locator changed before removal')
             return
         require(locator_entry(state, safe, checkout, project, retiring=True) is None,
                 'Unexpected retirement locator; retain it')
-        locator = locator_entry(state, safe, checkout, project)
         require(locator is None if runtime_free_fixture else locator == entry, 'Teardown locator changed before removal')
     require(not runtime_free_fixture or delivery is None,
             'Runtime-free fixture mode cannot replace delivery or QA runtime teardown')
@@ -85,9 +85,12 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
             require(locator is None or locator == entry, 'Finish locator belongs to another registration; retain it')
             require(text(['git', 'rev-parse', 'HEAD'], checkout) == expected_oid,
                     'Source OID changed; retain live runtime and source')
-        elif branch:
-            require(not any(value['branch'] == branch for value in registrations(safe)),
-                    'Surviving ref is checked out in another worktree; retain runtime and source')
+        else:
+            if not runtime_free_fixture:
+                verify_runtime(final=retiring)
+            if branch:
+                require(not any(value['branch'] == branch for value in registrations(safe)),
+                        'Surviving ref is checked out in another worktree; retain runtime and source')
         current = ref_oid()
         require(not ref or current == expected_oid or (not live and not current),
                 'Exact source ref/OID changed; retain runtime and source')
@@ -175,6 +178,7 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
                 for child in state.iterdir():
                     if child.name == 'locator.json':
                         continue
+                    verify_runtime()
                     if child.is_dir() and not child.is_symlink():
                         shutil.rmtree(child)
                     else:
@@ -193,9 +197,9 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
             verify_runtime(final=True)
             if state.exists():
                 state.rmdir()
-            verify_runtime(final=True)
             if delivery is None:
                 fixture_proof()
+            verify_runtime(final=True)
             final_locator.unlink()
         require(not any(path and (path.exists() or path.is_symlink()) for path in (*paths, final_locator)),
                 'Generated runtime remains')
@@ -249,9 +253,12 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
             protections(path, safe)
     consumers((checkout, *paths), safe)
     source_state()
-    verify_runtime()
     target = str(checkout) if present else branch
     require(target, 'No exact native removal target')
+    if present and not runtime_free_fixture:
+        verify_runtime(pinned=False)
+        pin_locator(state, entry, project, retirement_oid=expected_oid)
+    verify_runtime()
     result = subprocess.run(['wt', 'remove', '--foreground', '--format=json', '--yes', '--', target],
                             cwd=safe, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True, timeout=120)
     require(result.returncode == 0, 'Worktrunk removal failed; inspect partial effects without force')

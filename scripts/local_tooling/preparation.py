@@ -44,7 +44,7 @@ def runtime_paths(safe, checkout, project):
     return (external, None) if sibling else (legacy, scratch)
 
 
-def locator_entry(state, safe, checkout, project, *, retiring=False):
+def locator_entry(state, safe, checkout, project, *, retiring=False, retirement_oid=None):
     locator = retiring_locator(state) if retiring else state / 'locator.json'
     if not regular_file(locator):
         return None
@@ -54,11 +54,22 @@ def locator_entry(state, safe, checkout, project, *, retiring=False):
             and entry.get('runtime', str(safe / 'var/worktrees' / project)) == str(state), 'Locator identity mismatch')
     if entry['branch']:
         text(['git', 'check-ref-format', 'refs/heads/' + entry['branch']], safe)
+    if retirement_oid is not None:
+        require(entry.get('retirement_oid') == retirement_oid, 'Retirement revision missing or changed; retain locator and runtime')
     return {key: entry[key] for key in ('path', 'branch')}
 
 
-def pin_locator(state, entry, project):
-    write_private(state / 'locator.json', json.dumps({**entry, 'project': project, 'runtime': str(state)}) + '\n')
+def pin_locator(state, entry, project, *, retirement_oid=None):
+    locator = state / 'locator.json'
+    record = {**entry, 'project': project, 'runtime': str(state)}
+    if retirement_oid is not None:
+        record['retirement_oid'] = retirement_oid
+    if regular_file(locator):
+        current = json.loads(locator.read_text())
+        # An ordinary runtime write (including the down hook) must not erase the pin.
+        if all(current.get(key) == value for key, value in record.items()):
+            return
+    write_private(locator, json.dumps(record) + '\n')
 
 
 def git_path(root, option):
