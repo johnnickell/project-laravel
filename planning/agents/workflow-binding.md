@@ -76,7 +76,10 @@ Match the intended repository and common directory to Git's primary worktree reg
 bare repository for this binding). Confirm that checkout's Git root and common directory independently and
 match the selected checkout to its own registration. The **canonical base** is that primary checkout, not the
 selected feature worktree, a branch name, or the checkout supplying a skill. The **base commit** of a report is
-its assessed Git baseline, not necessarily the primary checkout's current HEAD.
+its assessed Git baseline, not necessarily the primary checkout's current HEAD. Build, Work and Sync use the
+[declared layout](../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support) only for fresh allocations.
+Resume the exact registered path and recover the run by project, TASK, run ID and revision. Land uses that path
+and its locator for teardown. The canonical evidence below does not move with source or runtime.
 
 Use only these canonical locations, under that base:
 

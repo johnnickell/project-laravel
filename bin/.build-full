@@ -97,8 +97,11 @@ container_environment() {
         npm --prefix client run build
     '
 
-mkdir -p .runs/production
-production_root=$(mktemp -d "$root/.runs/production/gate-XXXXXX")
+# The build owner passes the exact path: sibling runtime for a sibling checkout,
+# the established checkout-local path for main and legacy checkouts.
+production_scratch=${FIGHT_GATE_PRODUCTION:?Run this gate through ./bin/build}
+mkdir -p "$production_scratch"
+production_root=$(mktemp -d "$production_scratch/gate-XXXXXX")
 trap 'rm -rf "$production_root"' EXIT INT TERM
 rsync -a \
     --exclude .git \

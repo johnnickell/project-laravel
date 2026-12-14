@@ -5,8 +5,8 @@
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
-| Needs Info | [TASK-00035](tasks/00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | needs-info | TASK-00033 |
-| Ready Frontier | [TASK-00033](tasks/00033-TASK.md) | Prevent the main Laravel API mount from holding isolated cleanup | ready-for-agent | — |
+| Needs Info | [TASK-00035](tasks/00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | needs-info | — |
+| Ready Frontier | [TASK-00034](tasks/00034-TASK.md) | Prevent Laravel run evidence from escaping its owning run | ready-for-agent | — |
 <!-- /planning:execution -->
 
 The [TASK Board](tasks/BOARD.md) owns execution order; validate routing with offline `./bin/planning-check`.

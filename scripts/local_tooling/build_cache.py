@@ -10,8 +10,9 @@ import subprocess
 import sys
 import time
 
-from .resources import Hold, require, run, write_private
-from .runtime import configuration
+from .preparation import canonical_directory, pin_locator, runtime_paths, sibling_root
+from .resources import Hold, regular_file, require, run, write_private
+from .runtime import configuration, selected
 
 
 SCHEMA = 9
@@ -190,9 +191,12 @@ def ignored_inputs(root, config):
     separate.update((COMPOSER_HOME, *WORKING_CACHES))
     # Exact build scratch, regenerated Compose state, and npm's download cache/logs.
     separate.update(Path(value) for value in (
-        'var/build.json', 'var/build.lock', 'var/worktrees', 'var/cache/laravel/config.php',
+        'var/build.json', 'var/build.lock', 'var/cache/laravel/config.php',
         'var/cache/npm/_cacache', 'var/cache/npm/_logs', 'var/cache/npm/_update-notifier-last-checked',
     ))
+    # Only canonical main has legacy generated configuration under its source root.
+    if (root / '.git').is_dir():
+        separate.add(Path('var/worktrees'))
     dotenv = {Path('.env'), *(Path('client') / name for name in VITE_DOTENV)}
     inputs = {}
     for relative in git_paths(root, '--others', '--ignored', '--exclude-standard'):
@@ -278,9 +282,23 @@ def main(root):
     config = configuration(root)
     require(all(arg in ['--force', *config.get('build_options', [])] for arg in sys.argv[1:]),
             'Usage: ./bin/build [--force]')
-    cache = root / 'var/build.json'
-    cache.parent.mkdir(parents=True, exist_ok=True)
-    with (root / 'var/build.lock').open('a') as lock:
+    safe, checkout, project, entry, _ = selected(root)
+    evidence_root = root
+    evidence_dir = canonical_directory(root / '.runs/build')
+    production = canonical_directory(root / '.runs/production')
+    control = canonical_directory(root / 'var')
+    if checkout.parent == sibling_root(safe) / 'source':
+        state, _ = runtime_paths(safe, checkout, project)
+        pin_locator(state, entry, project)
+        evidence_root = state
+        evidence_dir = control = canonical_directory(state / 'build')
+        production = canonical_directory(state / 'production')
+    cache = control / 'build.json'
+    lock_path = control / 'build.lock'
+    control.mkdir(parents=True, exist_ok=True, mode=0o700)
+    regular_file(lock_path)
+    regular_file(cache)
+    with lock_path.open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         force = '--force' in sys.argv[1:]
         if force:
@@ -299,8 +317,9 @@ def main(root):
         if cache.is_file() and not force and inputs is not None:
             try:
                 pointer = json.loads(cache.read_text())
-                receipt = root / pointer['receipt']
-                require(receipt.resolve().is_relative_to(root / '.runs/build'), 'Invalid receipt path')
+                receipt = evidence_root / pointer['receipt']
+                require(receipt.parent.parent == evidence_dir and receipt.name == 'receipt.json'
+                        and receipt.resolve() == receipt and regular_file(receipt), 'Invalid receipt path')
                 evidence = json.loads(receipt.read_text())
                 require(pointer['schema'] == SCHEMA and evidence['schema'] == SCHEMA
                         and evidence['exit'] == 0 and evidence['verification_exit'] == 0
@@ -335,13 +354,14 @@ def main(root):
                 working_before = working_caches(root)
             except (Hold, OSError):
                 pass  # Still verify the stable inputs after the gate.
-        run_dir = root / '.runs/build' / (time.strftime('%Y%m%dT%H%M%SZ', time.gmtime()) + '-' + str(os.getpid()))
-        run_dir.mkdir(parents=True, exist_ok=False)
+        run_dir = evidence_dir / (time.strftime('%Y%m%dT%H%M%SZ', time.gmtime()) + '-' + str(os.getpid()))
+        run_dir.mkdir(parents=True, exist_ok=False, mode=0o700)
         started = time.time()
         receipt = {'schema': SCHEMA, 'command': config['gate'], 'started': started, 'exit': None, 'cache_miss': reason}
         write_private(run_dir / 'receipt.json', json.dumps(receipt, indent=2) + '\n')
         with (run_dir / 'build.log').open('w') as log:
-            process = subprocess.Popen(config['gate'], cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            process = subprocess.Popen(config['gate'], cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                       env={**os.environ, 'FIGHT_GATE_PRODUCTION': str(production)})
             for line in iter(process.stdout.readline, b''):
                 sys.stdout.buffer.write(line)
                 sys.stdout.buffer.flush()
@@ -379,7 +399,7 @@ def main(root):
         receipt['cacheable'] = cacheable
         write_private(run_dir / 'receipt.json', json.dumps(receipt, indent=2) + '\n')
         if cacheable:
-            write_private(cache, json.dumps({'schema': SCHEMA, 'receipt': str((run_dir / 'receipt.json').relative_to(root)),
+            write_private(cache, json.dumps({'schema': SCHEMA, 'receipt': str((run_dir / 'receipt.json').relative_to(evidence_root)),
                                             'receipt_sha256': tree(run_dir / 'receipt.json')}) + '\n')
         print('Build receipt: ' + str(run_dir / 'receipt.json'), flush=True)
         return status

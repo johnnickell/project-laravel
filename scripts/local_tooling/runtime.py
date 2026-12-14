@@ -6,8 +6,8 @@ from pathlib import Path
 import subprocess
 import sys
 
-from .preparation import resolve
-from .resources import Hold, native_ids, query, registrations, require, run, text, write_private
+from .preparation import git_path, locator_entry, pin_locator, resolve, retiring_locator, runtime_paths
+from .resources import Hold, native_ids, query, require, run, text, write_private
 
 
 POSTGRES_DATA_GUARD = 'postgres-data-guard'
@@ -23,11 +23,13 @@ def environment():
 
 def selected(root, selector=None, main=False, removed=False):
     if selector is None and not main:
-        selector = str(root)
+        selector = str(git_path(root, '--show-toplevel'))
     safe, checkout, project, entry = resolve(root, selector, removed)
     isolated = checkout != safe
     if not isolated:
-        project = configuration(root)['project']
+        project = configuration(safe)['project']
+        state, _ = runtime_paths(safe, checkout, project)
+        locator_entry(state, safe, checkout, project)
     return safe, checkout, project, entry, isolated
 
 
@@ -43,6 +45,7 @@ def compose(root, selector=None, main=False):
                     path = Path(directory) / name
                     require(not path.is_symlink() or path.resolve().is_relative_to(checkout),
                             'Mutable-tree symlink escapes this checkout')
+    state, _ = runtime_paths(safe, checkout, project)
     env = environment()
     env.update({key: value.format(project=project, checkout=checkout, uid=os.getuid(), gid=os.getgid())
                 for key, value in configuration(root).get('environment', {}).items()})
@@ -71,9 +74,9 @@ def compose(root, selector=None, main=False):
         mounts = []
         for mount in value.get('volumes', []):
             if mount['type'] == 'bind':
-                source = Path(mount['source']).resolve()
-                require(source == checkout or checkout in source.parents,
-                        'Source configuration references storage outside this checkout')
+                source = Path(mount['source'])
+                require(source.resolve() == source and source.is_relative_to(checkout),
+                        'Source configuration references aliased or foreign storage')
         if value.get('build') and configuration(root).get('mount_git', True) and (checkout / '.git').is_file():
             mounts.append({'type': 'bind', 'source': str(common), 'target': str(common), 'read_only': True})
         if mounts:
@@ -93,10 +96,9 @@ def compose(root, selector=None, main=False):
                          else 'io.fight.checkout')
                 override += ['  ' + name + ':', '    name: ' + json.dumps(project + '_' + name),
                              '    labels: ' + json.dumps({owner: str(checkout)})]
-    state = safe / 'var/worktrees' / project
-    require(state.resolve() == state, 'Runtime configuration alias refused')
+    guard(safe, checkout, project)
+    pin_locator(state, entry, project)
     write_private(state / 'override.yaml', '\n'.join(override) + '\n')
-    write_private(state / 'locator.json', json.dumps({**entry, 'project': project}) + '\n')
     args += ['--file', str(state / 'override.yaml')]
     return args, env, (safe, checkout, project, entry, isolated)
 
@@ -157,38 +159,49 @@ def image_tags(root, project):
     return expected & set(text(['docker', 'image', 'ls', '--format', '{{.Repository}}:{{.Tag}}'], root).splitlines())
 
 
-def down(root, selector=None, retire=False):
+def down(root, selector=None, retire=False, *, before_effect=None):
     safe, checkout, project, entry, isolated = selected(root, selector, main=True, removed=True)
     require(not retire or isolated, 'Only an explicitly selected worktree can be retired')
-    legacy = configuration(root).get('legacy_down', [])
-    if legacy:
-        run([*legacy, str(checkout)], root)
+    state, _ = runtime_paths(safe, checkout, project)
     guard(safe, checkout, project)
     # A source-free model uses native project labels for orphan discovery. No secrets or live source needed.
-    state = safe / 'var/worktrees' / project
-    if not state.exists() and not any(native_ids(safe, kind, project)
-                                      for kind in ('containers', 'networks', 'volumes')) and not (isolated and image_tags(root, project)):
-        print('Runtime already absent; shared images and caches retained', flush=True)
+    kinds = ('containers', 'networks', 'volumes') if retire else ('containers', 'networks')
+    if not any(native_ids(safe, kind, project) for kind in kinds) and not (retire and image_tags(root, project)):
+        print('No active project runtime to stop; named data or images may be retained' if not retire
+              else 'Runtime already absent; shared images and caches retained', flush=True)
         return
-    state.mkdir(parents=True, exist_ok=True)
-    require(state.resolve() == state, 'Runtime configuration alias refused')
+    require(entry is not None, 'Native runtime remains without an exact locator; retain it')
+    require(not retiring_locator(state).exists() or not isolated,
+            'Native runtime reappeared after final retirement began; inspect it')
+    def effect(argv, cwd=safe, **kwargs):
+        if before_effect:
+            before_effect()
+        run(argv, cwd, **kwargs)
+
+    legacy = configuration(root).get('legacy_down', [])
+    if legacy:
+        effect([*legacy, str(checkout)], root)
+    if before_effect:
+        before_effect()
+    if checkout.is_dir():
+        pin_locator(state, entry, project)
     cleanup = state / 'down.json'
     write_private(cleanup, json.dumps({'services': {}, 'name': project}) + '\n')
     command = ['docker', 'compose', '--project-directory', str(safe), '--project-name', project,
                '--env-file', '/dev/null', '--file', str(cleanup), 'down', '--remove-orphans']
     if retire:
         command.append('--volumes')
-    run(command, safe, env=environment())
+    effect(command, env=environment())
     # Native Compose omits labeled plain `docker run` jobs such as docs previews.
     # Requalify ownership before retiring the exact remaining project containers.
     guard(safe, checkout, project)
     remaining = native_ids(safe, 'containers', project)
     if remaining:
-        run(['docker', 'container', 'stop', *remaining], safe)
+        effect(['docker', 'container', 'stop', *remaining])
         guard(safe, checkout, project)
         remaining = native_ids(safe, 'containers', project)
         if remaining:
-            run(['docker', 'container', 'rm', *remaining], safe)
+            effect(['docker', 'container', 'rm', *remaining])
     # Empty models cannot enumerate declared volumes/networks: retire remaining exact native objects.
     for kind in ('networks', 'volumes'):
         if kind == 'volumes' and not retire:
@@ -197,13 +210,13 @@ def down(root, selector=None, retire=False):
         marker = project + '_' + POSTGRES_DATA_GUARD
         for resource in sorted(native_ids(safe, kind, project), key=lambda name: name == marker):
             guard(safe, checkout, project)
-            run(['docker', kind[:-1], 'rm', resource], safe)
+            effect(['docker', kind[:-1], 'rm', resource])
     for kind in ('containers', 'networks', 'volumes'):
         if kind != 'volumes' or retire:
             require(not native_ids(safe, kind, project), 'Remaining project resources: ' + kind)
     if retire:
         for tag in sorted(image_tags(root, project)):
-            run(['docker', 'image', 'rm', tag], safe)
+            effect(['docker', 'image', 'rm', tag])
         require(not image_tags(root, project), 'Remaining task image tags')
     print('Runtime retired; shared images and build caches retained' if retire
           else 'Runtime stopped; named data volumes and images retained', flush=True)
@@ -241,9 +254,13 @@ def main(root):
         from .worktrunk import remove
         from .publication import published
         def delivery(safe, checkout, ref):
-            outcome = Path(args.outcome).resolve()
-            require(outcome.is_file() and checkout not in outcome.parents,
-                    'Record final outcomes outside disposable source first')
+            project = resolve(safe, str(checkout), removed=True)[2]
+            state, scratch = runtime_paths(safe, checkout, project)
+            disposable = (checkout, state, scratch, retiring_locator(state))
+            outcome = Path(args.outcome)
+            require(ref and outcome.is_absolute() and outcome.resolve() == outcome and outcome.is_file()
+                    and not any(path and outcome.is_relative_to(path) for path in disposable),
+                    'Use an exact durable outcome outside disposable source and runtime, and a published branch')
             published({'safe': str(safe), 'ref': ref}, args.published_oid, ref, args.pr)
         return remove(root, args.worktree, args.published_oid, delivery)
     if args.action == 'docker' and argv[:1] != ['compose']:
@@ -261,9 +278,24 @@ def main(root):
                 options += ['--mount', 'type=bind,source=' + common + ',target=' + common + ',readonly']
             argv = ['run', *options, *argv[1:]]
         return subprocess.run(['docker', *argv], cwd=root).returncode
+    if args.action == 'inspect':
+        require(not argv, 'Unexpected inspect arguments')
+        selection = selected(root, args.worktree, removed=True)
+        safe, checkout, project, entry, isolated = selection
+        if checkout.is_dir():
+            compose(root, args.worktree)
+        else:
+            guard(safe, checkout, project)
+        state, _ = runtime_paths(safe, checkout, project)
+        locator = retiring_locator(state) if isolated and retiring_locator(state).exists() else state / 'locator.json'
+        print(json.dumps({'checkout': str(checkout), 'project': project, 'runtime': str(state),
+            'locator': str(locator) if locator.is_file() else None,
+            'branch': entry['branch'] if entry else None,
+            'revision': text(['git', 'rev-parse', 'HEAD'], checkout) if checkout.is_dir() else None,
+            'resources': {kind: native_ids(safe, kind, project) for kind in ('containers', 'networks', 'volumes')}}))
+        return 0
     command, env, selection = compose(root, args.worktree, main=args.action == 'up')
     safe, checkout, project, entry, isolated = selection
-    guard(safe, checkout, project)
     if args.action == 'up':
         from . import browser_tools
 
@@ -277,7 +309,8 @@ def main(root):
             zone, hosts = browser_tools.names(registered, project, isolated,
                                               configuration(checkout).get('https_tools', []),
                                               args.mailpit_inbox, args.horizon_ui)
-            overlay = browser_tools.prepare(provider, safe, checkout, project, registered, zone, hosts)
+            state, _ = runtime_paths(safe, checkout, project)
+            overlay = browser_tools.prepare(provider, state, checkout, registered, zone, hosts)
             env['FIGHT_LOCAL_APP_URL'] = 'https://' + hosts['app']
             command += ['--file', str(overlay)]
         prepare = configuration(root).get('startup', [])
@@ -308,9 +341,6 @@ def main(root):
                     from .ingress_client import preview
                     preview(provider, safe, checkout)
             print('Compose ready: ' + project + '; inspect published ports with ./bin/runtime docker compose ps', flush=True)
-    elif args.action == 'inspect':
-        print(json.dumps({'checkout': str(checkout), 'project': project,
-            'resources': {kind: native_ids(safe, kind, project) for kind in ('containers', 'networks', 'volumes')}}))
     else:
         return subprocess.run([*command, *argv[1:]], cwd=checkout, env=env).returncode
     return 0
