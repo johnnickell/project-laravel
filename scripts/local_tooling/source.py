@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 from .preparation import canonical_directory
-from .resources import query, require, text
+from .resources import query, regular_file, require, text
 
 
 def parent_mount_unused(container, mount, checkout, source, safe):
@@ -80,10 +80,14 @@ def readonly_docker_handles(output, safe):
             qualified.add(pid)
 
 
-def consumers(paths, safe):
+def consumers(paths, safe, *, locator=None):
     from .runtime import container_inventory
 
     paths = [path for path in dict.fromkeys(paths) if path and canonical_directory(path).exists()]
+    if locator is not None:
+        canonical_directory(locator.parent)
+        require(regular_file(locator), 'Retirement locator disappeared during consumer check')
+        paths.append(locator)
     if not paths:
         return
     overlaps = []
@@ -125,7 +129,8 @@ def consumers(paths, safe):
 
 
 def host_consumers(path, safe):
-    result = subprocess.run(['lsof', '-nP', '-Fpuaftn', '+D', str(path)], cwd=safe,
+    target = ['+D', str(path)] if path.is_dir() else ['--', str(path)]
+    result = subprocess.run(['lsof', '-nP', '-Fpuaftn', *target], cwd=safe,
                             capture_output=True, text=True, timeout=60)
     require(result.returncode in (0, 1) and not result.stderr.strip(), 'Source consumer visibility unavailable')
     # All actual container mounts/processes were checked above. Cached read-only
@@ -145,14 +150,20 @@ def protections(checkout, safe):
     def walk_error(error):
         raise error
 
+    def check(path):
+        info = path.lstat()
+        require(info.st_dev == device, 'Nested filesystem retained')
+        require(info.st_uid == os.getuid() and not getattr(info, 'st_flags', 0), 'Source filesystem protection/foreign owner')
+        require(not stat.S_ISSOCK(info.st_mode), 'Source socket remains')
+        if sys.platform == 'darwin':
+            require(len(text(['ls', '-lde', str(path)], safe).splitlines()) == 1,
+                    'Source ACL protection; no automatic stripping')
+
+    check(checkout)
+    if not checkout.is_dir():
+        return
     for directory, dirs, files in os.walk(checkout, followlinks=False, onerror=walk_error):
         if Path(directory) != checkout:
             require(not os.path.lexists(Path(directory) / '.git'), 'Nested Git checkout retained')
-        for path in [Path(directory), *(Path(directory) / name for name in [*dirs, *files])]:
-            info = path.lstat()
-            require(info.st_dev == device, 'Nested filesystem retained')
-            require(info.st_uid == os.getuid() and not getattr(info, 'st_flags', 0), 'Source filesystem protection/foreign owner')
-            require(not stat.S_ISSOCK(info.st_mode), 'Source socket remains')
-            if sys.platform == 'darwin':
-                require(len(text(['ls', '-lde', str(path)], safe).splitlines()) == 1,
-                        'Source ACL protection; no automatic stripping')
+        for name in dirs + files:
+            check(Path(directory) / name)

@@ -234,16 +234,19 @@ process probe; exact or nested binds hold even if stopped, and parent binds need
 Host checks still apply. It rechecks generated paths after Git removal before deleting them.
 All ignored files inside the delivered task checkout are disposable, including dependency installs and
 build output. Save anything needed for delivery in the PR or surviving outcome outside both source and runtime before
-running finish. It rechecks effective
-pre/post-remove hooks in both canonical and target contexts. The exact hook in `.config/wt.toml` calls plain
-canonical `down` as a final runtime check; it does not request retirement. If the canonical checkout still uses
-the older down implementation, its initial teardown refuses guarded data. After delivery authority and proof are
-established, run `./bin/down --worktree "$PWD" --retire` from the updated task checkout first, then run the guarded
-`finish` from canonical. The hook then finds no data to retire. Only absent hooks or the exact repository hook
-are admitted; unknown/user/changed hooks retain source without suppressing Docker down.
-Native per-invocation consent never persists trust or skips a hook. A canonical checkout missing the supported
-`bin/down` must adopt it through normal delivery before removal; do not patch an active main checkout to
-circumvent that hold.
+running finish. It rechecks effective pre/post-remove hooks in both canonical and target contexts. The exact
+hook in `.config/wt.toml` calls plain canonical `down` as a final runtime check; it does not request retirement.
+Only absent hooks or the exact repository hook are admitted. Unknown, user or changed hooks retain source
+without suppressing Docker down. Per-invocation consent never persists trust or skips a hook.
+
+**During rollout, verify the tooling in canonical main before running `finish`.** Check that its actual
+`bin/runtime` and guarded remover support both layouts and use non-force Worktrunk removal, and that the
+canonical `bin/down` reached by the hook supports the selected layout. The task checkout's version does not
+change the code run from canonical main. If canonical tooling is old or cannot be verified, hold source, the
+local ref and generated state until the canonical checkout adopts the supported tooling through normal delivery.
+Under existing retirement authority and proof, run `./bin/down --worktree "$PWD" --retire` **from the updated
+registered task checkout** for Docker-only teardown. This does not authorize a subsequent old `finish`.
+Do not patch or restart active main to clear the hold.
 
 For TASKs that explicitly adopt [prospective acceptance and closeout](../../planning/CONVENTIONS.md#prospective-acceptance-and-closeout),
 Land must verify required delivery proof before invoking `finish`. Ready state and the published head alone
@@ -253,8 +256,17 @@ A verified merged PR can qualify under the existing cleanup-only rules.
 Finish removes the checkout with Worktrunk's ordinary clean-source check. It deletes an eligible local ref
 or reports `retained_unmerged` for the unchanged local ref; it never force-deletes the branch or changes the
 remote PR branch. Verify source, registration, local ref outcome, Docker resources and generated state separately.
-If interrupted after Git removal, use the original absolute path and surviving locator to resume. Repeat using
-that same path after retirement; do not redirect through a surviving ref.
+If interrupted after Git removal, use the original absolute path and surviving locator to resume.
+
+```text
+Git removed  ->  clear generated files  ->  move locator next to runtime directory
+             ->  remove empty runtime directory  ->  remove locator last
+```
+
+`runtime inspect` reports either locator location during recovery. Rerun with the same durable outcome and
+publication proof, never a surviving ref as selector. After retirement, repeating the exact path, including a
+non-default path, only checks for absence when no locator remains. Existing unregistered source, unexplained
+state or native resources hold; an already-absent result does not verify a ref or a publication.
 
 ## Runtime-free qualification fixtures
 

@@ -4,7 +4,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
-from .preparation import locator_entry, pin_locator, resolve, runtime_paths
+from .preparation import locator_entry, pin_locator, resolve, retiring_locator, runtime_paths
 from .source import consumers, protections
 from .resources import native_ids, query, registrations, require, run, text
 
@@ -43,9 +43,18 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
             'Run finish from canonical Git checkout with the exact disposable absolute path')
     state, scratch = runtime_paths(safe, checkout, project)
     paths = (state, scratch)
+    final_locator = retiring_locator(state)
+    retiring = final_locator.exists()
 
-    def verify_runtime():
+    def verify_runtime(*, final=False):
         require(runtime_paths(safe, checkout, project) == paths, 'Runtime path changed before removal')
+        if final:
+            require(resolve(safe, str(checkout), removed=True) == (safe, checkout, project, entry)
+                    and locator_entry(state, safe, checkout, project, retiring=True) == entry,
+                    'Retirement locator changed before removal')
+            return
+        require(locator_entry(state, safe, checkout, project, retiring=True) is None,
+                'Unexpected retirement locator; retain it')
         locator = locator_entry(state, safe, checkout, project)
         require(locator is None if runtime_free_fixture else locator == entry, 'Teardown locator changed before removal')
     require(not runtime_free_fixture or delivery is None,
@@ -63,8 +72,8 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
                 path = directory / name
                 require(not path.exists() and not path.is_symlink(),
                         'Runtime-free fixture has an application lifecycle declaration; use its owning teardown')
-        for path in filter(None, paths):
-            require(not path.exists(),
+        for path in filter(None, (*paths, final_locator)):
+            require(not path.exists() and not path.is_symlink(),
                     'Runtime-free fixture has generated runtime state; use its owning teardown')
         for kind in ('containers', 'volumes', 'networks'):
             require(not native_ids(safe, kind, project),
@@ -80,12 +89,13 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
 
     teardown()
     if entry is None:
-        require(not any(path and path.exists() for path in paths),
+        require(not any(path and (path.exists() or path.is_symlink()) for path in (*paths, final_locator)),
                 'Unlocated generated configuration remains; inspect exact state, never infer retirement')
         require(not checkout.exists() and not checkout.is_symlink() and
                 str(checkout) not in [value['path'] for value in registrations(safe)],
                 'No locator; original source path/registration must remain absent')
-        print(json.dumps({'project': project, 'eligible_closeout': True, 'already_absent': True,
+        # Absence is a no-op, not proof of prior ownership or publication.
+        print(json.dumps({'project': project, 'eligible_closeout': False, 'already_absent': True,
                           'source_absent': True, 'registration_absent': True, 'runtime_absent': True,
                           'config_absent': True, 'branch_outcome': 'not_observed'}))
         return 0
@@ -113,20 +123,22 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
                     'Worktrunk ref postcondition changed; source/config closeout incomplete')
 
         postconditions()
-        verify_runtime()
+        verify_runtime(final=retiring)
         if delivery:
             delivery(safe, checkout, ref)
         # Recheck native runtime and both generated paths after Git changes.
         teardown()
-        for path in filter(None, (scratch, state)):
-            if not path.exists():
-                continue
-            protections(path, safe)
-            consumers((path,), safe)
-            postconditions()
-            verify_runtime()
-            if path == state:
-                # Keep the locator until the rest of the runtime is gone.
+        if not retiring:
+            for path in filter(None, (scratch, state)):
+                if not path.exists():
+                    continue
+                protections(path, safe)
+                consumers((path,), safe)
+                postconditions()
+                verify_runtime()
+                if path == scratch:
+                    shutil.rmtree(path)
+                    continue
                 for child in state.iterdir():
                     if child.name == 'locator.json':
                         continue
@@ -134,11 +146,24 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
                         shutil.rmtree(child)
                     else:
                         child.unlink()
-                (state / 'locator.json').unlink()
+                postconditions()
+                verify_runtime()
+                # Move the same proof out of the directory before the final rmdir.
+                (state / 'locator.json').rename(final_locator)
+        if not runtime_free_fixture:
+            verify_runtime(final=True)
+            protections(final_locator, safe)
+            if state.exists():
+                protections(state, safe)
+            consumers((state,), safe, locator=final_locator)
+            postconditions()
+            verify_runtime(final=True)
+            if state.exists():
                 state.rmdir()
-            else:
-                shutil.rmtree(path)
-        require(not any(path and path.exists() for path in paths), 'Generated runtime remains')
+            verify_runtime(final=True)
+            final_locator.unlink()
+        require(not any(path and (path.exists() or path.is_symlink()) for path in (*paths, final_locator)),
+                'Generated runtime remains')
         print(json.dumps({'project': project, 'eligible_closeout': True, 'source_absent': True,
                           'registration_absent': True, 'runtime_absent': True, 'config_absent': True,
                           'ref': ref, 'branch_outcome': branch_outcome,
@@ -147,8 +172,10 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
 
     if present and not runtime_free_fixture:
         pin_locator(state, entry, project)
-    if not present and not ref_oid():
-        return complete()
+    if not present:
+        surviving_oid = ref_oid()
+        if retiring or not surviving_oid:
+            return complete('retained_unmerged' if surviving_oid else 'already_absent')
 
     def source_state():
         entries = registrations(safe)

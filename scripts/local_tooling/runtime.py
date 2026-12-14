@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from .preparation import git_path, locator_entry, pin_locator, resolve, runtime_paths
+from .preparation import git_path, locator_entry, pin_locator, resolve, retiring_locator, runtime_paths
 from .resources import Hold, native_ids, query, require, run, text, write_private
 
 
@@ -171,6 +171,8 @@ def down(root, selector=None, retire=False):
               else 'Runtime already absent; shared images and caches retained', flush=True)
         return
     require(entry is not None, 'Native runtime remains without an exact locator; retain it')
+    require(not retiring_locator(state).exists() or not isolated,
+            'Native runtime reappeared after final retirement began; inspect it')
     legacy = configuration(root).get('legacy_down', [])
     if legacy:
         run([*legacy, str(checkout)], root)
@@ -246,7 +248,8 @@ def main(root):
         from .publication import published
         def delivery(safe, checkout, ref):
             project = resolve(safe, str(checkout), removed=True)[2]
-            disposable = (checkout, *runtime_paths(safe, checkout, project))
+            state, scratch = runtime_paths(safe, checkout, project)
+            disposable = (checkout, state, scratch, retiring_locator(state))
             outcome = Path(args.outcome)
             require(ref and outcome.is_absolute() and outcome.resolve() == outcome and outcome.is_file()
                     and not any(path and outcome.is_relative_to(path) for path in disposable),
@@ -277,8 +280,9 @@ def main(root):
         else:
             guard(safe, checkout, project)
         state, _ = runtime_paths(safe, checkout, project)
+        locator = retiring_locator(state) if isolated and retiring_locator(state).exists() else state / 'locator.json'
         print(json.dumps({'checkout': str(checkout), 'project': project, 'runtime': str(state),
-            'locator': str(state / 'locator.json') if (state / 'locator.json').is_file() else None,
+            'locator': str(locator) if locator.is_file() else None,
             'branch': entry['branch'] if entry else None,
             'revision': text(['git', 'rev-parse', 'HEAD'], checkout) if checkout.is_dir() else None,
             'resources': {kind: native_ids(safe, kind, project) for kind in ('containers', 'networks', 'volumes')}}))

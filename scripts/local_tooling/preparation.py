@@ -26,6 +26,10 @@ def sibling_root(safe):
     return safe.parent / '.worktrees' / safe.name
 
 
+def retiring_locator(state):
+    return state.with_suffix('.retiring.json')
+
+
 def runtime_paths(safe, checkout, project):
     legacy = canonical_directory(safe / 'var/worktrees' / project)
     if checkout == safe:
@@ -34,13 +38,14 @@ def runtime_paths(safe, checkout, project):
     external = canonical_directory(sibling_root(safe) / 'runtime' / project)
     sibling = checkout.parent == sibling_root(safe) / 'source'
     require(sibling or not checkout.is_relative_to(safe.parent / '.worktrees'), 'Foreign sibling source slot')
-    require(not (sibling and (legacy.exists() or scratch.exists())) and (sibling or not external.exists()),
+    competing = (legacy, scratch, retiring_locator(legacy)) if sibling else (external, retiring_locator(external))
+    require(not any(path.exists() or path.is_symlink() for path in competing),
             'Competing worktree runtime layout; preserve existing state')
     return (external, None) if sibling else (legacy, scratch)
 
 
-def locator_entry(state, safe, checkout, project):
-    locator = state / 'locator.json'
+def locator_entry(state, safe, checkout, project, *, retiring=False):
+    locator = retiring_locator(state) if retiring else state / 'locator.json'
     if not regular_file(locator):
         return None
     entry = json.loads(locator.read_text())
@@ -84,8 +89,13 @@ def resolve(root, selector=None, removed=False):
     project = identity(safe, checkout)
     state, scratch = runtime_paths(safe, checkout, project)
     locator = locator_entry(state, safe, checkout, project)
+    retiring = locator_entry(state, safe, checkout, project, retiring=True)
+    if retiring is not None:
+        require(not found and locator is None and not (scratch and scratch.exists()),
+                'Retirement locator conflicts with live source or runtime state')
+        require(not state.exists() or not any(state.iterdir()), 'Retiring runtime is not empty; retain it')
+        locator = retiring
     if not found and locator is None:
-        require(checkout.parent in (safe / '.runs/worktrees', sibling_root(safe) / 'source')
-                and not state.exists() and not (scratch and scratch.exists()),
+        require(not state.exists() and not (scratch and scratch.exists()),
                 'Unregistered path lacks exact runtime locator')
     return safe, checkout, project, found[0] if found else locator
