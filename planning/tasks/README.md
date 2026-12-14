@@ -45,6 +45,6 @@ execution or select an implementation worktree.
 | [TASK-00031](00031-TASK.md) | Keep Git-Ignored Files Out of the Build Source Fingerprint | done | — | — |
 | [TASK-00032](00032-TASK.md) | Simplify Laravel Session and First-Admin Entrypoints | done | — | [TASK-00030](00030-TASK.md) |
 | [TASK-00033](00033-TASK.md) | Prevent the main Laravel API mount from holding isolated cleanup | done | — | — |
-| [TASK-00034](00034-TASK.md) | Prevent Laravel run evidence from escaping its owning run | ready-for-agent | — | [TASK-00033](00033-TASK.md) |
+| [TASK-00034](00034-TASK.md) | Prevent Laravel run evidence from escaping its owning run | done | — | [TASK-00033](00033-TASK.md) |
 | [TASK-00035](00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | needs-info | — | [TASK-00033](00033-TASK.md) |
 <!-- /planning:index -->
