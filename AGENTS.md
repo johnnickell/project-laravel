@@ -50,8 +50,8 @@ Use `var/cache/` for Laravel and developer-tool cache artifacts. `.runs/` is ign
 Use the [worktree layout rules](docs/engineering/LOCAL_TOOLING.md#worktree-layout-support) for fresh sibling
 allocations and exact registered checkout reuse. Never move a bound worktree. Keep workflow coordination,
 locks and independent reports in [canonical `.runs/`](planning/agents/workflow-binding.md#resolve-canonical-evidence),
-outside disposable source and runtime. Ordinary scratch belongs in `.runs/<YYYY-MM-DD>-<slug>/`.
-All `.runs/` paths are ignored and must never be staged.
+outside disposable source and runtime. TASK scratch and Land receipts belong to the exact TASK run, not a
+new dated root, direct TASK folder or separate Land tree. All `.runs/` paths are ignored and must never be staged.
 
 ## Branch Conventions
 

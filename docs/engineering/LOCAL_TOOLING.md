@@ -75,6 +75,33 @@ revision. Use the project, TASK, run and revision to recover canonical `.runs/` 
 absolute paths and private locator contents stay local. Aliases, a foreign sibling slot or competing state are
 holds, not migration instructions.
 
+## Inspect historical run evidence
+
+Use the [workflow binding](../../planning/agents/workflow-binding.md#resolve-canonical-evidence) for new evidence
+and recovery after source retirement. A checkout path or runtime locator is not a TASK evidence directory.
+Do not change sessions, Docker, browser settings or registrations to make evidence easier to find.
+
+1. Start read-only at the verified canonical base. List only top-level `.runs/` names and entry types without
+   following links. Trace writers, readers and exact historical references before inspecting any candidate
+   subtree. Record `keep`, `relocate`, `retire` or `unresolved`, with an owner and reason. The last three are
+   proposals or holds, not permission. Keep required receipts, independent reports, active locks, worker
+   sessions, browser state, registrations, runtime locators and live, shared, private or unknown evidence.
+   Older dated and Land paths can still have readers. Age or a completed TASK is not proof of inactivity.
+2. For a separately selected, inactive disposable batch, preview exact old/new paths, file modes, SHA-256
+   hashes, empty directories and exclusions in a manifest outside both endpoints. Check Git registrations,
+   live host consumers, Docker binds (including stopped containers), aliases and destination collisions.
+   Unavailable visibility is a hold. Recheck identities and manifest after permission and consumer checks,
+   immediately before each same-filesystem rename. Do not overwrite anything. Real historical moves or
+   retirement require their own approval and verified batch.
+3. After interruption, compare both endpoints to the manifest. A matching source alone is pending; a matching
+   destination alone is already moved. Both, neither or different bytes hold. Verify old links through the
+   exact path map, not by adding symlinks or rewriting history. Reverse the disposable moves and verify modes
+   and hashes. Repeat previews against settled effects without proposing new changes.
+4. Report inventory, consumer checks, macOS permission checks, Docker down and source retirement separately.
+   `ls -lde` ACL checks are part of guarded source removal, not ordinary down. A held or interrupted attempt
+   is not a completed cleanup timing. Ordinary down retains named data and browser choices; only separately
+   authorized retirement removes qualified state. Never bulk prune or upload scratch.
+
 ## Checkout PostgreSQL
 
 `./bin/up` prepares the local PostgreSQL service and waits for it before starting the API. It does not run

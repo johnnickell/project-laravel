@@ -87,20 +87,57 @@ Use only these canonical locations, under that base:
 | --- | --- |
 | `.runs/reviews/<TASK-ID>/review.md` | Independent Review, `docs/engineering/REVIEW.md` (Review v3). |
 | `.runs/qa/<TASK-ID>/qa.md` | Independent QA, `docs/engineering/QA.md` and `QA_REPORT_TEMPLATE.md` (QA v1). Per-run reports/artifacts are under the TASK's `runs/<run-id>/`. |
-| `.runs/build/<TASK-ID>/` | The Build coordinator's private stage records, lock and ledger under its owning Build skill, not an independent verdict. |
+| `.runs/build/<TASK-ID>/active/` | Build/Sync's exclusive TASK lock; only the owning coordinator releases it. |
+| `.runs/build/<TASK-ID>/<run>/` | Build/Sync's private ledger, context and stage attempts; not independent verdicts. |
+| `.runs/tasks/<TASK-ID>/runs/<run>/` | Work, Sync integration and Land handoffs, task logs, probes, manifests and delivery/cleanup receipts. |
+| `.runs/handoffs/<scope>/` | Genuine cross-task or package handoffs and their necessary attachments. |
+| `.runs/notes/<scope>/` | Working notes that do not belong to a TASK run. |
 
-These are ignored exceptions to dated `.runs/<YYYY-MM-DD>-<slug>/` scratch; keep them outside disposable
-source. Never stage `.runs/`. Build's checkout-local gate artifacts remain governed by local tooling; they do
-not replace canonical records. Apply the owning path rules separately:
+Keep this evidence outside both disposable source and runtime. Never stage `.runs/`. No new loose logs,
+dated roots, direct TASK folders or separate Land tree. The local gate and Compose state retain their
+[own paths and readers](../../docs/engineering/LOCAL_TOOLING.md#two-caches-with-different-lifetimes); they do not
+replace canonical records. Apply the owning path rules separately:
 
 - **Review:** Do not follow symlinks in the canonical report path. Reject a symlink in any directory component
   below the verified base or at `review.md` itself, even if it points inside the base.
 - **QA:** Follow `QA.md`, including rejecting symlinked output paths that escape the owned ignored directory.
-- **Build:** Use its owning skill's private run paths and exclusive `active` directory in the canonical base.
-  Verify existing ownership before resuming; do not substitute the Review or QA storage rules for Build's.
+- **Build/Sync:** Use the same `<run>` for the ledger and TASK evidence. Use the run bound by the trusted stage
+  and give each attempt its own entry or file. Keep paths to the Work, Land and independent handoffs in the
+  ledger. Verify current lock ownership when continuing; reading a run does not claim it or release its lock.
+- **Work:** Use the assigned TASK run. Standalone Work allocates a unique run for new work and reuses that exact
+  run when continuing. Preserve the earlier attempts and record the candidate and gate evidence.
+- **Land:** Write TASK delivery and cleanup receipts in the same run as the assigned Work/Build/Sync handoff.
+  For a new standalone Land with no owning run, allocate a unique TASK run before writing. For a retry,
+  follow the exact original receipt and revision, including after source removal; keep an older linked receipt
+  readable in place. For a new write on a legacy continuation, record the historical link in the verified
+  TASK run rather than appending to a legacy tree or replacing the old receipt. If the original run cannot be
+  verified, hold for the evidence owner; do not choose the newest directory or invent a new run.
 
-An ambiguous, unwritable or unsafe base/path means an incomplete handoff to the repository/evidence owner,
-not a second canonical copy in the worktree or a chat verdict.
+A fresh session starts from canonical Git metadata and the exact project, TASK, run and candidate. Follow the
+bound ledger or recorded handoff links, even if the source checkout no longer exists. Older receipt paths are
+read-only references and do not authorize cleanup. For Sync a legacy integration handoff is usable only if the
+provider verifies the settled Engineer attempt and exact integrated candidate for that run. Do not backfill a
+legacy path to get a new attempt admitted. An ambiguous, unwritable, aliased or unsafe base/path means an
+incomplete handoff to the repository/evidence owner, not a duplicate copy in the worktree or a chat verdict.
+
+### Adopt a compatible provider
+
+Laravel has no tracked `.pi/skills` overrides. The shared Harness binds the SDK evidence directory and exact
+Sync handoff; these Laravel instructions govern local writers, including standalone and manual handoffs. For a
+new or updated local override, use the table above and keep the shared role, authority and recovery checks.
+Do not copy the shared skills into Laravel or redirect their output with symlinks.
+
+Use a reviewed Fight Agent OS revision containing [PR #495](https://github.com/johnnickell/fight-agent-os/pull/495)
+and the historical [pilot #498](https://github.com/johnnickell/fight-agent-os/pull/498), or a compatible successor.
+An operator at a safe boundary should follow the provider's
+[install instructions](https://github.com/johnnickell/fight-agent-os/blob/17e6b612ce470c971008e2735c296de30e3c5570/harness/pi/README.md#install)
+and [adoption checks](https://github.com/johnnickell/fight-agent-os/blob/17e6b612ce470c971008e2735c296de30e3c5570/harness/pi/WORKFLOW.md#safe-boundary-adoption).
+For the provider's personal installation, run `./bin/install-harness` and `./bin/install-harness --check`
+from the reviewed Agent OS root. Select the matching shared skills as described in the provider guide; never
+load two engines. Then start a fresh client and verify the installed pair with a disposable run. Continue
+active older runs with their original compatible
+copy or hold the affected stage if it is unavailable. Do not migrate registrations, restart workers, or change
+shared configuration to clear a hold. A provider source revision or this document alone does not verify rollout.
 
 Review and QA each coordinate one canonical writer for that TASK, preserve history, publish by same-directory
 temporary file and atomic rename, and verify read-back under their provider contracts. QA preserves the prior

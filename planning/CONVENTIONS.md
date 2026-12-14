@@ -330,9 +330,8 @@ Records remain addressable: never renumber, flatten, or replace them with summar
 ## Branches and completion synchronization
 
 Use `feature/<description>` branches from `develop`; preserve established branches and never commit directly
-to `develop` or `main`. `.runs/<YYYY-MM-DD>-<slug>/` is ignored coordination scratch. The
-[canonical evidence exceptions](agents/workflow-binding.md#resolve-canonical-evidence) live at the base worktree.
-Never stage `.runs/`.
+to `develop` or `main`. Keep ignored execution scratch at its [canonical owner](agents/workflow-binding.md#resolve-canonical-evidence)
+in the base worktree. Dated roots and separate Land trees are historical read paths only. Never stage `.runs/`.
 
 Before a commit or PR:
 
