@@ -87,16 +87,24 @@ Do not change sessions, Docker, browser settings or registrations to make eviden
    proposals or holds, not permission. Keep required receipts, independent reports, active locks, worker
    sessions, browser state, registrations, runtime locators and live, shared, private or unknown evidence.
    Older dated and Land paths can still have readers. Age or a completed TASK is not proof of inactivity.
-2. For a separately selected, inactive disposable batch, preview exact old/new paths, file modes, SHA-256
-   hashes, empty directories and exclusions in a manifest outside both endpoints. Check Git registrations,
-   live host consumers, Docker binds (including stopped containers), aliases and destination collisions.
-   Unavailable visibility is a hold. Recheck identities and manifest after permission and consumer checks,
-   immediately before each same-filesystem rename. Do not overwrite anything. Real historical moves or
-   retirement require their own approval and verified batch.
-3. After interruption, compare both endpoints to the manifest. A matching source alone is pending; a matching
-   destination alone is already moved. Both, neither or different bytes hold. Verify old links through the
-   exact path map, not by adding symlinks or rewriting history. Reverse the disposable moves and verify modes
-   and hashes. Repeat previews against settled effects without proposing new changes.
+2. For a separately selected, inactive disposable batch, record the exact old/new paths and the identities of
+   both parent chains and the original entries in a manifest outside both endpoints. Include modes, SHA-256
+   hashes, empty directories and exclusions. Verify each path component without following aliases, including
+   symlinked parents and alternate spellings. Record a filesystem identity that survives rename (for example,
+   device and inode with reliable evidence against inode reuse). Check Git registrations, live host consumers,
+   Docker binds (including stopped containers), permissions and destination collisions. Recheck both paths and
+   their recorded identities immediately before moving. Use an atomic same-filesystem rename that fails if the
+   destination exists; a separate existence check followed by an overwriting rename is not safe. Hold if identity,
+   safe visibility or no-overwrite support cannot be established. Real historical moves or retirement require
+   their own approval and verified batch.
+3. At settlement, including after interruption, recheck both exact, non-aliased paths and their parent chains
+   against the manifest. With an absent destination, the verified original at the source is pending. Declare
+   the move settled only when the source is absent and the verified original is at the destination following
+   the approved no-overwrite rename. Matching modes and hashes alone do not prove identity. Both endpoints
+   present, neither present, or any changed or unprovable identity or contents hold without another move.
+   Verify old links through the exact path map, not by adding symlinks or rewriting history. Apply the same
+   checks in reverse, verify original identities, modes and hashes, and repeat previews against settled effects
+   without proposing new changes.
 4. Report inventory, consumer checks, macOS permission checks, Docker down and source retirement separately.
    `ls -lde` ACL checks are part of guarded source removal, not ordinary down. A held or interrupted attempt
    is not a completed cleanup timing. Ordinary down retains named data and browser choices; only separately
