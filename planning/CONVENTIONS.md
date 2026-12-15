@@ -68,6 +68,25 @@ stays with Land; it is not a merge-only check on a ready PR. Planning, unavailab
 recommendation overrides these routes or an explicit implementation-alone request. Use the
 [binding's evidence rules](agents/workflow-binding.md#match-the-handoff-before-advancing) before advancing.
 
+## QA ownership and unavailable evidence
+
+Work runs the implementation checks. After independent Review accepts the candidate, the QA agent performs
+applicable independent verification, including steps described as manual, and collects sanitized evidence.
+TASK authors specify the fixture and prerequisites, interface, action, expected result, rejection cases and
+evidence. Use authorized disposable data, real browser or terminal automation, direct inspection and applicable
+revision-matched evidence. A person may preview the result voluntarily; delivery never requires them to reproduce
+an issue, watch a run, return artifacts, confirm a test result or grant a testing waiver.
+
+If access, a fixture, a service or a tool is unavailable, verify what is independent of it. Mark the affected
+required check unverified and use the [QA handoff](agents/workflow-binding.md#match-the-handoff-before-advancing).
+Record the missing behavior and impact, exact prerequisite, owner and next team action. Do not substitute a person
+for the missing capability, weaken a check or treat it as passed or N/A. Resume the affected verification in QA
+when the prerequisite is available. Keep confirmed defects and their repair route separate.
+
+Preserve genuine decisions and authority boundaries: an owner can approve access or scope, choose product or
+rollout policy, or merge. Those actions do not verify a result. This rule grants no access or permission to change
+shared settings, and does not waive independent Review, QA or required hosted proof.
+
 ## Hierarchy and ownership
 
 | Level | Owns | Path and ID |

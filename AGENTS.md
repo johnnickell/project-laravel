@@ -18,6 +18,9 @@ local substitutions and canonical evidence. Recommending a workflow does not inv
 
 ## Project guidance
 
+The QA agent owns independent checks and evidence, including manual browser and terminal steps. For TASK
+wording, unavailable prerequisites and voluntary previews, follow [QA ownership](planning/CONVENTIONS.md#qa-ownership-and-unavailable-evidence).
+
 Keep verification proportional to the changed behavior. Each added check must cover a concrete risk that
 existing checks do not already cover. Do not duplicate dependency installation, validation, test suites or
 release lanes for unchanged inputs. Reuse qualifying build evidence; run dependency preparation only on a

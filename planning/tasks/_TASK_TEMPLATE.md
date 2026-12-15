@@ -37,9 +37,14 @@ State the trusted actor/target, validation, authorization, rejection, and failur
 
 ## Verification and evidence
 
-Name focused checks and the canonical `./bin/build` gate. For bugs, reproduce the failure with a regression test
+Name Work's focused checks and the canonical `./bin/build` gate. For bugs, reproduce the failure with a regression
 before repair where possible; record why not when impossible. Test actual behavior; inspect tooling and guidance
 through their owning commands without adding product-suite meta-tests.
+
+For the independent QA agent, name the required fixture and prerequisites, interface, action, expected result,
+rejection cases and sanitized evidence to retain. Follow [QA ownership](../CONVENTIONS.md#qa-ownership-and-unavailable-evidence)
+for manual steps, unavailable prerequisites and optional previews. State genuine access or product decisions
+separately; do not assign testing or evidence collection to an operator.
 
 ## Decisions and coordination
 
