@@ -231,14 +231,36 @@ final class AccountHttpTest extends TestCase
         $this->send('GET', '/me', bearer: $rotated->json('data.access_token'))->assertUnauthorized();
     }
 
-    public function test_absent_and_unknown_logout_matches_success_and_clears_cookies(): void
+    public function test_logout_with_no_refresh_cookie_clears_browser_state(): void
     {
         $this->bootstrapProof();
         $absent = $this->mutate('logout', [])->assertOk();
+        self::assertTrue($this->refreshCookie($absent)->isCleared());
+    }
+
+    public function test_logout_refusal_does_not_confirm_retirement_or_disclose_credential_history(): void
+    {
+        $this->takeCookies($this->login());
+        $oldCookies = $this->cookies;
+        $this->bootstrapProof();
+        $rotated = $this->mutate('refresh', [])->assertOk();
+        $this->takeCookies($rotated);
+        $currentCookies = $this->cookies;
+
+        $this->cookies = $oldCookies;
+        $this->bootstrapProof();
+        $stale = $this->mutate('logout', [])->assertUnauthorized()->assertHeader('Cache-Control', 'no-store');
+        self::assertTrue($this->refreshCookie($stale)->isCleared());
+
         $this->cookies['__Secure-fight_laravel_refresh'] = str_repeat('ab', 32);
-        $unknown = $this->mutate('logout', [])->assertOk();
-        self::assertSame($absent->json(), $unknown->json());
+        $unknown = $this->mutate('logout', [])->assertUnauthorized();
+        self::assertSame($stale->json(), $unknown->json());
         self::assertTrue($this->refreshCookie($unknown)->isCleared());
+
+        $this->cookies = $currentCookies;
+        $this->bootstrapProof();
+        $this->mutate('logout', [])->assertOk();
+        $this->send('GET', '/me', bearer: $rotated->json('data.access_token'))->assertUnauthorized();
     }
 
     public function test_logout_reports_unconfirmed_storage_outcome_without_customer_data(): void

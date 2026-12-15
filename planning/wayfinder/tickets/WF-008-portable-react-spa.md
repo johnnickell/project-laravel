@@ -45,9 +45,9 @@ or implement the SPA during this planning map.
 
 ## Resolution
 
-Use the published [`@fight-systems/react-foundation@0.1.0`](https://www.npmjs.com/package/@fight-systems/react-foundation/v/0.1.0)
-from [Agent OS TASK-00599](https://github.com/johnnickell/fight-agent-os/blob/develop/planning/tasks/00599-TASK.md),
-via its public `account`, `controls`, and `styles.css` exports. Use matching locked React peers and retain Laravel's
+Use the published React Foundation package via its public `account`, `controls`, and `styles.css` exports.
+The original `0.1.0` selection from [Agent OS TASK-00599](https://github.com/johnnickell/fight-agent-os/blob/develop/planning/tasks/00599-TASK.md)
+was superseded for TASK-00019 by the approved exact [`0.4.1`](https://www.npmjs.com/package/@fight-systems/react-foundation/v/0.4.1) pin. Use matching locked React peers and retain Laravel's
 Vite integration, Laravel-owned shell, brand, navigation and host page composition. Use one package account session
 owner per active document, with memory-only access and principal state. Public activation and reset credential pages
 stay outside the protected outlet and do not redeem a link without user intent. Do not copy Symfony source, replace

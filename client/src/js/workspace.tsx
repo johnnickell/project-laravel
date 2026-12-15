@@ -1,4 +1,5 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import {
     AccountLinksProvider, ActivationJourney, captureActivation, createAccountSession,
@@ -14,8 +15,9 @@ const brand = { name: 'Fight Laravel Starter' };
 captureActivation(window, location, history);
 const invitation = takeActivation(window);
 const resolve: ResolveAccountLink = (destination) => {
-    const href = destination === 'home' ? '/workspace' : destination === 'account' ? '/account' : destination === 'signIn' ? '/login' : null;
-    return href ? { href, requirements: [] } : null;
+    if (destination === 'signIn') return { href: '/login', requirements: [{ kind: 'public' }] };
+    const href = destination === 'home' ? '/workspace' : destination === 'account' ? '/account' : null;
+    return href ? { href, requirements: [{ kind: 'authenticated' }] } : null;
 };
 const createSession = () => createAccountSession(runtime, () => ({ clear() {}, dispose() {} }));
 
@@ -77,9 +79,18 @@ const isAccountPath = (path: string) => ['/login', '/workspace', '/account'].inc
 
 function Workspace() {
     const [{ path, keepSession }, setRoute] = useState(() => ({ path: location.pathname, keepSession: isAccountPath(location.pathname) }));
-    useEffect(() => {
+    const [activationRetired, setActivationRetired] = useState(false);
+    useLayoutEffect(() => {
+        const retireReplacedInvitation = () => {
+            if (!discardActivationFragment(window, location, history)) return false;
+            invitation.clear();
+            return true;
+        };
+        if (retireReplacedInvitation()) setActivationRetired(true);
         const sync = () => {
-            discardActivationFragment(window, location, history);
+            if (retireReplacedInvitation()) {
+                flushSync(() => setActivationRetired(true));
+            }
             const next = location.pathname;
             setRoute((previous) => ({ path: next, keepSession: next !== '/activate' && (previous.keepSession || isAccountPath(next)) }));
         };
@@ -102,10 +113,10 @@ function Workspace() {
     useEffect(() => {
         document.title = `${({ '/activate': 'Activate invitation', '/login': 'Sign in', '/account': 'Your account', '/workspace': 'Workspace' } as Record<string, string>)[path] ?? 'Home'} · ${brand.name}`;
         document.querySelector<HTMLElement>('main')?.focus();
-    }, [path]);
+    }, [path, activationRetired]);
     const account = isAccountPath(path);
     return <BrandProvider brand={brand}><AccountLinksProvider resolve={resolve}>
-        <a className="visually-hidden-focusable" href="#workspace-content">Skip to content</a>
+        <a className="visually-hidden-focusable" href="#main-content">Skip to content</a>
         <header className="workspace-header">
             <a className="workspace-brand" href="/">{brand.name}</a>
             <nav aria-label="Workspace navigation">
@@ -113,8 +124,10 @@ function Workspace() {
                 <a href="/account" aria-current={path === '/account' ? 'page' : undefined}>Account</a>
             </nav>
         </header>
-        <main id="workspace-content" tabIndex={-1}>
-            {path === '/activate' ? <ActivationJourney runtime={runtime} credential={invitation} /> : <>
+        <main id="main-content" tabIndex={-1}>
+            {path === '/activate' ? (activationRetired ?
+                <ContentState kind="error" title="Open your invitation in a new tab" message="For your security, this page no longer holds an invitation." /> :
+                <ActivationJourney runtime={runtime} credential={invitation} />) : <>
                 {path === '/' && <section className="workspace-card"><h1>Hello, Fight Laravel Starter</h1><p>The Laravel full-stack foundation is running.</p><a href="/workspace">Open workspace</a></section>}
                 {path !== '/' && !account && <section className="workspace-card"><h1>Page not found</h1><a href="/">Return home</a></section>}
                 {keepSession && <div hidden={!account}><SessionPages path={path} /></div>}

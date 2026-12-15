@@ -1,8 +1,10 @@
 # Account workspace
 
 An invited User opens the HTTPS `/activate` link and submits a new password to redeem it. The page removes the
-fragment on startup and does not send an activation request until the User submits. Activation establishes an
-ordinary session. A User with an active account can also sign in from `/login` and reach `/workspace` and `/account`.
+fragment on startup and does not send an activation request until the User submits. A later invitation fragment
+in the same document clears the mounted form without replacing its credential; open the new invitation in a new
+tab. Confirmed activation clears the password and invitation and offers Continue to the workspace, where the
+shared session owner restores the ordinary session before showing account data. A User with an active account can also sign in from `/login` and reach `/workspace` and `/account`.
 The React host owns navigation; the published React Foundation account package owns session restoration, volatile
 access credentials and the current principal. Laravel checks current authority on every protected request.
 
@@ -48,7 +50,9 @@ Access tokens last 15 minutes in memory. Ordinary sessions use a browser-session
 two days absolute server authority. Explicit remembered login uses 30 days idle and one year absolute; the
 cookie does not extend that deadline. Refresh rotates once and preserves absolute expiry. Recent competing
 rotation is a `409` and does not clear the current cookie. Terminal stale or revoked authority refuses access.
-Logout retires that refresh session and clears both cookies; an unconfirmed server result is not shown as success.
+Logout clears both cookies. It confirms success when no refresh credential was supplied or the current session
+was retired. A refused credential returns a generic `401` without using rotation history as logout authority.
+The browser clears local access and warns if the server did not confirm sign-out.
 
 The API sends JSON/JSend with `Cache-Control: no-store` on account responses and a server-generated correlation
 ID. A stale or missing bearer is `401` with `WWW-Authenticate: Bearer`. A failed origin or proof is `403`.

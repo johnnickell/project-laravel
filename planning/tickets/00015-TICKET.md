@@ -17,7 +17,7 @@ not completion of the skeleton adoption.
 
 ## Scope
 
-- Lock public `@fight-systems/react-foundation@0.1.0` and compatible React peers. Use its public runtime, type and
+- Lock public `@fight-systems/react-foundation@0.4.1` and compatible React peers. Use its public runtime, type and
   style exports. Retain Vite and one package session owner. Laravel owns the brand, navigation, and host page.
   Serve browser pages through a bounded HTML catch-all and React in-page routing. Remove superseded Tailwind use
   only after replacing needed behavior; preserve unrelated routes and data.

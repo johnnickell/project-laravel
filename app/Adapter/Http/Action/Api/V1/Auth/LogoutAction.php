@@ -10,7 +10,6 @@ use App\Adapter\Http\Input\Api\V1\Auth\AccountInput;
 use App\Adapter\Http\Responder\Api\V1\Auth\LogoutResponder;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\SessionLifecycle;
 use Fight\AccessControl\Domain\AccessControl\Audit\AnonymousId;
-use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Illuminate\Http\Request;
 use SensitiveParameter;
 use Symfony\Component\HttpFoundation\Response;
@@ -36,9 +35,8 @@ final readonly class LogoutAction
             if ($credential !== null) {
                 $this->sessions->logout($credential, AnonymousId::generate());
             }
-        } catch (AuthenticationRequired) {
-            // An absent or terminal session is indistinguishable from an admitted logout.
         } catch (Throwable $failure) {
+            // A refused credential does not prove the session ended.
             return $this->responder->respond($request, $failure);
         }
 
