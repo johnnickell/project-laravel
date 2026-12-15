@@ -27,7 +27,9 @@ Use the
 for capability resolution, recommendations and authority limits. The API/SPA Wayfinder is closed; requirements reconciliation and decomposition are separate
 from current TASK execution.
 Separately, the maintainer accepted the [successor-gate policy](../tickets/00011-TICKET.md#approved-gate-policy)
-and approved the shared-gate and local-wrapper TASK plans. The local wrapper depends on the shared gate.
+and approved the shared-gate and local-wrapper TASK plans. For the shared gate, the repository publication
+and shared Build workflow owners must resolve the [first-PR evidence prerequisite](00028-TASK.md#decisions-and-coordination).
+The local wrapper depends on the shared gate.
 The workspace and administration TASKs under [TICKET-00015](../tickets/00015-TICKET.md) and
 [TICKET-00016](../tickets/00016-TICKET.md) are approved. The bounded account adoption is fully decomposed;
 execution still follows the ready order below.
@@ -41,6 +43,7 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 <!-- planning:next -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
+| Needs Info | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | needs-info | — |
 | Needs Info | [TASK-00035](00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | needs-info | — |
 | Ready Frontier | [TASK-00037](00037-TASK.md) | Prevent uncertain bind resolution from authorizing Laravel cleanup | ready-for-agent | — |
 <!-- /planning:next -->
@@ -63,7 +66,6 @@ No TASKs.
 | 1 | [TASK-00037](00037-TASK.md) | Prevent uncertain bind resolution from authorizing Laravel cleanup | — | ready-for-agent | — | — |
 | 2 | [TASK-00038](00038-TASK.md) | Assign Laravel backlog testing and evidence collection to the QA agent | — | ready-for-agent | — | — |
 | 9 | [TASK-00019](00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00018](00018-TASK.md), [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
-| 15 | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | [TICKET-00011](../tickets/00011-TICKET.md) | ready-for-agent | [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
 | — | [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | — | ready-for-agent | [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
 | — | [TASK-00036](00036-TASK.md) | Preserve Laravel receipt links during historical run cleanup | — | ready-for-agent | [TASK-00034](00034-TASK.md) | — |
 
@@ -82,6 +84,7 @@ No TASKs.
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
+| 15 | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | [TICKET-00011](../tickets/00011-TICKET.md) | needs-info | [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
 | — | [TASK-00035](00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | — | needs-info | [TASK-00033](00033-TASK.md) | — |
 
 ## Human Action
