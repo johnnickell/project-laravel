@@ -17,14 +17,16 @@ on PostgreSQL. List reads the owner-scoped page; revoke checks the session owner
 conditional update with restricted audit before the configured dispatcher publishes success. [TICKET-00009](planning/tickets/00009-TICKET.md) records the persistence and atomic
 audit proof, including the opt-in checkout-private test database. The two serving admin session routes use verified
 bearer identity and fresh permission admission before protected inputs. [TICKET-00010](planning/tickets/00010-TICKET.md)
-records the Kernel proof. This slice does not issue tokens, implement persistent HMAC replay prevention or serve
-an account workspace.
+records the Kernel proof. These admin routes do not issue tokens. Persistent HMAC replay prevention remains out of scope.
 
 [TASK-00018](planning/tasks/00018-TASK.md) adds explicit first-admin invitation bootstrap. PostgreSQL commits
 invitation and delivery intent together. A reference-only Redis wakeup starts Horizon delivery; minute cron can
 recover the same generation. [Private HTTPS tools](docs/engineering/LOCAL_TOOLING.md#private-browser-tools)
 provide opt-in Mailpit for main and worktrees, and opt-in Horizon for main only. Independent QA verified the
-live routes and denied Horizon on the app host. This slice does not implement browser redemption or sign-in.
+live routes and denied Horizon on the app host. [TASK-00019](planning/tasks/00019-TASK.md) adds explicit browser
+redemption, login, cookie-backed restoration, live principal admission and logout through the
+[branded workspace](docs/engineering/ACCOUNT_WORKSPACE.md). Recovery, personal session administration and
+private API documentation remain separate slices.
 
 Support receipts, lowest/latest certification lanes, complete-provider inventories, and upstream-only/meta-tests
 are retired. Product tests cover the homepage, application credential selection and rejection, transactions on

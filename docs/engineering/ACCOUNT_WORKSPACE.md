@@ -8,6 +8,52 @@ shared session owner restores the ordinary session before showing account data. 
 The React host owns navigation; the published React Foundation account package owns session restoration, volatile
 access credentials and the current principal. Laravel checks current authority on every protected request.
 
+## How an invitation becomes an admitted session
+
+Existing implementation at `ce5ad2df1926d181497a8e87229934c0b9b7d00f`. Arrows are runtime requests or
+results, read from top to bottom. The Laravel host owns navigation and the serving boundary; the published
+React Foundation package owns browser session state, and AccessControl owns activation and session operations.
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Browser as Laravel workspace and React Foundation
+    participant API as Laravel account routes
+    participant Access as AccessControl services and Laravel PostgreSQL adapters
+    User->>Browser: Open invitation, remove fragment without redeeming
+    User->>Browser: Submit activation explicitly
+    Browser->>API: Get form rules and CSRF proof before activation POST
+    API->>Access: Admit browser proof, activate invited User
+    Access-->>API: Commit grant consumption and issue session
+    API-->>Browser: Confirm activation and set scoped refresh cookie
+    User->>Browser: Continue in the same document, or reload later
+    Browser->>API: Restore once with refresh cookie and CSRF proof
+    API->>Access: Rotate refresh authority
+    API-->>Browser: Rotated cookie and in-memory bearer
+    Browser->>API: Read current principal with bearer
+    API->>Access: Check live User, session and grants
+    API-->>Browser: Safe principal view on admission, denial otherwise
+    User->>Browser: Sign out
+    Browser->>API: Clear local access and request logout
+    API->>Access: Attempt retirement if credential supplied
+    alt Retired or no credential supplied
+        API-->>Browser: Clear cookies and confirm sign-out
+    else Refused credential
+        API-->>Browser: Clear cookies, sign-out not confirmed
+    end
+```
+
+| Step | Source trace |
+| --- | --- |
+| Capture, explicit submit and Continue | [`workspace.tsx`](../../client/src/js/workspace.tsx) takes the fragment into memory and gives it to `ActivationJourney`. Continue enters the same document's account routes. |
+| Activate and restore | [`routes/api.php`](../../routes/api.php) binds `AccountFormAction`, `CsrfBootstrapAction`, `ActivateInvitationAction` and `RefreshAction`. [`AccountTransport`](../../app/Adapter/Http/Authentication/Api/V1/AccountTransport.php) checks browser proof. [`AccountServiceProvider`](../../app/Adapter/Providers/AccountServiceProvider.php) wires the released operations to Laravel persistence. |
+| Live admission | The `me` route runs `PermissionMiddleware` with `BearerAuthentication` and `AdminSessionAdmission`; [`CurrentPrincipalAction`](../../app/Adapter/Http/Action/Api/V1/Me/CurrentPrincipalAction.php) projects an admitted, active identity. A cookie alone never admits this read. |
+| Retire or warn | [`LogoutAction`](../../app/Adapter/Http/Action/Api/V1/Auth/LogoutAction.php) and [`SessionResponse`](../../app/Adapter/Http/Responder/Api/V1/Auth/SessionResponse.php) distinguish retirement from refusal. `SessionView` renders the package's unconfirmed notice rather than claiming the server retired the session. |
+
+This source trace shows a successful activation and restoration, then the distinct logout outcomes. It omits
+separate password sign-in, invitation delivery, expired or competing refresh, transport failures, and later
+recovery, private docs and administration. It is not a deployment or a runtime test result.
+
 ## Configure the serving boundary
 
 - Set `APP_URL` to the exact public HTTPS origin, including a non-default port if used. Do not append a slash or
