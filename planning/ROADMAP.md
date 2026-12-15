@@ -5,6 +5,7 @@
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
+| Needs Info | [TASK-00028](tasks/00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | needs-info | — |
 | Needs Info | [TASK-00035](tasks/00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | needs-info | — |
 | Ready Frontier | [TASK-00037](tasks/00037-TASK.md) | Prevent uncertain bind resolution from authorizing Laravel cleanup | ready-for-agent | — |
 <!-- /planning:execution -->
@@ -74,8 +75,8 @@ entrypoint finding is addressed by the current disposable-command lifecycle chan
 1. Follow the [TASK Board](tasks/BOARD.md) for execution order. Preserve the existing gate until its
    replacement lands. The accepted foundation work does not implement the broader API/SPA scope approved through WF-009.
 2. The successor-gate TASK plans are approved. [TASK-00028](tasks/00028-TASK.md) owns the shared PHP checks and
-   direct hosted invocation; [TASK-00029](tasks/00029-TASK.md) follows with the running-Compose wrapper. Use the
-   Board for execution order.
+   direct hosted invocation, but execution needs a [first-PR evidence decision](tasks/00028-TASK.md#decisions-and-coordination).
+   [TASK-00029](tasks/00029-TASK.md) still waits for the shared gate.
 3. The first protected API proof in [TICKET-00010](tickets/00010-TICKET.md) uses the shared admission from
    [TICKET-00008](tickets/00008-TICKET.md) and atomic PostgreSQL revocation audit from
    [TICKET-00009](tickets/00009-TICKET.md). The [WF-009 handoff](wayfinder/tickets/WF-009-capability-spine-handoff.md)

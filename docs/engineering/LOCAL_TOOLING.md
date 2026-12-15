@@ -322,6 +322,12 @@ application or QA environments use the Docker-first path above.
 
 ## Local QA and shared HTTPS
 
+The QA agent runs required browser and terminal checks and collects the evidence, even when a command is called
+manual. Use only the selected, authorized checkout and controlled test data. Prefer existing DNS and trust with
+prepared fixtures; if setup requires a change to shared settings or new access, keep approval with its owner
+and report the affected check under [QA ownership](../../planning/CONVENTIONS.md#qa-ownership-and-unavailable-evidence).
+A voluntary preview is not a verification handoff.
+
 Prepare dependencies and start the exact isolated checkout using the commands above. For a browser smoke
 check, use the loopback URL reported by `./bin/runtime docker compose ps`. To preview the same running
 checkout through shared HTTPS, run from that checkout with an absolute path to a Fight Agent OS supplier
@@ -376,8 +382,9 @@ in the supplier runbook. `bin/up` does not prepare the supplier, certificates, D
    The offer replaces the app-only preview for this startup; it does not start a second project. It
    removes the ordinary app port mapping and sets the enrolled app origin on the running Laravel services.
    No tool port is published. Startup checks the app root, Mailpit `/readyz` and Horizon `/horizon` for
-   requested hosts through normal DNS and curl trust. Open the exact tool URLs in a normally trusted browser
-   and confirm the UI loads. Inspect only synthetic mail; never copy capture contents or links into evidence.
+   requested hosts through normal DNS and curl trust. For QA, the QA agent opens the exact tool URLs in a
+   normally trusted browser and records whether the UI loads. Inspect only synthetic mail; never copy capture
+   contents or links into evidence.
    The supplier's aggregate status can fail at the app's `/api/v1/auth/csrf`, which belongs to TASK-00019;
    use the scoped startup checks and browser for this slice, not insecure curl or a host port.
 4. Ordinary `bin/up` with the same checkout selector and no tool flags withdraws all tool offers and restores
