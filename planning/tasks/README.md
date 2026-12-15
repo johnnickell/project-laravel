@@ -49,4 +49,5 @@ execution or select an implementation worktree.
 | [TASK-00035](00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | needs-info | — | [TASK-00033](00033-TASK.md) |
 | [TASK-00036](00036-TASK.md) | Preserve Laravel receipt links during historical run cleanup | ready-for-agent | — | [TASK-00034](00034-TASK.md) |
 | [TASK-00037](00037-TASK.md) | Prevent uncertain bind resolution from authorizing Laravel cleanup | ready-for-agent | — | — |
+| [TASK-00038](00038-TASK.md) | Assign Laravel backlog testing and evidence collection to the QA agent | ready-for-agent | — | — |
 <!-- /planning:index -->
