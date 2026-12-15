@@ -117,7 +117,7 @@ No TASKs.
 | 8 | [TASK-00018](00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | [TICKET-00015](../tickets/00015-TICKET.md) | done | [TASK-00017](00017-TASK.md) | https://github.com/johnnickell/project-laravel/pull/47 |
 | 8 | [TASK-00030](00030-TASK.md) | Use Eloquent Repositories and Shared Message Buses in Laravel | — | done | [TASK-00018](00018-TASK.md), [TASK-00031](00031-TASK.md) | https://github.com/johnnickell/project-laravel/pull/49 |
 | 8 | [TASK-00032](00032-TASK.md) | Simplify Laravel Session and First-Admin Entrypoints | — | done | [TASK-00030](00030-TASK.md) | https://github.com/johnnickell/project-laravel/pull/51 |
-| 9 | [TASK-00019](00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | [TICKET-00015](../tickets/00015-TICKET.md) | done | [TASK-00018](00018-TASK.md), [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
+| 9 | [TASK-00019](00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | [TICKET-00015](../tickets/00015-TICKET.md) | done | [TASK-00018](00018-TASK.md), [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | https://github.com/johnnickell/project-laravel/pull/59 |
 | — | [TASK-00002](00002-TASK.md) | Establish the Canonical Full-Stack Laravel Starter Foundation | [TICKET-00001](../tickets/00001-TICKET.md) | done | — | — |
 | — | [TASK-00003](00003-TASK.md) | Adopt Fight Common 1.2 | [TICKET-00002](../tickets/00002-TICKET.md) | done | — | — |
 | — | [TASK-00004](00004-TASK.md) | Establish the Canonical Laravel Pre-Submit Quality Gate | [TICKET-00004](../tickets/00004-TICKET.md) | done | — | https://github.com/johnnickell/project-laravel/pull/7 |
