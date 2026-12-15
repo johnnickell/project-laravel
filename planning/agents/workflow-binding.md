@@ -27,7 +27,7 @@ runs, copy skills, install tools, switch executors or silently substitute Work f
 | Coordinate approved implementation or confirmed repair | `/skill:build TASK-NNNNN` with an actual TASK ID, when the operator selects it and the supported stage engine can bind fresh roles. The coordinator owns stage continuation and the original ledger, subject lock, model pins and shared revision allowance; resume those rather than starting a nested Build or resetting usage. |
 | Implement alone, or carry out an assigned Engineer stage | `work` with the exact TASK; deliver a committed candidate and gate/resource handoff, not independent acceptance. |
 | Independently assess the committed candidate | `review` with the exact TASK; publish the canonical technical report. |
-| Independently exercise applicable behavior | `qa` with the exact TASK after technical acceptance; publish the canonical QA report. Executable instructions can need QA without a UI. |
+| Independently exercise applicable behavior | The `qa` agent with the exact TASK after technical acceptance runs the checks and collects evidence for the canonical QA report. Executable instructions can need QA without a UI. |
 | Deliver accepted work | `land` with the exact TASK and delivery authority; [bind the live target](../CONVENTIONS.md#bound-target-and-required-retirement) through the supplied provider's Land guidance and follow [local delivery pre-submit](../CONVENTIONS.md#delivery-pre-submit-and-final-handoff). Human merge is separate. |
 
 Use [implementation routing](../CONVENTIONS.md#implementation-routing) for the next action supported by the
@@ -165,6 +165,8 @@ requires authorized Work and applicable reassessment. Leave the original reports
 Committed, verified Work hands off to a fresh independent Review. Applicable technical acceptance with QA
 outstanding goes to independent QA. Applicable Review acceptance and QA PASS (or justified overall N/A) go to
 Land only within delivery authority and subject to the TASK's proof requirements. Confirmed defects use the
-canonical findings; missing evidence or QA INCOMPLETE names the exact prerequisite and owner before resuming.
+canonical findings; missing evidence or QA INCOMPLETE names the exact prerequisite and owner before resuming. Apply [Laravel's QA ownership rule](../CONVENTIONS.md#qa-ownership-and-unavailable-evidence):
+shared human-preview procedures are optional and cannot supply missing QA evidence. Keep QA with the agent
+once an access or environment owner resolves a prerequisite.
 Land checks exact live identity, proof and cleanup under local rules and records results in ignored delivery
 evidence and the actual PR. It does not infer publication or acceptance from offline views.
