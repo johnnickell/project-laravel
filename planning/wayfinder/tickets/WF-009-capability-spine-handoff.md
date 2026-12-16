@@ -27,8 +27,9 @@ can be approved and handed to EPIC → TICKET → TASK decomposition and vertica
   independent start must remain visible.
 - Require verified, installable Composer and npm packages at implementation. Common `1.5.3` and AccessControl
   `0.11.1` are provisional research inputs; recheck releases and compatibility. Use published
-  `@fight-systems/react-foundation@0.1.0`; Symfony qualifies the older pack and supplies wire and behavior evidence,
-  not code to copy or a gate on another skeleton's adoption.
+  `@fight-systems/react-foundation` at the [approved Laravel pin](WF-008-portable-react-spa.md#resolution).
+  Symfony qualifies the older pack and supplies wire and behavior evidence, not code to copy or a gate on
+  another skeleton's adoption.
 - Define the implementation gate: exact production-code coverage; meaningful Unit, Integration, Functional,
   security, concurrency, and browser evidence; `./bin/planning-check`; and a detached repository-owned
   `./bin/build` whose exit artifact contains `0` before any later commit or PR.

@@ -11,6 +11,7 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryI
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\DueCredentialDelivery;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Exception\CredentialDeliveryTransitionException;
@@ -113,7 +114,14 @@ final readonly class EloquentActivationGrantRepository implements ActivationGran
         if (StoredActivationGrant::fields($stored) !== StoredActivationGrant::fields($predecessor)) {
             return false;
         }
-        $next = $this->nextDelivery($stored, $replacement);
+        $consumedAt = $replacement->getConsumedAt();
+        if ($consumedAt === null) {
+            $next = $this->nextDelivery($stored, $replacement);
+        } elseif ($stored->getOrigin() === ActivationOrigin::PRIVATE_INVITATION && $stored->isUsableAt($consumedAt)) {
+            $next = $stored->consume($consumedAt);
+        } else {
+            return false;
+        }
         $fields = StoredActivationGrant::fields($replacement);
         if ($next === null || $next->getRevision() !== $stored->getRevision() + 1 || StoredActivationGrant::fields($next) !== $fields) {
             return false;

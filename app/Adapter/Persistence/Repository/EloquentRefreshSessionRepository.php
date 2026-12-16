@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Adapter\Persistence\Repository;
 
 use App\Adapter\Models\RefreshSessionRecord;
+use App\Adapter\Persistence\Postgres\StoredActivationGrant;
 use App\Adapter\Persistence\Postgres\StoredRefreshSession;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
@@ -81,20 +82,71 @@ final readonly class EloquentRefreshSessionRepository implements RefreshSessionR
 
     public function replace(RefreshSession $expected, RefreshSession $replacement): bool
     {
-        // This slice accepts only the exact package-generated revocation successor, never a rotation.
-        if ($expected->isRevoked() || $replacement != $expected->revoke()) {
+        if ($expected->isRevoked()) {
             return false;
         }
+        if ($replacement->isRevoked()) {
+            return $replacement == $expected->revoke()
+                && $this->current($expected)->update(['revoked' => true, 'revision' => $replacement->getRevision()]) === 1;
+        }
 
-        return $this->query()->whereKey($expected->getId()->toString())
-            ->where('user_id', $expected->getUserId()->toString())
-            ->where('revision', $expected->getRevision())
-            ->update(['revoked' => true, 'revision' => $replacement->getRevision()]) === 1;
+        return $this->rotate($expected, $replacement);
     }
 
     private static function hydrateOne(?RefreshSessionRecord $record): ?RefreshSession
     {
         return $record === null ? null : StoredRefreshSession::hydrate($record);
+    }
+
+    private function rotate(RefreshSession $expected, RefreshSession $replacement): bool
+    {
+        $at = $replacement->getLastActivityAt();
+        if (
+            ! $replacement->getId()->equals($expected->getId()) || ! $replacement->getUserId()->equals($expected->getUserId())
+            || $replacement->getAuthenticationVersion() !== $expected->getAuthenticationVersion()
+            || $replacement->isRemembered() !== $expected->isRemembered()
+            || $replacement->getCreatedAt() != $expected->getCreatedAt()
+            || $replacement->getAbsoluteExpiresAt() != $expected->getAbsoluteExpiresAt()
+            || $replacement->getRevision() !== $expected->getRevision() + 1
+            || $replacement->getCredentialDigest() === $expected->getCredentialDigest()
+            || $at < $expected->getLastActivityAt() || ! $expected->isUsableAt($at)
+        ) {
+            return false;
+        }
+        if ($this->connection->transactionLevel() === 0) {
+            throw new LogicException('Session rotation requires a transaction.');
+        }
+
+        return $this->connection->transaction(function () use ($expected, $replacement, $at): bool {
+            $instant = StoredActivationGrant::timestamp($at);
+            $updated = $this->current($expected)->update([
+                'last_activity_at' => $instant,
+                'rotated_at'       => $instant,
+                'idle_expires_at'  => StoredActivationGrant::timestamp($replacement->getIdleExpiresAt()),
+                'revision'         => $replacement->getRevision()
+            ]);
+            if ($updated !== 1) {
+                return false;
+            }
+            // The session update holds the family row lock until commit. Append exactly its former current digest.
+            $id = $expected->getId()->toString();
+            $digests = $this->connection->table('access_session_digests')->where('session_id', $id);
+            $ordinal = (int) ((clone $digests)->max('history_ordinal') ?? -1) + 1;
+            if ($digests->whereNull('history_ordinal')->where('digest', $expected->getCredentialDigest())->update(['history_ordinal' => $ordinal]) !== 1) {
+                throw new LogicException('The expected current session digest no longer matches storage.');
+            }
+            $this->connection->table('access_session_digests')->insert(['session_id' => $id, 'digest' => $replacement->getCredentialDigest()]);
+
+            return true;
+        });
+    }
+
+    /** @return Builder<RefreshSessionRecord> */
+    private function current(RefreshSession $expected): Builder
+    {
+        return $this->query()->whereKey($expected->getId()->toString())
+            ->where('user_id', $expected->getUserId()->toString())
+            ->where('revision', $expected->getRevision());
     }
 
     /** @return Builder<RefreshSessionRecord> */

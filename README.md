@@ -47,7 +47,8 @@ Local PostgreSQL runs privately in each checkout and keeps development data acro
 [PostgreSQL setup and disposable integration data](docs/engineering/LOCAL_TOOLING.md#checkout-postgresql)
 for the explicit test connection, disposal, and deployment settings. Startup does not run migrations or
 invite anyone. To invite the first administrator explicitly, follow the [operator runbook](docs/engineering/FIRST_ADMIN_INVITATION.md).
-It explains durable recovery and private Mailpit capture. Browser activation is a separate slice.
+It explains durable recovery and private Mailpit capture. The [account workspace guide](docs/engineering/ACCOUNT_WORKSPACE.md)
+explains browser activation, sign-in, session restoration and the HTTPS configuration.
 
 ## Disposable command lifecycle
 
@@ -71,8 +72,8 @@ The existing credential boundary requires explicit `FIGHT_HMAC_PUBLIC`, hex-enco
 hex-encoded `FIGHT_JWT_SECRET` when those services are used. Use independent secure keys of the required length
 for the selected algorithm. Missing credentials fail closed; `.env.example` intentionally has no defaults.
 The homepage needs none of them. The protected session routes use separate `FIGHT_ACCESS_*` bearer verification
-settings and fresh permission checks. They do not issue tokens or set cookies. Persistent HMAC replay prevention
-and the account workspace are outside this slice.
+settings and fresh permission checks. Those routes do not issue tokens or set cookies; the separate account
+routes do. Persistent HMAC replay prevention is not implemented.
 
 Tests prove the homepage, retained credential/key/time-window behavior, and the default Laravel transaction
 connection's commit/rollback outcomes. The gate enforces exact **100% statement coverage of `app/`**, without

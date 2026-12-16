@@ -97,7 +97,7 @@ def compose(root, selector=None, main=False):
                 override += ['  ' + name + ':', '    name: ' + json.dumps(project + '_' + name),
                              '    labels: ' + json.dumps({owner: str(checkout)})]
     guard(safe, checkout, project)
-    pin_locator(state, entry, project)
+    pin_locator(state, safe, checkout, entry, project)
     write_private(state / 'override.yaml', '\n'.join(override) + '\n')
     args += ['--file', str(state / 'override.yaml')]
     return args, env, (safe, checkout, project, entry, isolated)
@@ -184,7 +184,7 @@ def down(root, selector=None, retire=False, *, before_effect=None):
     if before_effect:
         before_effect()
     if checkout.is_dir():
-        pin_locator(state, entry, project)
+        pin_locator(state, safe, checkout, entry, project)
     cleanup = state / 'down.json'
     write_private(cleanup, json.dumps({'services': {}, 'name': project}) + '\n')
     command = ['docker', 'compose', '--project-directory', str(safe), '--project-name', project,

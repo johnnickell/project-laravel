@@ -72,12 +72,13 @@ container_environment() {
         php scripts/artisan about --only=environment
     '
 
-# Keep PHPStan and PHPUnit scratch local to this container; neither check takes state from a prior run.
+# Keep PHPStan, PHPUnit and Vite command scratch local to this container.
 # shellcheck disable=SC2046
 ./bin/runtime docker run --rm \
     $(container_environment) \
     --tmpfs "/app/var/cache/phpstan:uid=$(id -u),gid=$(id -g),mode=0700" \
     --tmpfs "/app/var/cache/phpunit:uid=$(id -u),gid=$(id -g),mode=0700" \
+    --tmpfs "/app/var/cache/vite:uid=$(id -u),gid=$(id -g),mode=0700" \
     --volume "$root:/app" --workdir /app "$build_image" sh -ec '
         env -u APP_CONFIG_CACHE php vendor/bin/pint --test . scripts/artisan
         php vendor/bin/phpcs
@@ -105,6 +106,7 @@ production_root=$(mktemp -d "$production_scratch/gate-XXXXXX")
 trap 'rm -rf "$production_root"' EXIT INT TERM
 rsync -a \
     --exclude .git \
+    --exclude /.env \
     --exclude vendor \
     --exclude var \
     --exclude .runs \

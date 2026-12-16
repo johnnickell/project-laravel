@@ -28,6 +28,7 @@ use Fight\AccessControl\Application\AccessControl\RefreshSession\CommandHandler\
 use Fight\AccessControl\Application\AccessControl\RefreshSession\QueryHandler\ListActiveSessionsHandler;
 use Fight\AccessControl\Application\AccessControl\User\CommandHandler\AssignRoleToUserHandler;
 use Fight\AccessControl\Application\AccessControl\User\CommandHandler\InvitePendingUserHandler;
+use Fight\AccessControl\Application\AccessControl\User\QueryHandler\GetUserByIdHandler;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\Agent\AgentRepository;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
@@ -97,7 +98,7 @@ final class FirstAdminServiceProvider extends ServiceProvider
         $this->app->alias(SynchronousCommandBus::class, CommandBus::class);
         $this->app->singleton(QueryBus::class, static function (Application $app): RoutingQueryBus {
             $router = new ServiceAwareQueryRouter($app);
-            foreach ([PreviewManagedPolicyHandler::class, FindInvitationDeliveryStatusHandler::class, ListActiveSessionsHandler::class] as $handler) {
+            foreach ([PreviewManagedPolicyHandler::class, FindInvitationDeliveryStatusHandler::class, ListActiveSessionsHandler::class, GetUserByIdHandler::class] as $handler) {
                 $app->bind($handler);
                 $router->registerHandler($handler::queryRegistration(), $handler);
             }

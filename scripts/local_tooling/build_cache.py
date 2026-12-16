@@ -107,40 +107,6 @@ def vite_dotenv(root):
     return inputs
 
 
-def tailwind_sources(root):
-    # Vite's CSS entry explicitly scans these globs even when Git ignores the files.
-    base = root / 'client/src/css'
-    sources = (
-        'vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php',
-        'storage/framework/views/*.php',
-    )
-    css = base / 'app.css'
-    require(base.resolve() == base and stat.S_ISREG(css.lstat().st_mode),
-            'Tailwind stylesheet cannot be qualified')
-    directives = re.findall(r'@(?:import|source|reference|plugin|config)\b[^;]*', css.read_text())
-    require(sorted(value.strip() for value in directives) == sorted([
-        "@import 'tailwindcss'", *(f"@source '../../../{source}'" for source in sources),
-    ]), 'Tailwind source declarations need updated cache proof')
-
-    inputs = {}
-    for source in sources:
-        relative = Path(source).parts
-        directory = root
-        for name in relative[:-1]:
-            directory /= name
-            try:
-                mode = directory.lstat().st_mode
-            except FileNotFoundError:
-                break  # The source glob has no matches until this directory exists.
-            require(stat.S_ISDIR(mode), 'Tailwind source directory cannot be qualified')
-        else:
-            for path in directory.iterdir():
-                if path.match(relative[-1]):
-                    require(stat.S_ISREG(path.lstat().st_mode), 'Tailwind source file cannot be qualified')
-                    inputs[path.relative_to(root).as_posix()] = tree(path)
-    return inputs
-
-
 def local_tree(root, relative, exclude=None):
     """Measure an optional bind-mounted tree without following host aliases."""
     path = root / relative
@@ -186,13 +152,14 @@ def composer_home(root):
 
 
 def ignored_inputs(root, config):
-    # Git's ignore decision does not bind Laravel, Tailwind or the quality tools.
+    # Git's ignore decision does not bind Laravel, Vite or the quality tools.
     separate = {Path(value) for value in ('.runs', 'vendor', 'client/node_modules', *config.get('outputs', []))}
     separate.update((COMPOSER_HOME, *WORKING_CACHES))
     # Exact build scratch, regenerated Compose state, and npm's download cache/logs.
     separate.update(Path(value) for value in (
         'var/build.json', 'var/build.lock', 'var/cache/laravel/config.php',
         'var/cache/npm/_cacache', 'var/cache/npm/_logs', 'var/cache/npm/_update-notifier-last-checked',
+        'var/cache/vite',
     ))
     # Only canonical main has legacy generated configuration under its source root.
     if (root / '.git').is_dir():
@@ -266,7 +233,6 @@ def build_inputs(root, config, source_digest=None):
         # The gate can load local dotenv settings; record only digests or absence in its private receipt.
         'dotenv': dotenv_digest,
         'vite_dotenv': vite_dotenv(root),
-        'tailwind_sources': tailwind_sources(root),
     }
 
 
@@ -289,7 +255,7 @@ def main(root):
     control = canonical_directory(root / 'var')
     if checkout.parent == sibling_root(safe) / 'source':
         state, _ = runtime_paths(safe, checkout, project)
-        pin_locator(state, entry, project)
+        pin_locator(state, safe, checkout, entry, project)
         evidence_root = state
         evidence_dir = control = canonical_directory(state / 'build')
         production = canonical_directory(state / 'production')
@@ -376,8 +342,9 @@ def main(root):
                         'Build source changed or could not be verified; no cache published')
                 require(planning == tree(root / 'planning'), 'Planning changed during execution; no cache published')
                 if inputs is not None:
-                    require(inputs == build_inputs(root, config, source_digest),
-                            'Build inputs changed during execution; no cache published')
+                    after = build_inputs(root, config, source_digest)
+                    changed = [name for name in inputs if inputs[name] != after[name]]
+                    require(not changed, f'Build inputs changed during execution ({", ".join(changed)}); no cache published')
                     outputs = artifacts(root, config)
                     # These caches can change legitimately, but final bytes alone cannot prove what was read.
                     try:

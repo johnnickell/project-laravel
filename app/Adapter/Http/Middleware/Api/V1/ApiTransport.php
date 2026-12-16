@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Middleware\Api\V1;
 
+use App\Adapter\Http\Responder\Api\V1\Auth\AccountResponseHeaders;
 use Closure;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Debug\ExceptionHandler;
@@ -27,11 +28,15 @@ final readonly class ApiTransport
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $request->is('api/v1/*')) {
+        if (! $request->is('api', 'api/*')) {
             return $next($request);
         }
 
+        $accountWire = $request->is('api/v1/me', 'api/v1/auth', 'api/v1/auth/*', 'api/v1/validations', 'api/v1/validations/*');
         $correlation = Str::uuid()->toString();
+        if ($accountWire) {
+            $correlation = str_replace('-', '', $correlation);
+        }
         $request->attributes->set(self::CORRELATION, $correlation);
         $request->headers->set('Accept', 'application/json');
         $origin = $request->headers->all('Origin');
@@ -48,7 +53,11 @@ final readonly class ApiTransport
             $response = $next($request);
         }
 
-        $response->headers->set('Cache-Control', 'no-store, private');
+        if ($accountWire) {
+            $response->headers = AccountResponseHeaders::from($response->headers);
+        } else {
+            $response->headers->set('Cache-Control', 'no-store, private');
+        }
         $response->headers->set('X-Correlation-ID', $correlation);
 
         return $response;

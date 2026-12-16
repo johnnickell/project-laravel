@@ -26,7 +26,7 @@ final readonly class RedactedHttpDiagnostics implements SafeHttpDiagnostics
         $request = $this->container->make('request');
         $id = $request instanceof Request ? $request->attributes->get(ApiTransport::CORRELATION) : null;
         $this->logger->notice('Request processing failed.', [
-            'correlation_id' => is_string($id) && Str::isUuid($id) ? $id : null
+            'correlation_id' => is_string($id) && (Str::isUuid($id) || preg_match('/\A[a-f0-9]{32}\z/', $id) === 1) ? $id : null
         ]);
     }
 }

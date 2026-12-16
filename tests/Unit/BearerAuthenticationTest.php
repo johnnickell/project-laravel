@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use App\Adapter\Http\Authentication\Api\V1\AccessTokenEncoder;
+use App\Adapter\Http\Authentication\Api\V1\AccessTokenSettings;
 use App\Adapter\Http\Authentication\Api\V1\BearerAuthentication;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
@@ -63,6 +65,21 @@ final class BearerAuthenticationTest extends TestCase
         self::assertEquals($this->user, $context->getUserId());
         self::assertEquals($this->session, $context->getRefreshSessionId());
         self::assertSame(3, $context->getAuthenticationVersion());
+    }
+
+    public function test_issuer_keeps_integer_claims_when_the_wall_clock_has_microseconds(): void
+    {
+        $clock = self::createStub(Clock::class);
+        $clock->method('now')->willReturn(new DateTimeImmutable('@'.self::NOW.'.234567'));
+        $token = new AccessTokenEncoder(new AccessTokenSettings($this->config), $clock)->encode([
+            'sub'          => $this->user->toString(),
+            'sid'          => $this->session->toString(),
+            'iat'          => self::NOW,
+            'type'         => 'access',
+            'auth_version' => 3
+        ], new DateTimeImmutable('@'.(self::NOW + 900).'.234567'));
+
+        self::assertEquals($this->user, $this->authentication($token)->getAuthenticationContext()->getUserId());
     }
 
     public function test_previous_key_stops_at_the_issuance_cutoff_and_old_tokens_keep_their_original_lifetime(): void

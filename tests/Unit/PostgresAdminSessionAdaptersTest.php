@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use App\Adapter\Persistence\Postgres\StoredActivationGrant;
 use App\Adapter\Persistence\Repository\EloquentPermissionRepository;
 use App\Adapter\Persistence\Repository\EloquentRefreshSessionRepository;
 use App\Adapter\Persistence\Repository\EloquentRoleRepository;
@@ -32,6 +33,7 @@ use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
 use Fight\AccessControl\Domain\AccessControl\User\Exception\DuplicateEmailException;
+use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
@@ -257,6 +259,84 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         self::assertTrue($repo->replaceRoleAssignments($user, $successor));
     }
 
+    #[DataProvider('authenticationTransitions')]
+    public function test_session_issue_only_writes_under_the_exact_current_user_fence(string $operation, bool $write): void
+    {
+        $at = new DateTimeImmutable(self::INSTANT);
+        $id = UserId::generate();
+        $user = User::invite($id, EmailAddress::fromString('authentication@example.test'), $at);
+        $password = PasswordHash::fromString(password_hash('synthetic fixture', PASSWORD_BCRYPT, ['cost' => 4]));
+        if ($operation === 'login') {
+            $user->activate($password, $at);
+        }
+        $successor = clone $user;
+        $session = RefreshSession::start(RefreshSessionId::generate(), $id, RefreshCredential::fromString(str_repeat('a', 64)), $at, $at->modify('+1 hour'), $at->modify('+1 day'), 1, false);
+        if ($operation === 'login') {
+            $successor->recordSuccessfulLogin($at);
+        } else {
+            $successor->activate($password, $at);
+        }
+        $db = $this->getMockBuilder(PostgresConnection::class)->setConstructorArgs([null])
+            ->onlyMethods(['select', 'update', 'insert', 'transaction', 'transactionLevel'])->getMock();
+        $db->method('transactionLevel')->willReturn(1);
+        $row = (object) [
+            'id'                                => $id->toString(),
+            'email'                             => $user->getEmail()->toString(),
+            'state'                             => $user->getState()->value,
+            'created_at'                        => self::INSTANT,
+            'updated_at'                        => self::INSTANT,
+            'password_hash'                     => $user->getPasswordHash()?->toString(),
+            'pending_email'                     => null,
+            'authentication_version'            => 1,
+            'authentication_authority_revision' => $user->getAuthenticationAuthorityRevision(),
+            'role_ids'                          => '[]',
+            'authorization_assignment_revision' => 0,
+            'email_change_reservation_revision' => 0,
+            'canonical_email_revision'          => 0
+        ];
+        $db->method('select')->willReturnCallback(static function (string $sql, array $bindings) use ($row): array {
+            self::assertSame([$row->id], $bindings);
+            if (! str_contains($sql, 'role_ids')) {
+                self::assertStringContainsString('for update', $sql);
+            }
+
+            return [$row];
+        });
+        $db->expects(self::once())->method('transaction')->willReturnCallback(static fn (callable $transaction): bool => $transaction());
+        $db->expects(self::once())->method('update')->with(self::stringContains('"access_users"'))->willReturn((int) $write);
+        $insertions = [];
+        $db->expects(self::exactly($write ? 2 : 0))->method('insert')->willReturnCallback(static function (string $sql, array $values) use (&$insertions): bool {
+            $insertions[] = [$sql, $values];
+
+            return true;
+        });
+        $repo = new EloquentUserRepository($db);
+        self::assertFalse($repo->replaceAuthenticationAuthorityAndAddRefreshSession($user, $successor, self::session()));
+        if ($operation === 'activation') {
+            self::assertFalse($repo->replaceAuthenticationAuthorityAndAddRefreshSession($user, $user, $session));
+        }
+        $row->authentication_authority_revision++;
+        self::assertFalse($repo->replaceAuthenticationAuthorityAndAddRefreshSession($user, $successor, $session));
+        $row->authentication_authority_revision--;
+        $unexpected = clone $successor;
+        $unexpected->assignRole(RoleId::generate(), $at);
+        self::assertFalse($repo->replaceAuthenticationAuthorityAndAddRefreshSession($user, $unexpected, $session));
+        self::assertSame($write, $repo->replaceAuthenticationAuthorityAndAddRefreshSession($user, $successor, $session));
+        if ($write) {
+            self::assertStringContainsString('"access_refresh_sessions"', $insertions[0][0]);
+            self::assertSame([$session->getId()->toString(), $id->toString(), StoredActivationGrant::timestamp($at)], array_slice($insertions[0][1], 0, 3));
+            self::assertStringContainsString('"access_session_digests"', $insertions[1][0]);
+            self::assertSame([$session->getId()->toString(), $session->getCredentialDigest()], $insertions[1][1]);
+        }
+    }
+
+    public static function authenticationTransitions(): iterable
+    {
+        yield 'activation' => ['activation', true];
+        yield 'login' => ['login', true];
+        yield 'update refused' => ['activation', false];
+    }
+
     public function test_bootstrap_policy_fences_and_verifies_existing_definitions_without_rewriting_them(): void
     {
         $now = new DateTimeImmutable(self::INSTANT);
@@ -409,6 +489,43 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         self::assertInstanceOf(RevokeSessionHandler::class, $app->make(RevokeSessionHandler::class));
     }
 
+    public function test_rotation_requires_an_actual_transaction(): void
+    {
+        $session = self::session();
+        $replacement = $session->rotate(RefreshCredential::fromString(str_repeat('b', 64)), $session->getCreatedAt(), $session->getIdleExpiresAt());
+        $this->expectExceptionMessage('Session rotation requires a transaction.');
+
+        new EloquentRefreshSessionRepository($this->connection('select'))->replace($session, $replacement);
+    }
+
+    public function test_rotation_appends_the_former_current_digest_after_the_session_compare(): void
+    {
+        $session = self::session();
+        $replacement = $session->rotate(RefreshCredential::fromString(str_repeat('b', 64)), $session->getCreatedAt(), $session->getIdleExpiresAt());
+        $db = $this->getMockBuilder(PostgresConnection::class)->setConstructorArgs([null])
+            ->onlyMethods(['select', 'update', 'insert', 'transaction', 'transactionLevel'])->getMock();
+        $db->method('transactionLevel')->willReturn(1);
+        $db->method('transaction')->willReturnCallback(static fn (callable $transaction): bool => $transaction());
+        $db->expects(self::exactly(2))->method('select')->willReturn([(object) ['aggregate' => 3]]);
+        $updates = [];
+        $db->expects(self::exactly(5))->method('update')->willReturnCallback(static function (string $sql, array $values) use (&$updates): int {
+            $updates[] = [$sql, $values];
+
+            return in_array(count($updates), [3, 5], true) ? 0 : 1;
+        });
+        $db->expects(self::once())->method('insert')->with(self::stringContains('"access_session_digests"'), [$session->getId()->toString(), $replacement->getCredentialDigest()])->willReturn(true);
+        $repository = new EloquentRefreshSessionRepository($db);
+
+        self::assertFalse($repository->replace($session, $session));
+        self::assertFalse($repository->replace($session->revoke(), $replacement));
+        self::assertTrue($repository->replace($session, $replacement));
+        self::assertStringContainsString('"revision" = ?', $updates[0][0]);
+        self::assertSame([4, $session->getId()->toString(), $session->getCredentialDigest()], $updates[1][1]);
+        self::assertFalse($repository->replace($session, $replacement));
+        $this->expectExceptionMessage('The expected current session digest no longer matches storage.');
+        $repository->replace($session, $replacement);
+    }
+
     public function test_non_postgres_connection_is_refused_before_resolving_authentication(): void
     {
         $app = new Application();
@@ -437,16 +554,15 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         $permission = Permission::define(PermissionId::generate(), PermissionName::fromString('FIXTURE'), $at);
         $refused = [
             EloquentUserRepository::class           => [
-                'validateRecoveryAuthority'                          => [$user],
-                'replaceAuthenticationAuthority'                     => [$user, $user],
-                'replaceAuthenticationAuthorityAndAddRefreshSession' => [$user, $user, self::session()],
-                'replaceEmailChangeReservation'                      => [$user, $user],
-                'replaceEmailChangeConfirmation'                     => [$user, $user],
-                'replacePendingInvitationEmail'                      => [$user, $user],
-                'replacePendingRegistration'                         => [$user, $user],
-                'replaceLifecycleState'                              => [$user, $user],
-                'getAll'                                             => [$page],
-                'addWithRoleAssignments'                             => [$user, [$role]]
+                'validateRecoveryAuthority'      => [$user],
+                'replaceAuthenticationAuthority' => [$user, $user],
+                'replaceEmailChangeReservation'  => [$user, $user],
+                'replaceEmailChangeConfirmation' => [$user, $user],
+                'replacePendingInvitationEmail'  => [$user, $user],
+                'replacePendingRegistration'     => [$user, $user],
+                'replaceLifecycleState'          => [$user, $user],
+                'getAll'                         => [$page],
+                'addWithRoleAssignments'         => [$user, [$role]]
             ],
             EloquentRoleRepository::class           => [
                 'getAll'                        => [$page],

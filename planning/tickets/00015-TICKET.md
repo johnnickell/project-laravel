@@ -17,7 +17,7 @@ not completion of the skeleton adoption.
 
 ## Scope
 
-- Lock public `@fight-systems/react-foundation@0.1.0` and compatible React peers. Use its public runtime, type and
+- Lock public `@fight-systems/react-foundation@0.4.1` and compatible React peers. Use its public runtime, type and
   style exports. Retain Vite and one package session owner. Laravel owns the brand, navigation, and host page.
   Serve browser pages through a bounded HTML catch-all and React in-page routing. Remove superseded Tailwind use
   only after replacing needed behavior; preserve unrelated routes and data.
@@ -75,7 +75,7 @@ Laravel middleware compatibility before execution. Symfony's earlier pack is beh
 | ID | Title | Status | Parent | Blocked by |
 | --- | --- | --- | --- | --- |
 | [TASK-00018](../tasks/00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | done | [TICKET-00015](00015-TICKET.md) | [TASK-00017](../tasks/00017-TASK.md) |
-| [TASK-00019](../tasks/00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | ready-for-agent | [TICKET-00015](00015-TICKET.md) | [TASK-00018](../tasks/00018-TASK.md), [TASK-00030](../tasks/00030-TASK.md), [TASK-00032](../tasks/00032-TASK.md) |
+| [TASK-00019](../tasks/00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | done | [TICKET-00015](00015-TICKET.md) | [TASK-00018](../tasks/00018-TASK.md), [TASK-00030](../tasks/00030-TASK.md), [TASK-00032](../tasks/00032-TASK.md) |
 | [TASK-00020](../tasks/00020-TASK.md) | Recover a Password and Manage Personal Sessions | ready-for-agent | [TICKET-00015](00015-TICKET.md) | [TASK-00019](../tasks/00019-TASK.md) |
 | [TASK-00021](../tasks/00021-TASK.md) | Provide Private API Documentation in the Workspace | ready-for-agent | [TICKET-00015](00015-TICKET.md) | [TASK-00020](../tasks/00020-TASK.md) |
 <!-- /planning:children -->
@@ -83,5 +83,7 @@ Laravel middleware compatibility before execution. Symfony's earlier pack is beh
 ## Progress
 
 [TASK-00018](../tasks/00018-TASK.md) covers the independently accepted operator bootstrap, durable invitation
-and recovery, and private HTTPS tools. This TICKET remains open: browser activation and sign-in, personal
-account security, and private API documentation belong to the remaining approved TASKs.
+and recovery, and private HTTPS tools. [TASK-00019](../tasks/00019-TASK.md) covers the independently accepted
+branded activation, sign-in, session restoration and logout slice. This TICKET remains open for
+[TASK-00020](../tasks/00020-TASK.md) (personal account security) and [TASK-00021](../tasks/00021-TASK.md)
+(private API documentation).
