@@ -27,8 +27,8 @@ Use the
 for capability resolution, recommendations and authority limits. The API/SPA Wayfinder is closed; requirements reconciliation and decomposition are separate
 from current TASK execution.
 Separately, the maintainer accepted the [successor-gate policy](../tickets/00011-TICKET.md#approved-gate-policy)
-and approved the shared-gate and local-wrapper TASK plans. For the shared gate, the repository publication
-and shared Build workflow owners must resolve the [first-PR evidence prerequisite](00028-TASK.md#decisions-and-coordination).
+and approved the shared-gate and local-wrapper TASK plans. The [shared gate's draft-first sequence](00028-TASK.md#decisions-and-coordination)
+is approved; execution waits for the harness to support the Engineer's draft handoff after Review.
 The local wrapper depends on the shared gate.
 The workspace and administration TASKs under [TICKET-00015](../tickets/00015-TICKET.md) and
 [TICKET-00016](../tickets/00016-TICKET.md) are approved. The bounded account adoption is fully decomposed;
