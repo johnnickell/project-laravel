@@ -4,6 +4,15 @@ Use these commands when preparing, validating or retiring this repository. Pytho
 Compose v2 `!override` support, and the target's normal dependency access are prerequisites. Worktrunk is needed
 only for guarded source removal and must support `remove --foreground --format=json --yes`.
 
+## Planned AccessControl rollout
+
+After Symfony qualification, the [planned AccessControl baseline](ACCOUNT_WORKSPACE.md#planned-accesscontrol-baseline)
+aligns Docker, `bin/*` and `scripts/*` while keeping Artisan. It adds host-wide OpenAPI and named-form validation
+exports and separate development and production PHP profiles (production for staging). For future rollout, qualify
+Laravel's Horizon and cron wiring against the shared target: one scheduler with overlap protection, scalable async
+Command and Event workers with one message per PHP process by default, and authorized post-commit Mercure
+notifications. This does not replace the current Horizon, cron or private tool instructions below.
+
 ## Select the checkout
 
 `bin/up` and `bin/down` without a selector always operate on the canonical main checkout. From an isolated

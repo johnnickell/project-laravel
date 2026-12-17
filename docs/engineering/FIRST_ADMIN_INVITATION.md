@@ -4,6 +4,15 @@ Run bootstrap once from a trusted operator shell. Startup never migrates the dat
 or sends an invitation. Shell access to this deployment and the explicit confirmation are the authority for this
 command; the package system identity is audit attribution, not an authorization grant.
 
+## Planned bootstrap
+
+The [planned AccessControl baseline](ACCOUNT_WORKSPACE.md#planned-accesscontrol-baseline) replaces this staged
+flow only after the shared operation and Laravel wiring are verified. The target is `bin/artisan access:bootstrap:admin`,
+using native Artisan admission and the package's atomic `BootstrapSuperAdmin` operation. It commits the pending User,
+both Role grants, activation grant and bootstrap evidence together; delivery follows commit. An uncertain result
+requires checking the original User ID, not retrying against a new reservation. Until cutover, use the current command
+and recovery steps below.
+
 ## Local setup
 
 Export `FIGHT_LOCAL_APP_URL` as the **selected checkout's** enrolled app origin before running
