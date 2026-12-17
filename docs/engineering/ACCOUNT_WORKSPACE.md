@@ -8,6 +8,17 @@ shared session owner restores the ordinary session before showing account data. 
 The React host owns navigation; the published React Foundation account package owns session restoration, volatile
 access credentials and the current principal. Laravel checks current authority on every protected request.
 
+## Planned AccessControl baseline
+
+[AccessControl TASK-00263](https://github.com/johnnickell/fight-access-control/blob/develop/planning/tasks/00263-TASK.md)
+does not change today's workspace flow. The unpublished `planning/starter-api-and-adapters.md` draft keeps native
+Laravel routes, typed validation, middleware, service providers and Eloquent while moving shared account behavior
+into AccessControl. For future adoption, bodyless refresh and logout with an exact trusted Origin check supersede
+JSON requests and separate CSRF proof for those operations only. Current clients still follow the contract below.
+The unpublished `planning/permission-matrix.md` draft replaces the two session Permission seed paths with one fixed
+ID per shared definition without silently rewriting installed authority. See the
+[operator runbook](FIRST_ADMIN_INVITATION.md#planned-bootstrap) for the planned Artisan entry point.
+
 ## How an invitation becomes an admitted session
 
 Existing implementation at `ce5ad2df1926d181497a8e87229934c0b9b7d00f`. Arrows are runtime requests or
