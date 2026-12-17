@@ -51,5 +51,5 @@ execution or select an implementation worktree.
 | [TASK-00037](00037-TASK.md) | Prevent uncertain bind resolution from authorizing Laravel cleanup | wontfix | — | — |
 | [TASK-00038](00038-TASK.md) | Assign Laravel backlog testing and evidence collection to the QA agent | done | — | — |
 | [TASK-00040](00040-TASK.md) | Fix Laravel bind retirement with the shared PHP tools | needs-info | — | — |
-| [TASK-00041](00041-TASK.md) | Replace outdated Laravel CLI and FPM images with PHP 8.5.14 | ready-for-agent | — | — |
+| [TASK-00041](00041-TASK.md) | Replace outdated Laravel CLI and FPM images with PHP 8.5.14 | done | — | — |
 <!-- /planning:index -->

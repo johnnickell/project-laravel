@@ -37,16 +37,19 @@ Already-enrolled local projects maintain their host binding and HTTPS preview du
 From the selected isolated checkout prepare dependencies/runtime with:
 
 ```sh
-./bin/up --worktree "$PWD"
-./bin/composer install --no-interaction --prefer-dist --no-progress
 ./bin/build
-./bin/build --force                           # Deliberate fresh application gate
-./bin/exec php --version
+./bin/up --worktree "$PWD"
+./bin/runtime docker run --rm "$(./bin/runtime image-name build)" php --version
+./bin/runtime docker compose exec -T api php-fpm --version
 ./bin/runtime inspect
 ```
 
-`bin/up --worktree PATH --build-only` builds images without starting the stack. This repository's tooling
-service is `api`. Composer/quality commands retain the local project's dependency and coverage policy.
+After a PHP pin changes, run the same sequence. The Dockerfile change invalidates the old build receipt;
+use `./bin/build --force` when you deliberately need a fresh application gate for unchanged inputs. The two
+version commands check the build CLI image and the running `api` service separately. Both must match the
+[PHP pin in the README](../../README.md#container-security-and-worktree-isolation). `bin/up --worktree PATH --build-only`
+builds images but does not replace running services. Composer and quality commands retain the local project's
+dependency and coverage policy.
 Main and worktrees have separate images, networks, source mounts and generated output. The native Git common
 directory is mounted read-only so linked-worktree locators function without a metadata copy.
 
