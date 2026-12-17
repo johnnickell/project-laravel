@@ -6,8 +6,9 @@ Laravel owns providers, routing, HTTP, security integration, persistence, queues
 Package Domain/Application behavior remains upstream-owned.
 
 The lock selects the published Common `v1.5.3` and AccessControl `v0.11.1` artifacts with Laravel `v13.45.0`
-and Symfony HttpFoundation/HttpKernel `v8.1.13` on the PHP 8.5.13 container baseline. See [TASK-00014](planning/tasks/00014-TASK.md)
-for exact references and audit evidence. The [prior 1.4/0.8 handoff](planning/wayfinder/fight-package-baseline-1.4-0.8.md)
+and Symfony HttpFoundation/HttpKernel `v8.1.13`. See [TASK-00014](planning/tasks/00014-TASK.md) for exact
+package references and audit evidence. [TASK-00041](planning/tasks/00041-TASK.md) updates the container baseline
+to PHP 8.5.14 without changing the lock. The [prior 1.4/0.8 handoff](planning/wayfinder/fight-package-baseline-1.4-0.8.md)
 describes the earlier baseline, not the current lock.
 
 The application serves the HTML homepage and retains the Laravel default transaction connection and fail-closed

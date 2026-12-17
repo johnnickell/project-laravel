@@ -11,9 +11,8 @@ required for that gate. Image-building commands explicitly pull base images and 
 with a warm cache; a failed pull stops the command.
 
 ```sh
-./bin/up                    # Explicit runtime preparation
 ./bin/build                 # Locked setup plus canonical verification, including frontend assets
-./bin/up                    # Start the local application
+./bin/up                    # Build and start or refresh the local application
 ./bin/artisan about
 ./bin/phpunit               # Focused application test run through Pest
 ./bin/down                 # Stop the stack
@@ -30,10 +29,11 @@ the running-stack replacement belongs to TICKET-00007 and is not implemented by 
 
 ### Container security and worktree isolation
 
-Pinned baselines are PHP **8.5.13** (CLI and FPM), Node **24.22.1** (build tooling), and NGINX **1.30.6**.
+Pinned baselines are PHP **8.5.14** (CLI and FPM), Node **24.22.1** (build tooling), and NGINX **1.30.6**.
 Dockerfiles pin patch versions; `--pull` refreshes those tags but does not advance to future patch versions.
-Future security releases require a deliberate Dockerfile update, rebuild, and replacement of affected workers.
-This local workflow does not deploy or restart production.
+After pulling an updated pin into your checkout, run `./bin/build` to refresh CLI tooling and install the locks,
+then run `./bin/up` (with the worktree selector below if applicable) to rebuild and replace affected services.
+A passing build alone does not replace running FPM workers. This local workflow does not deploy or restart production.
 
 Use [local tooling](docs/engineering/LOCAL_TOOLING.md) for explicit main/worktree selection, dynamic loopback
 ports, cached gate evidence and guarded teardown. Inside a registered worktree start with

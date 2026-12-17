@@ -1,4 +1,4 @@
-FROM php:8.5.13-fpm-alpine
+FROM php:8.5.14-fpm-alpine
 
 RUN apk add --no-cache libpq \
     && apk add --no-cache --virtual .pgsql-build-deps $PHPIZE_DEPS libpq-dev \
