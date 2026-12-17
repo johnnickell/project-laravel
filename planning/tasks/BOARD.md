@@ -46,7 +46,7 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 | Needs Info | [TASK-00040](00040-TASK.md) | Fix Laravel bind retirement with the shared PHP tools | needs-info | — |
 | Needs Info | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | needs-info | — |
 | Needs Info | [TASK-00035](00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | needs-info | — |
-| Ready Frontier | [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | ready-for-agent | — |
+| Ready Frontier | [TASK-00041](00041-TASK.md) | Replace outdated Laravel CLI and FPM images with PHP 8.5.14 | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Wayfinder Review
@@ -64,6 +64,7 @@ No TASKs.
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
+| 1 | [TASK-00041](00041-TASK.md) | Replace outdated Laravel CLI and FPM images with PHP 8.5.14 | — | ready-for-agent | — | — |
 | 10 | [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — |
 | — | [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | — | ready-for-agent | [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
 | — | [TASK-00036](00036-TASK.md) | Preserve Laravel receipt links during historical run cleanup | — | ready-for-agent | [TASK-00034](00034-TASK.md) | — |
