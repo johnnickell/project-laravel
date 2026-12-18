@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+
+operation=$1
+shift
+case "$operation" in
+    planning-check) capabilities=planning ;;
+    archive-planning) capabilities=planning,archive ;;
+    *) exit 2 ;;
+esac
+
+launcher=${FIGHT_TOOLING_LAUNCHER:-${HOME:?Set HOME or FIGHT_TOOLING_LAUNCHER}/.fight-php-tooling/fight-tooling}
+if [ ! -x "$launcher" ]; then
+    printf '%s\n' 'Managed planning needs the Agent OS fight-tooling launcher. Install the verified kit or set FIGHT_TOOLING_LAUNCHER to its installed launcher.' >&2
+    exit 1
+fi
+
+pair=${FIGHT_TOOLING_PAIR:-}
+if [ -z "$pair" ]; then
+    # The API 1 launcher emits a compact JSON object with pair as its first field.
+    identity=$("$launcher" discover active 1 "$capabilities")
+    case "$identity" in
+        '{"pair":"'*) pair=${identity#'{"pair":"'} ;;
+        *) pair= ;;
+    esac
+    pair=${pair%%\"*}
+fi
+case "$pair" in
+    ''|*[!0123456789abcdef]*) pair= ;;
+esac
+if [ "${#pair}" -ne 64 ]; then
+    printf '%s\n' 'Managed planning needs a valid tooling pair. Check fight-tooling discover active or restore the exact pair with the supplier kit.' >&2
+    exit 1
+fi
+exec "$launcher" run "$pair" 1 "$capabilities" "$PWD/scripts/planning.php" "$operation" "$@"

@@ -261,6 +261,27 @@ including gate logs before pruning their disposable output. Keep unique data and
 
 ## Retire Docker before source
 
+### Trusted local mount checks
+
+For the [shared tooling rollout](../../planning/tasks/00040-TASK.md), use Docker's configured bind sources and
+host-backed volume devices and their current physical filesystem relationships. This rule is for trusted local
+workstations only. Docker inspection cannot show that a running container still has the original file or directory
+open after its mount source was moved or replaced. Stop affected containers before moving their mounted paths.
+
+The shared guard must inspect both running and stopped containers and recheck at the removal boundary. An overlap
+(including a detectable alias or a parent mount), unreadable path, unresolved running source or unknown storage
+must retain source, generated configuration and the Git registration. A stopped missing source is eligible only
+if its resolved ancestry proves separation from all protected paths. Use the same checks for a local volume's
+configured host device. Do not execute commands inside a peer to decide whether it is safe to remove a path.
+A source hold must not block independently eligible Docker teardown for the exact selected checkout.
+
+The Python wrappers have not adopted this guard. They can admit a file bind that aliases protected data through
+a hard link. Do not use the legacy `finish` when removal depends on proving a bind or volume device is physically
+disjoint. Use independently authorized Docker-only teardown and retain the source and locator instead. Never use
+force or stop a peer to clear a hold.
+
+### Finish and resume
+
 The single `bin/runtime finish` command below uses the same Docker teardown as `bin/down --worktree PATH --retire`.
 It verifies the exact registration, ref, revision and publication before retiring Docker, and rechecks local identity
 at the Docker effect. Repeating it uses native Docker inventories; unavailable inventory is an error.
@@ -276,9 +297,9 @@ the canonical safe checkout:
 
 The outcome must survive outside disposable source and runtime. A stale finish cannot retire a changed checkout.
 Separately authorized Docker-only down is still available. Once the finish subject qualifies, Docker retirement
-can proceed even if dirty source, an active reader or filesystem protections hold source removal. It inventories Docker mounts before looking at processes. Disjoint mounts need no
-process probe; exact or nested binds hold even if stopped, and parent binds need positive live consumer proof.
-Host checks still apply. It rechecks generated paths after Git removal before deleting them.
+can proceed even if dirty source, an active reader or filesystem protections hold source removal.
+Keep the Docker and host checks separate. Recheck generated paths after Git removal and before deleting them,
+including the exact surviving locator. Do not treat its shared parent as disposable.
 All ignored files inside the delivered task checkout are disposable, including dependency installs and
 build output. Save anything needed for delivery in the PR or surviving outcome outside both source and runtime before
 running finish. It rechecks effective pre/post-remove hooks in both canonical and target contexts. The exact
@@ -429,6 +450,45 @@ requires that parameter on local HTTPS; Horizon uses Laravel's web middleware wi
 No app-host, production, default or peer fallback grants access. The gateway does not log request URLs.
 
 ## Maintainer ownership
+
+### Shared PHP rollout boundary
+
+[Agent OS TASK-00772](https://github.com/johnnickell/fight-agent-os/blob/develop/planning/tasks/00772-TASK.md)
+owns the managed host launcher, private host PHP, release selection and immutable CI setup. Laravel continues to
+own the decisions below. Keep the existing wrapper arguments and exit behavior.
+
+| Wrappers | Laravel keeps |
+| --- | --- |
+| `bin/runtime`, `bin/up`, `bin/down`, `bin/exec` | Compose configuration, ownership labels, readiness, protected paths, data retention and exact publication and hook checks. |
+| `bin/ingress` | Laravel's allowed routes and tool offers, with explicit certificate and route changes. |
+| `bin/build` | Ordered Laravel checks, application PHP, client build, build inputs and reuse rules. |
+| `bin/planning-check`, `bin/archive-planning` | Offline read-only checks, explicit view refresh, archive preview and exact record selection. |
+
+The maintainer approved the shared [pilot candidate](../../planning/tasks/00040-TASK.md#decisions-and-coordination)
+for local qualification. Follow the supplier's verified kit instructions; Laravel does not install or pin host PHP
+locally. Check the exact installed pair and capabilities before taking effects. Report the supplier's restore or
+setup action if a required capability is missing. For interrupted retirement, keep the original absolute checkout,
+revision, locator and recorded provider and CLI identities. Restore the recorded pair to resume; do not change
+its identity to the active default. Application PHP stays separate.
+
+For the local planning pilot, use the approved installation and select managed planning explicitly:
+
+```sh
+FIGHT_MANAGED_PLANNING=1 ./bin/planning-check
+FIGHT_MANAGED_PLANNING=1 ./bin/archive-planning tasks TASK-00037  # Preview only
+```
+
+The launcher checks API 1 and `planning` (plus `archive` for the archive command), resolves the active pair
+once and runs that exact pair. To exercise an already selected pair, set `FIGHT_TOOLING_PAIR` to the digest
+from `fight-tooling discover`. Set `FIGHT_TOOLING_LAUNCHER` only if the approved launcher is installed in a
+different private store. Missing or invalid tooling stops the pilot command without trying Python. Review a
+preview before any authorized `--apply`; pilot applies belong in disposable copies.
+
+The default commands and hosted build still use the prerequisites at the top of this page. Remove the pilot
+switch and the Python planning implementations together once the hosted install and planning parity are
+qualified. Do not switch guarded finish until the shared guard can protect the exact final locator without
+holding unrelated sibling readers. CI needs the supplier's runner-accessible immutable archives and verified
+identities. No system PHP or Python fallback can prove the shared setup.
 
 `etc/local-tooling.json` binds local runtime setup, the gate and artifact paths. Update it whenever
 those contracts change. `scripts/local_tooling` owns this checkout's adapters. Guarded native removal modules
