@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 cd "$(dirname "$0")/.."
-case "${1:-}:${2:-}" in
-    image-name:*|inspect:*|exec:*|docker:ps) exec sh scripts/managed-runtime "$@" ;;
-esac
-exec python3 -B scripts/runtime.py "$@"
+if [ "${1:-}" = finish ]; then
+    exec python3 -B scripts/runtime.py "$@"
+fi
+exec sh scripts/managed-runtime "$@"

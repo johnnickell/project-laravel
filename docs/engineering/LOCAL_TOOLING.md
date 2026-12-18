@@ -505,9 +505,9 @@ different pair. A recognizable success pointer still falls back to a full gate w
 longer qualifies. A cache hit runs planning freshly and reuses only a qualifying application receipt from the
 same tooling identity.
 
-`./bin/runtime image-name ROLE` and `./bin/runtime docker ps` use the managed host CLI without Python.
-They check the exact selection and do not create a locator. For a fresh isolated registration with no Docker
-resources, stock `inspect` and `exec` also work without Python:
+Use the managed host CLI for image naming, Docker forwarding, inspection, one-off execution, startup
+without enrolled HTTPS, and ordinary shutdown. Image naming and `docker ps` check the selection without
+creating a locator. For a fresh isolated registration:
 
 ```sh
 ./bin/runtime inspect --worktree "$PWD"
@@ -516,16 +516,19 @@ resources, stock `inspect` and `exec` also work without Python:
 ./bin/down --worktree "$PWD"
 ```
 
-Run these from that registration. `inspect` and `exec` can write Compose configuration. Before doing so,
-Laravel checks API 1 `runtime,runtime-workflow`, verifies the Git registration, and records the provider,
-CLI, branch and revision in the original locator format. The shared provider reads the native Docker inventory.
-A missing active default only allows resuming a verified pin or using an explicitly selected installed pair.
-Use a fresh disposable checkout for a new pin; an existing legacy stack with owned resources is not imported.
-An unpinned main checkout and existing unpinned isolated stacks with data retain their Python write path.
-`up`, `down`, `finish`, generic Docker forwarding (including `docker run` and `docker compose`), and ingress
-still use Python in this slice. For managed ingress, Laravel also checks `ingress,ingress-workflow` and the exact
-canonical supplier checkout. The supplier still owns certificates and routes; Laravel keeps the Compose,
-readiness and browser-tool checks. Application PHP remains in the container.
+Run these from that registration. Laravel checks API 1 `runtime,runtime-workflow`, verifies Git and Docker
+ownership, and keeps the original locator format. Startup, inspection and one-off execution can record the
+provider, CLI, branch and revision for a new isolated runtime. Existing unpinned stacks and main keep their
+unpinned records; ordinary build and `docker compose` forwarding do not create a fixed-revision pin. A missing
+active default allows resuming a verified pin or using an explicitly selected installed pair.
+
+Ordinary `down` uses the native inventory and exact container and network IDs, not the source Compose file.
+It does not remove volumes or images. A foreign or stopped consumer holds the affected operation, and a
+managed runtime that reappears after source removal holds for recovery. `up` with configured HTTPS discovery
+or browser tools, `down --retire`, `finish`, standalone ingress and the build cache still use Python. For managed
+ingress, Laravel checks `ingress,ingress-workflow` and the exact canonical supplier checkout. The supplier
+owns certificates and routes; Laravel keeps Compose, readiness and browser-tool checks. Application PHP remains
+in the container.
 
 After the initial pin, these commands automatically use the recorded pair even without an active default. Run retries against the original branch, revision and checkout. Restore the recorded pair
 with the supplier's verified kit if it is unavailable. Do not edit the locator, change branches or revisions,
@@ -533,7 +536,7 @@ or mix old wrapper code with the pilot on that registration. Unknown runtime sta
 writes. Ordinary `down` keeps named data. With explicit retirement authority, managed `down --retire` removes
 exact qualified project objects, not anonymous volumes or custom volume devices. New builds label their image
 ownership; a tag alone does not qualify an image for removal. Unknown or foreign storage and image consumers
-hold the affected teardown. Use the original legacy commands only on unpinned checkouts.
+hold the affected teardown. Do not use older wrapper code to resume a pinned operation.
 
 Managed `runtime finish` also requires `retirement,consumer-recheck,configured-mounts,protected-files` on the
 recorded pair. A missing capability holds source and generated state after any separately safe Docker effects;

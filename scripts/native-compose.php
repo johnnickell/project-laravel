@@ -81,9 +81,15 @@ function runtimeCompose(string $root, array $selection): array
         if (empty($model[$kind])) {
             continue;
         }
+        $commandKind = substr($kind, 0, -1);
+        $existing = Native::lines(Native::text(['docker', $commandKind, 'ls', '--format', '{{.Name}}'], $checkout));
+        $label = 'label=com.docker.compose.project='.$project;
+        $selected = Native::lines(Native::text(['docker', $commandKind, 'ls', '--filter', $label, '--format', '{{.Name}}'], $checkout));
+        $unowned = array_diff($existing, $selected);
         $override[] = $kind.':';
         foreach ($model[$kind] as $name => $resource) {
             Native::require(empty($resource['external']), 'Shared external resources require a separate operator');
+            Native::require(! in_array($project.'_'.$name, $unowned, true), 'Foreign Compose '.$commandKind.' name; retain it');
             $owner = $kind === 'volumes' && $name === DATA_GUARD ? 'io.fight.protected-checkout' : 'io.fight.checkout';
             $override[] = '  '.$name.':';
             $override[] = '    name: '.Native::json($project.'_'.$name);

@@ -151,12 +151,12 @@ function runtimeNonempty(string $path): bool
     return runtimeStat($path) !== null && new FilesystemIterator($path)->valid();
 }
 
-function runtimeSelection(string $root, ?string $selector, bool $removed = false): array
+function runtimeSelection(string $root, ?string $selector, bool $removed = false, bool $defaultMain = false): array
 {
     $entries = Native::registrations($root);
     $main = runtimeDirectory(CheckoutSelection::main($root, $entries[0]['path']));
     $common = runtimeDirectory(runtimeGit($root, '--git-common-dir'));
-    $selector ??= runtimeGit($root, '--show-toplevel');
+    $selector ??= $defaultMain ? $main : runtimeGit($root, '--show-toplevel');
     // API 1 also recognizes TASK prefixes; Laravel only admits its original three selectors.
     $exact = array_values(array_filter($entries, static fn (array $entry): bool => in_array(
         $selector,
@@ -246,7 +246,7 @@ function runtimeArgument(bool $valid, string $message): void
 
 function runtimeArguments(array $arguments): array
 {
-    $action = array_shift($arguments);
+    $action = null;
     $values = [];
     $forward = [];
     $options = ['--worktree', '--task', '--mailpit-inbox', '--horizon-ui', '--outcome', '--published-oid', '--pr',
@@ -254,6 +254,10 @@ function runtimeArguments(array $arguments): array
     for ($index = 0; $index < count($arguments); $index++) {
         $argument = $arguments[$index];
         if ($argument === '--') {
+            if ($action === null) {
+                $action = $arguments[++$index] ?? null;
+                $index++;
+            }
             array_push($forward, ...array_slice($arguments, $index));
             break;
         }
@@ -262,11 +266,15 @@ function runtimeArguments(array $arguments): array
             $options,
             static fn (string $option): bool => str_starts_with($option, $key)
         )) : [];
-        if ($argument === '-h' || in_array('--help', $candidates, true)) {
-            return ['legacy', null, []]; // Keep argparse's complete help and usage for the mixed-mode wrapper.
+        if ($argument === '-h' || $candidates === ['--help']) {
+            return ['help', [], []];
         }
         if ($candidates === []) {
-            $forward[] = $argument;
+            if ($action === null && ! str_starts_with($argument, '-')) {
+                $action = $argument;
+            } else {
+                $forward[] = $argument;
+            }
 
             continue;
         }
@@ -283,13 +291,16 @@ function runtimeArguments(array $arguments): array
             $values[$option] = $value;
         }
     }
+    runtimeArgument($action !== null, 'an action is required');
+    runtimeArgument(in_array($action, ['up', 'down', 'docker', 'inspect', 'exec', 'finish', 'image-name'], true), 'unknown action: '.$action);
     Native::require(
-        ! isset($values['--mailpit-inbox']) && ! isset($values['--horizon-ui']),
+        (! isset($values['--mailpit-inbox']) && ! isset($values['--horizon-ui']))
+        || ($action === 'up' && ! isset($values['--build-only'])),
         'Browser tools can only be offered during full startup'
     );
-    Native::require($action === 'image-name' || ! isset($values['--retire']), '--retire is only supported by down');
+    Native::require(in_array($action, ['down', 'image-name'], true) || ! isset($values['--retire']), '--retire is only supported by down');
 
-    return [$action, $values['--worktree'] ?? null, $forward];
+    return [$action, $values, $forward];
 }
 
 function runtimeIdentity(string $root, string $launcher, string $pair): array
@@ -352,7 +363,7 @@ function runtimeInventory(string $main): array
     throw new RuntimeException('Docker container inventory changed repeatedly; retry after concurrent jobs finish');
 }
 
-function runtimeGuard(array $selection): array
+function runtimeGuard(array $selection, bool $exact = false): array
 {
     ['main' => $main, 'checkout' => $checkout, 'project' => $project] = $selection;
     $inventory = runtimeInventory($main);
@@ -385,10 +396,16 @@ function runtimeGuard(array $selection): array
             'Foreign PostgreSQL data guard; retain it'
         );
     }
+    $native = ['containers' => $owned, 'volumes' => [], 'networks' => []];
     foreach (['volumes', 'networks'] as $kind) {
         foreach ($resources[$kind] as $id) {
             [$resource] = Native::query(['docker', substr($kind, 0, -1), 'inspect', $id], $main);
             $labels = $resource['Labels'] ?? [];
+            Native::require(
+                ($labels['com.docker.compose.project'] ?? null) === $project
+                && ($kind === 'volumes' ? $resource['Name'] === $id : str_starts_with($resource['Id'], $id)),
+                'Docker resource identity changed; retain it'
+            );
             if ($kind === 'volumes' && $id === $marker) {
                 Native::require(
                     ($labels['com.docker.compose.volume'] ?? null) === DATA_GUARD
@@ -399,6 +416,7 @@ function runtimeGuard(array $selection): array
             } else {
                 Native::require(($labels['io.fight.checkout'] ?? null) === $checkout, 'Unknown/foreign project '.$kind.'; retain it');
             }
+            $native[$kind][] = $kind === 'volumes' ? $resource['Name'] : $resource['Id'];
             foreach ($inventory as $container) {
                 if (in_array($container['Id'], $owned, true)) {
                     continue;
@@ -412,7 +430,7 @@ function runtimeGuard(array $selection): array
         }
     }
 
-    return $resources;
+    return $exact ? $native : $resources;
 }
 
 function runtimeWrite(string $path, string $content): void
@@ -427,7 +445,7 @@ function runtimeWrite(string $path, string $content): void
     Native::writePrivate($path, $content, exclusive: $info === null);
 }
 
-function runtimePin(array $selection, array $tooling): void
+function runtimePin(array $selection, ?array $tooling): void
 {
     [
         'main'     => $main,
@@ -439,7 +457,7 @@ function runtimePin(array $selection, array $tooling): void
         'current'  => $current
     ] = $selection;
     Native::require(
-        $current === null || $current['branch'] === $entry['branch'],
+        $current === null || $current['branch'] === $entry['branch'] || ($tooling === null && isset($current['identity'])),
         'Unpinned runtime locator branch does not match Git'
     );
     Native::require($current !== null || ! runtimeNonempty($state), 'Existing runtime has no ownership locator; retain it');
@@ -447,12 +465,14 @@ function runtimePin(array $selection, array $tooling): void
     runtimeDirectory($state);
     $physical = runtimeStat($state);
     $record = $entry + [
-        'project'         => $project,
-        'runtime'         => $state,
-        'main'            => $main,
-        'identity'        => [$physical['dev'], $physical['ino']],
-        'managed_runtime' => ['tooling' => $tooling, 'revision' => $revision]
+        'project'  => $project,
+        'runtime'  => $state,
+        'main'     => $main,
+        'identity' => [$physical['dev'], $physical['ino']]
     ];
+    if ($tooling !== null) {
+        $record['managed_runtime'] = ['tooling' => $tooling, 'revision' => $revision];
+    }
     Native::require(
         runtimeLocator($state.'/locator.json', $state, $main, $checkout, $project) === $current,
         'Runtime locator changed before pinning; retain the runtime state'
@@ -466,22 +486,71 @@ function runtimePin(array $selection, array $tooling): void
     );
 }
 
-function runtimeLegacy(string $root, array $arguments): int
+function runtimeLegacyIngress(array $selection, array $options): bool
 {
-    return Native::process(
-        ['sh', '-c', 'exec python3 -B scripts/runtime.py "$@"', 'runtime', ...$arguments],
-        $root,
-        timeout: null
-    )[0];
+    if (isset($options['--mailpit-inbox']) || isset($options['--horizon-ui'])) {
+        return true;
+    }
+    if (empty(runtimeConfig($selection['checkout'])['https_preview'])) {
+        return false;
+    }
+    if (getenv('FIGHT_INGRESS_SUPPLIER') !== false) {
+        return true;
+    }
+    $config = getenv('XDG_CONFIG_HOME');
+    if ($config === false) {
+        $home = getenv('HOME');
+        Native::require(is_string($home) && str_starts_with($home, '/'), 'Set an absolute HOME or XDG_CONFIG_HOME for local ingress discovery');
+        $config = $home.'/.config';
+    }
+    Native::require(str_starts_with($config, '/'), 'XDG_CONFIG_HOME must be absolute');
+    runtimeDirectory($config.'/fight');
+
+    return runtimeStat($config.'/fight/local-ingress.json') !== null;
+}
+
+function runtimeLegacy(string $root, string $requested, array $arguments): int
+{
+    $environment = getenv();
+    unset($environment['FIGHT_TOOLING_PAIR']);
+    if ($requested !== '') {
+        $environment['FIGHT_TOOLING_PAIR'] = $requested;
+    }
+
+    return Native::process(['python3', '-B', 'scripts/runtime.py', ...$arguments], $root, $environment, timeout: null)[0];
 }
 
 function nativeRuntime(string $root, string $launcher, string $requested, string $phase, array $arguments): int
 {
-    [$action, $selector, $forward] = runtimeArguments($arguments);
-    if ($action === 'legacy' || ($action === 'docker' && ($forward[0] ?? null) !== 'ps')) {
-        return runtimeLegacy($root, $arguments);
+    [$action, $options, $forward] = runtimeArguments($arguments);
+    if ($action === 'help') {
+        echo <<<'HELP'
+Usage: runtime ACTION [--worktree SELECTOR]
+  up [--build-only] [--task TASK] [--mailpit-inbox URL] [--horizon-ui URL]
+  down [--retire]                  Retire data only for an explicit worktree
+  inspect                           Show selected project and recovery locator
+  image-name ROLE                   Print the selected checkout's image name
+  docker COMMAND [ARGS...]          Forward Docker; scope ps, run and compose
+  exec COMMAND [ARGS...]            Run in a one-off application container
+  finish --worktree PATH --outcome FILE --published-oid OID --pr URL
+
+HELP;
+
+        return 0;
     }
-    $selection = runtimeSelection($root, $selector, $action === 'inspect');
+    if ($action === 'finish' || ($action === 'down' && isset($options['--retire']))) {
+        return runtimeLegacy($root, $requested, $arguments);
+    }
+    $subcommand = $action === 'docker' ? ($forward[0] ?? null) : null;
+    if ($action === 'docker' && ! in_array($subcommand, ['ps', 'run', 'compose'], true)) {
+        Provider::require(1, RUNTIME_CAPABILITIES);
+
+        return Native::process(['docker', ...$forward], $root, timeout: null)[0];
+    }
+    $selector = $options['--worktree'] ?? null;
+    $removed = in_array($action, ['inspect', 'down'], true);
+    $defaultMain = in_array($action, ['up', 'down'], true);
+    $selection = runtimeSelection($root, $selector, $removed, $defaultMain);
     $tooling = runtimeLease($root, $launcher, $requested, $phase, $selection, $arguments);
     [
         'checkout' => $checkout,
@@ -503,13 +572,26 @@ function nativeRuntime(string $root, string $launcher, string $requested, string
 
         return 0;
     }
-    Native::require($action !== 'inspect' || $forward === [], 'Unexpected inspect arguments');
-    Native::require($action !== 'exec' || ($live && $retiring === null), 'Managed runtime is retiring; retain the recovery state');
+    Native::require(! in_array($action, ['inspect', 'up', 'down'], true) || $forward === [], 'Unexpected '.$action.' arguments');
+    Native::require(
+        in_array($action, ['inspect', 'down'], true) || ($live && $retiring === null),
+        'Managed runtime is retiring; retain the recovery state'
+    );
+    if ($action === 'up' && runtimeLegacyIngress($selection, $options)) {
+        return runtimeLegacy($root, $requested, $arguments);
+    }
+    require_once __DIR__.'/native-lifecycle.php';
     $lock = null;
-    if ($live && ($pin !== null || $action !== 'docker')) {
+    if ($live && ($pin !== null || $subcommand !== 'ps')) {
         $gitDirectory = runtimeDirectory(runtimeGit($checkout, '--git-dir'));
         $lock = @fopen($gitDirectory, 'r');
-        Native::require(is_resource($lock) && flock($lock, LOCK_EX | LOCK_NB), 'Cannot lock the exact Git worktree directory');
+        Native::require(is_resource($lock), 'Cannot open the exact Git worktree directory');
+        if (! flock($lock, LOCK_EX | LOCK_NB)) {
+            // The guarded Worktrunk hook may run under its parent's lock, but only after Docker teardown.
+            Native::require($action === 'down' && $retiring !== null, 'Cannot lock the exact Git worktree directory');
+
+            return runtimeDown($root, $selection, null, allowEffects: false);
+        }
         $held = fstat($lock);
         $actual = runtimeStat(runtimeDirectory(runtimeGit($checkout, '--git-dir')));
         Native::require(
@@ -519,51 +601,67 @@ function nativeRuntime(string $root, string $launcher, string $requested, string
     }
     try {
         Native::require(
-            runtimeSelection($root, $selector, $action === 'inspect') === $selection,
+            runtimeSelection($root, $selector, $removed, $defaultMain) === $selection,
             'Runtime identity changed during admission; retain the locator'
         );
+        if ($action === 'down') {
+            return runtimeDown($root, $selection, $lock);
+        }
         $resources = runtimeGuard($selection);
-        if ($action === 'docker') {
-            return Native::process(['docker', 'ps', '--filter', 'label=com.docker.compose.project='.$project,
-                ...array_slice($forward, 1)], $root, timeout: null)[0];
+        if ($subcommand === 'ps') {
+            return runtimeForward(['docker', 'ps', '--filter', 'label=com.docker.compose.project='.$project,
+                ...array_slice($forward, 1)], $root, $lock);
         }
         if ($live && $retiring === null) {
             $hasRuntime = array_filter($resources) !== [];
-            $legacy = $pin === null && getenv('FIGHT_MANAGED_RUNTIME') !== '1' && (! $selection['isolated'] || $hasRuntime);
-            if ($legacy) {
-                Native::require(! $hasRuntime || $locator !== null, 'Native runtime remains without an exact locator; retain it');
-                flock($lock, LOCK_UN);
+            $managed = $pin !== null || getenv('FIGHT_MANAGED_RUNTIME') === '1'
+                || ($selection['isolated'] && ! $hasRuntime && $action !== 'docker');
+            Native::require(! $hasRuntime || $locator !== null, 'Native runtime remains without an exact locator; retain it');
+            if ($subcommand === 'run') {
+                $command = ['docker', 'run', '--label', 'com.docker.compose.project='.$project, '--label', 'io.fight.checkout='.$checkout];
+                if ((runtimeConfig($root)['mount_git'] ?? true) && is_file($checkout.'/.git')) {
+                    $common = $selection['common'];
+                    $command = [...$command, '--mount', 'type=bind,source='.$common.',target='.$common.',readonly'];
+                }
+                Native::require(! $managed || $pin !== null || ! $hasRuntime, 'Unpinned Docker runtime or data exists; retain it');
+                runtimePin($selection, $managed ? $tooling : null);
 
-                return runtimeLegacy($root, $arguments);
+                return runtimeForward([...$command, ...array_slice($forward, 1)], $root, $lock);
             }
             require_once __DIR__.'/native-compose.php';
             [$command, $environment, $override] = runtimeCompose($root, $selection);
             Native::require(
-                runtimeSelection($root, $selector) === $selection,
+                runtimeSelection($root, $selector, $removed, $defaultMain) === $selection,
                 'Runtime identity changed before writing configuration; retain the locator'
             );
-            if ($pin === null) {
-                Native::require(
-                    array_filter(runtimeGuard($selection)) === [],
-                    'Unpinned Docker runtime or data exists; retain it and use a fresh managed checkout'
-                );
-            }
-            runtimePin($selection, $tooling);
+            $hasRuntime = array_filter(runtimeGuard($selection)) !== [];
+            Native::require(! $hasRuntime || $locator !== null, 'Native runtime remains without an exact locator; retain it');
+            Native::require(! $managed || $pin !== null || ! $hasRuntime, 'Unpinned Docker runtime or data exists; retain it');
+            runtimePin($selection, $managed ? $tooling : null);
             runtimeWrite($state.'/override.yaml', $override);
+            $command = [...$command, '--file', $state.'/override.yaml'];
+            if ($subcommand === 'compose') {
+                return runtimeForward([...$command, ...array_slice($forward, 1)], $checkout, $lock, $environment);
+            }
+            if ($action === 'up') {
+                $admitted = runtimeSelection($root, $checkout);
+                Native::require(
+                    $admitted['entry'] === $selection['entry'] && $admitted['revision'] === $selection['revision'],
+                    'Runtime Git identity changed during startup admission'
+                );
+                $check = static function () use ($root, $checkout, $admitted): void {
+                    Native::require(runtimeSelection($root, $checkout) === $admitted, 'Runtime identity changed before startup');
+                    runtimeGuard($admitted);
+                };
+
+                return runtimeUp(runtimeConfig($root), $selection, $command, $environment, isset($options['--build-only']), $lock, $check);
+            }
             if ($action === 'exec') {
                 foreach (['var/cache/laravel', 'var/cache/phpunit'] as $directory) {
-                    Native::mkdir($checkout.'/'.$directory);
+                    Native::mkdir(runtimeDirectory($checkout.'/'.$directory));
                 }
-                $process = proc_open(
-                    [...$command, '--file', $state.'/override.yaml', 'run', '--rm', '-T', 'api', ...$forward],
-                    [STDIN, STDOUT, STDERR, $lock],
-                    $pipes,
-                    $checkout,
-                    $environment
-                );
-                Native::require(is_resource($process), 'Cannot start selected application command');
 
-                return proc_close($process);
+                return runtimeForward([...$command, 'run', '--rm', '-T', 'api', ...$forward], $checkout, $lock, $environment);
             }
         }
         $file = $final === null ? $state.'/locator.json' : $state.'.retiring.json';
