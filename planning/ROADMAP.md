@@ -7,6 +7,7 @@
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00028](tasks/00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | needs-info | — |
 | Needs Info | [TASK-00035](tasks/00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | needs-info | — |
+| Needs Info | [TASK-00042](tasks/00042-TASK.md) | Pin Laravel v3 preview and browser tool routes to the selected checkout | needs-info | TASK-00040 |
 | Ready Frontier | [TASK-00040](tasks/00040-TASK.md) | Fix Laravel bind retirement with the shared PHP tools | ready-for-agent | — |
 <!-- /planning:execution -->
 
