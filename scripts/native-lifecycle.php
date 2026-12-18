@@ -80,6 +80,17 @@ function runtimeDockerId(string $main): string
     return $id;
 }
 
+function runtimeRetirementTags(string $root, array $selection): array
+{
+    $roles = runtimeConfig($root)['images'] ?? [];
+    $project = $selection['project'];
+
+    return array_unique([
+        ...array_map(static fn (string $role): string => $project.'-'.$role.':latest', $roles),
+        ...array_keys($selection['pending']['resources']['images'] ?? [])
+    ]);
+}
+
 function runtimeSetRetirement(string $root, array $selection, ?array $pending): array
 {
     $checkout = $selection['checkout'];
@@ -111,15 +122,7 @@ function runtimeDown(
     ['main' => $main, 'checkout' => $checkout, 'live' => $live, 'locator' => $locator, 'pending' => $pending] = $selection;
     $retire = $retirementTooling !== null;
     $dockerId = $retire ? ($pending['docker_id'] ?? runtimeDockerId($main)) : null;
-    $imageTags = null;
-    if ($retire) {
-        $roles = runtimeConfig($root)['images'] ?? [];
-        $project = $selection['project'];
-        $imageTags = array_unique([
-            ...array_map(static fn (string $role): string => $project.'-'.$role.':latest', $roles),
-            ...array_keys($pending['resources']['images'] ?? [])
-        ]);
-    }
+    $imageTags = $retire ? runtimeRetirementTags($root, $selection) : null;
     $check = static function () use ($root, $main, $checkout, &$selection, $dockerId): void {
         Native::require(runtimeSelection($root, $checkout, true) === $selection, 'Runtime identity changed before the Docker effect');
         Native::require($dockerId === null || runtimeDockerId($main) === $dockerId, 'Docker daemon changed; restore the original endpoint');

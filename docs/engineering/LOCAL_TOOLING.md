@@ -276,15 +276,18 @@ if its resolved ancestry proves separation from all protected paths. Use the sam
 configured host device. Do not execute commands inside a peer to decide whether it is safe to remove a path.
 A source hold must not block independently eligible Docker teardown for the exact selected checkout.
 
-Opt-in managed `finish` uses the shared guard, including for the exact surviving locator file. The legacy guard
-can miss a hard-link alias. Do not use legacy `finish` when removal depends on proving a bind or volume device
-is physically disjoint. Use independently authorized Docker-only teardown and retain the source and locator
-instead. Never use force or stop a peer to clear a hold.
+Stock `finish` uses the shared guard, including for the exact surviving locator file. Do not use older
+unmanaged wrappers: their guard can miss a hard-link alias. If the original receipt lacks the managed identity,
+keep the source and locator. Use independently authorized Docker-only teardown where eligible. Never use force
+or stop a peer to clear a hold.
 
 ### Finish and resume
 
 `bin/runtime finish` verifies the exact registration, ref, revision and publication before retiring Docker, and
-rechecks local identity at the Docker effect. It still uses the legacy Python finish path during the rollout.
+rechecks local identity at the Docker effect. During rollout, the managed Python remover still owns Docker,
+Worktrunk and generated-directory effects for `finish`. On macOS, once only the final managed recovery file
+remains, stock `finish` can reprove publication, Git and Docker absence, and remove that exact file without
+Python or system PHP. A repeat after verified absence is also native and does not reprove publication.
 If a stock `down --retire` is pending, complete that Docker-only command before running `finish`. Both commands
 use native Docker inventories; unavailable inventory is an error. Preserve the locator until source retirement.
 Do not delete source with raw Git/rm, force Worktrunk or bypass its hooks.
@@ -525,7 +528,8 @@ active default allows resuming a verified pin or using an explicitly selected in
 Ordinary `down` uses the native inventory and exact container and network IDs, not the source Compose file.
 It does not remove volumes or images. A foreign or stopped consumer holds the affected operation, and a
 managed runtime that reappears after source removal holds for recovery. `up` with configured HTTPS discovery
-or browser tools, guarded `finish`, standalone ingress and the build cache still use Python. For managed
+or browser tools, `finish` before the last-file retry, standalone ingress and the build cache still use Python.
+The last-file retry still uses managed Python outside macOS. For managed
 ingress, Laravel checks `ingress,ingress-workflow` and the exact canonical supplier checkout. The supplier
 owns certificates and routes; Laravel keeps Compose, readiness and browser-tool checks. Application PHP remains
 in the container.
@@ -550,9 +554,10 @@ code to complete a pending operation.
 
 Managed `runtime finish` also requires `retirement,consumer-recheck,configured-mounts,protected-files` on the
 recorded pair. A missing capability holds source and generated state after any separately safe Docker effects;
-install a compatible supplier pair for new operations, never rewrite an existing pin. To begin on a never-started
-pilot checkout, set `FIGHT_MANAGED_RUNTIME=1` on the otherwise unchanged `finish` command. Once pinned, resume
-with the original absolute path, revision and outcome, even if only `<project>.retiring.json` remains. After the
+install a compatible supplier pair for new operations, never rewrite an existing pin. Stock `finish` uses the
+managed guard even on a never-started checkout. Once pinned, resume with the original absolute path, revision
+and outcome, even if only `<project>.retiring.json` remains. An older finish receipt without its managed pair
+or original revision is held rather than adopted. After the
 runtime directory is gone, the guard checks that exact file again, not the shared runtime parent. The source
 hold includes unknown host readers and does not inspect processes inside peer containers.
 

@@ -297,6 +297,7 @@ function runtimeSelection(string $root, ?string $selector, bool $removed = false
         'isolated',
         'project',
         'state',
+        'scratch',
         'current',
         'final',
         'locator',
@@ -638,9 +639,12 @@ function runtimeLegacyIngress(array $selection, array $options): bool
     return runtimeStat($config.'/fight/local-ingress.json') !== null;
 }
 
-function runtimeLegacy(string $root, string $requested, array $arguments): int
+function runtimeLegacy(string $root, string $requested, array $arguments, bool $managedFinish = false): int
 {
     $environment = getenv();
+    if ($managedFinish) {
+        $environment['FIGHT_MANAGED_RUNTIME'] = '1';
+    }
     unset($environment['FIGHT_TOOLING_PAIR']);
     if ($requested !== '') {
         $environment['FIGHT_TOOLING_PAIR'] = $requested;
@@ -668,7 +672,10 @@ HELP;
         return 0;
     }
     if ($action === 'finish') {
-        return runtimeLegacy($root, $requested, $arguments);
+        require_once __DIR__.'/native-lifecycle.php';
+        require_once __DIR__.'/native-finish.php';
+
+        return runtimeFinish($root, $launcher, $requested, $phase, $arguments, $options, $forward);
     }
     $subcommand = $action === 'docker' ? ($forward[0] ?? null) : null;
     if ($action === 'docker' && ! in_array($subcommand, ['ps', 'run', 'compose'], true)) {
