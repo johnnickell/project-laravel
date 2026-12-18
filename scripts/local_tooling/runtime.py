@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+from .managed_runtime import admit, bind, recheck
 from .preparation import git_path, locator_entry, pin_locator, resolve, retiring_locator, runtime_paths
 from .resources import Hold, native_ids, query, require, run, text, write_private
 
@@ -33,8 +34,8 @@ def selected(root, selector=None, main=False, removed=False):
     return safe, checkout, project, entry, isolated
 
 
-def compose(root, selector=None, main=False):
-    safe, checkout, project, entry, isolated = selected(root, selector, main)
+def compose(root, selection, managed):
+    safe, checkout, project, entry, isolated = selection
     require(checkout.is_dir(), 'Selected source is absent')
     for relative in ('vendor', 'var', 'client/node_modules'):
         base = checkout / relative
@@ -97,10 +98,13 @@ def compose(root, selector=None, main=False):
                 override += ['  ' + name + ':', '    name: ' + json.dumps(project + '_' + name),
                              '    labels: ' + json.dumps({owner: str(checkout)})]
     guard(safe, checkout, project)
-    pin_locator(state, safe, checkout, entry, project)
+    if managed:
+        bind(managed, selection)
+    else:
+        pin_locator(state, safe, checkout, entry, project)
     write_private(state / 'override.yaml', '\n'.join(override) + '\n')
     args += ['--file', str(state / 'override.yaml')]
-    return args, env, (safe, checkout, project, entry, isolated)
+    return args, env
 
 
 def container_inventory(root):
@@ -160,7 +164,9 @@ def image_tags(root, project):
 
 
 def down(root, selector=None, retire=False, *, before_effect=None):
-    safe, checkout, project, entry, isolated = selected(root, selector, main=True, removed=True)
+    selection = selected(root, selector, main=True, removed=True)
+    safe, checkout, project, entry, isolated = selection
+    managed = admit(root, selection, selector, retirement=retire)
     require(not retire or isolated, 'Only an explicitly selected worktree can be retired')
     state, _ = runtime_paths(safe, checkout, project)
     guard(safe, checkout, project)
@@ -174,16 +180,20 @@ def down(root, selector=None, retire=False, *, before_effect=None):
     require(not retiring_locator(state).exists() or not isolated,
             'Native runtime reappeared after final retirement began; inspect it')
     def effect(argv, cwd=safe, **kwargs):
+        if managed:
+            recheck(managed, selection)
         if before_effect:
             before_effect()
-        run(argv, cwd, **kwargs)
+        run(argv, cwd, pass_fds=managed.descriptors if managed else (), **kwargs)
 
+    if managed:
+        bind(managed, selection)
     legacy = configuration(root).get('legacy_down', [])
     if legacy:
         effect([*legacy, str(checkout)], root)
     if before_effect:
         before_effect()
-    if checkout.is_dir():
+    if not managed and checkout.is_dir():
         pin_locator(state, safe, checkout, entry, project)
     cleanup = state / 'down.json'
     write_private(cleanup, json.dumps({'services': {}, 'name': project}) + '\n')
@@ -235,7 +245,11 @@ def main(root):
     parser.add_argument('--outcome')
     parser.add_argument('--published-oid')
     parser.add_argument('--pr')
-    args, argv = parser.parse_known_args()
+    raw = sys.argv[1:]
+    is_exec = raw[:1] == ['exec']
+    if is_exec:
+        raw = ['docker', 'compose', 'run', '--rm', '-T', 'api', *raw[1:]]
+    args, argv = parser.parse_known_args(raw)
     offer_tools = args.mailpit_inbox is not None or args.horizon_ui is not None
     require(not offer_tools or (args.action == 'up' and not args.build_only),
             'Browser tools can only be offered during full startup')
@@ -251,6 +265,7 @@ def main(root):
     if args.action == 'finish':
         require(not argv and args.worktree and args.outcome and args.published_oid and args.pr,
                 'finish requires --worktree, --outcome, --published-oid and --pr')
+        admit(root, selected(root, args.worktree, removed=True), args.worktree, retirement=True)
         from .worktrunk import remove
         from .publication import published
         def delivery(safe, checkout, ref):
@@ -264,47 +279,69 @@ def main(root):
             published({'safe': str(safe), 'ref': ref}, args.published_oid, ref, args.pr)
         return remove(root, args.worktree, args.published_oid, delivery)
     if args.action == 'docker' and argv[:1] != ['compose']:
-        if argv[:1] == ['ps']:
-            safe, checkout, project, entry, isolated = selected(root, args.worktree)
+        managed = None
+        if argv[:1] in (['ps'], ['run']):
+            selection = selected(root, args.worktree)
+            safe, checkout, project, entry, isolated = selection
+            managed = admit(root, selection, args.worktree)
             guard(safe, checkout, project)
+        if argv[:1] == ['ps']:
             argv = ['ps', '--filter', 'label=com.docker.compose.project=' + project, *argv[1:]]
         if argv[:1] == ['run']:
-            safe, checkout, project, entry, isolated = selected(root, args.worktree)
-            guard(safe, checkout, project)
+            if managed:
+                bind(managed, selection)
             options = ['--label', 'com.docker.compose.project=' + project,
                        '--label', 'io.fight.checkout=' + str(checkout)]
             if configuration(root).get('mount_git', True) and (checkout / '.git').is_file():
                 common = text(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], checkout)
                 options += ['--mount', 'type=bind,source=' + common + ',target=' + common + ',readonly']
             argv = ['run', *options, *argv[1:]]
-        return subprocess.run(['docker', *argv], cwd=root).returncode
+        return subprocess.run(['docker', *argv], cwd=root, pass_fds=managed.descriptors if managed else ()).returncode
     if args.action == 'inspect':
         require(not argv, 'Unexpected inspect arguments')
         selection = selected(root, args.worktree, removed=True)
         safe, checkout, project, entry, isolated = selection
+        managed = admit(root, selection, args.worktree)
         if checkout.is_dir():
-            compose(root, args.worktree)
+            compose(root, selection, managed)
         else:
             guard(safe, checkout, project)
         state, _ = runtime_paths(safe, checkout, project)
         locator = retiring_locator(state) if isolated and retiring_locator(state).exists() else state / 'locator.json'
+        kinds = ('containers', 'networks', 'volumes')
+        resources = (managed.call('inspect', safe, checkout, project, state)['resources'] if managed
+                     else {kind: native_ids(safe, kind, project) for kind in kinds})
         print(json.dumps({'checkout': str(checkout), 'project': project, 'runtime': str(state),
             'locator': str(locator) if locator.is_file() else None,
             'branch': entry['branch'] if entry else None,
             'revision': text(['git', 'rev-parse', 'HEAD'], checkout) if checkout.is_dir() else None,
-            'resources': {kind: native_ids(safe, kind, project) for kind in ('containers', 'networks', 'volumes')}}))
+            'resources': {kind: resources[kind] for kind in kinds}}))
         return 0
-    command, env, selection = compose(root, args.worktree, main=args.action == 'up')
+    selection = selected(root, args.worktree, main=args.action == 'up')
     safe, checkout, project, entry, isolated = selection
+    provider = None
     if args.action == 'up':
-        from . import browser_tools
+        from .ingress_client import supplier
 
         require(not argv, 'Unexpected up arguments')
         require(args.horizon_ui is None or not isolated, 'Horizon HTTPS is for main only')
-        provider, registered = None, None
         if configuration(checkout).get('https_preview'):
+            provider = supplier()
+    managed = admit(root, selection, args.worktree, ingress=provider is not None)
+    if managed and provider is not None:
+        managed.supplier(provider)
+    command, env = compose(root, selection, managed)
+    descriptors = managed.descriptors if managed else ()
+    if is_exec:
+        for directory in ('var/cache/laravel', 'var/cache/phpunit'):
+            (checkout / directory).mkdir(parents=True, exist_ok=True)
+    if args.action == 'up':
+        from . import browser_tools
+
+        registered = None
+        if provider is not None:
             from .ingress_client import ensure
-            provider, registered = ensure(safe, checkout, args.task)
+            registered = ensure(provider, safe, checkout, args.task, pass_fds=descriptors)
         if offer_tools:
             zone, hosts = browser_tools.names(registered, project, isolated,
                                               configuration(checkout).get('https_tools', []),
@@ -317,32 +354,32 @@ def main(root):
         for directory in configuration(root).get('directories', []):
             (checkout / directory).mkdir(parents=True, exist_ok=True)
         if prepare:
-            run(prepare, checkout, env=env)
+            run(prepare, checkout, env=env, pass_fds=descriptors)
         # Local gate evidence binds the immutable image ID. Avoid timestamped
         # attestation indexes replacing that ID when all executable layers match.
         run([*command, 'build', '--pull'], checkout,
-            env={**env, 'BUILDX_NO_DEFAULT_ATTESTATIONS': '1'})
+            env={**env, 'BUILDX_NO_DEFAULT_ATTESTATIONS': '1'}, pass_fds=descriptors)
         setup = configuration(root).get('setup', [])
         if setup:
-            run(setup, checkout, env=env)
+            run(setup, checkout, env=env, pass_fds=descriptors)
         if not args.build_only:
-            run([*command, 'up', '--detach', '--no-build', '--wait', '--wait-timeout', '120'], checkout, env=env)
+            run([*command, 'up', '--detach', '--no-build', '--wait', '--wait-timeout', '120'], checkout, env=env, pass_fds=descriptors)
             if offer_tools:
                 # Validate the exact mounted configuration without advertising a route.
-                run([*command, 'run', '--rm', '--no-deps', '-e', 'FIGHT_LOCAL_INGRESS=0', 'https', '-t'], checkout, env=env)
+                run([*command, 'run', '--rm', '--no-deps', '-e', 'FIGHT_LOCAL_INGRESS=0', 'https', '-t'], checkout, env=env, pass_fds=descriptors)
                 existing = container_inventory(safe)
                 browser_tools.stop_gateway(existing, checkout, project, 'fight-https-preview')
                 browser_tools.stop_gateway(existing, checkout, project, 'fight-preview-relay')
-                run([*command, 'up', '--detach', '--no-build', '--no-deps', '--force-recreate', 'https'], checkout, env=env)
+                run([*command, 'up', '--detach', '--no-build', '--no-deps', '--force-recreate', 'https'], checkout, env=env, pass_fds=descriptors)
                 browser_tools.verify(checkout, hosts)
             else:
                 browser_tools.stop_gateway(container_inventory(safe), checkout, project, 'https')
                 if registered is not None:
                     from .ingress_client import preview
-                    preview(provider, safe, checkout)
+                    preview(provider, safe, checkout, pass_fds=descriptors)
             print('Compose ready: ' + project + '; inspect published ports with ./bin/runtime docker compose ps', flush=True)
     else:
-        return subprocess.run([*command, *argv[1:]], cwd=checkout, env=env).returncode
+        return subprocess.run([*command, *argv[1:]], cwd=checkout, env=env, pass_fds=descriptors).returncode
     return 0
 
 

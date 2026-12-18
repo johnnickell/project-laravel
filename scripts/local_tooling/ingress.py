@@ -4,7 +4,9 @@ from pathlib import Path
 import subprocess
 import sys
 
+from .managed_runtime import admit, bind
 from .preparation import resolve
+from .runtime import container_inventory, selected
 from .resources import Hold, require
 
 
@@ -24,11 +26,9 @@ def main():
     root = Path.cwd().resolve()
     canonical = resolve(root)[0]
     selector = args.worktree or (str(root) if args.action != 'herd-config' and root != canonical else None)
-    safe, checkout, _, _ = resolve(root, selector)
+    selection = selected(root, selector, main=True)
+    safe, checkout, project, _, _ = selection
     if args.action == 'preview':
-        from .runtime import container_inventory, selected
-
-        project = selected(root, str(checkout))[2]
         require(not any(container['State']['Running']
                         and (container['Config'].get('Labels') or {}).get('com.docker.compose.project') == project
                         and (container['Config'].get('Labels') or {}).get('com.docker.compose.service') == 'https'
@@ -44,7 +44,12 @@ def main():
     if args.certificate_action:
         require(args.action == 'certificate', 'Certificate action belongs to the certificate command')
         command += ['--certificate-action', args.certificate_action]
-    return subprocess.run(command, cwd=supplier).returncode
+    managed = admit(root, selection, selector, ingress=True)
+    if managed:
+        managed.supplier(supplier)
+        if args.action == 'preview' or (args.action == 'certificate' and args.certificate_action not in (None, 'status')):
+            bind(managed, selection)
+    return subprocess.run(command, cwd=supplier, pass_fds=managed.descriptors if managed else ()).returncode
 
 
 if __name__ == '__main__':

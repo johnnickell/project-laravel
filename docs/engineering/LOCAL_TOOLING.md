@@ -496,6 +496,29 @@ the gate rather than reusing partial work. If that pair is missing, restore it w
 kit; do not delete the build state or retry those effects through the default wrapper. A cache hit runs fresh
 planning and reuses only a qualifying application receipt from the same tooling identity.
 
+For the local runtime pilot, use a fresh disposable registration with no existing Docker resources:
+
+```sh
+FIGHT_MANAGED_RUNTIME=1 ./bin/runtime inspect --worktree "$PWD"
+./bin/up --worktree "$PWD"
+./bin/exec php --version
+./bin/down --worktree "$PWD"
+```
+
+Run these from that registration. `inspect` can write the Compose override and locator. Before that or any
+startup effect, Laravel checks the exact Git registration against API 1 `runtime,runtime-workflow` and saves
+the provider, CLI, branch and revision in the locator. It uses the provider for native `inspect` inventory.
+For ingress, it also checks `ingress,ingress-workflow` and the exact canonical supplier checkout. The supplier
+still owns certificates and routes; Laravel keeps its existing Compose, readiness and browser-tool checks.
+The pilot still uses Python for Laravel policy. It does not change the normal flags or the application PHP.
+
+After the initial pin these commands automatically use the recorded pair, even without the flag and without
+an active default. Run retries against the original branch, revision and checkout. Restore the recorded pair
+with the supplier's verified kit if it is unavailable. Do not edit the locator, change branches or revisions,
+or mix old wrapper code with the pilot on that registration. Unknown runtime state or a changed locator holds
+writes. Ordinary `down` can stop the selected stack and keeps named data; managed `down --retire` and
+`runtime finish` are not enabled. Use the original legacy commands only on unpinned checkouts.
+
 The default commands and hosted build still use the prerequisites at the top of this page. Remove the pilot
 switches and obsolete Python paths only after their replacements and the hosted install are qualified. Do not switch guarded finish until the shared guard can protect the exact final locator without
 holding unrelated sibling readers. CI needs the supplier's runner-accessible immutable archives and verified

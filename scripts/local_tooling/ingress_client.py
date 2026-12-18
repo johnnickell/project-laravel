@@ -28,23 +28,20 @@ def supplier():
     return root
 
 
-def ensure(root, checkout, task=None):
-    provider = supplier()
-    if provider is None:
-        return None, None
+def ensure(provider, root, checkout, task=None, *, pass_fds=()):
     args = [provider / 'bin/local-domain', 'ensure', '--project-root', root]
     if checkout != root:
         args += ['--worktree', checkout]
     if task:
         args += ['--task', task]
-    result = subprocess.run([str(v) for v in args], capture_output=True, text=True)
+    result = subprocess.run([str(v) for v in args], capture_output=True, text=True, pass_fds=pass_fds)
     if result.returncode:
         raise ValueError(result.stderr.strip() or 'Local host registration failed')
-    return provider, json.loads(result.stdout)
+    return json.loads(result.stdout)
 
 
-def preview(provider, root, checkout):
+def preview(provider, root, checkout, *, pass_fds=()):
     args = [provider / 'bin/ingress', 'preview', '--consumer-root', root]
     if checkout != root:
         args += ['--worktree', checkout]
-    subprocess.run([str(v) for v in args], check=True)
+    subprocess.run([str(v) for v in args], check=True, pass_fds=pass_fds)

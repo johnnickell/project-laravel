@@ -70,12 +70,20 @@ def locator_record(state, safe, checkout, project, *, retiring=False):
     require(isinstance(entry, dict) and entry.get('path') == str(checkout) and entry.get('project') == project
             and isinstance(entry.get('branch'), str)
             and entry.get('runtime', str(safe / 'var/worktrees' / project)) == str(state), 'Locator identity mismatch')
-    fields = entry.keys() - {'retirement_oid'}
+    fields = entry.keys() - {'retirement_oid', 'managed_runtime'}
+    if 'managed_runtime' in entry:
+        from .managed_runtime import valid_tooling
+
+        managed = entry['managed_runtime']
+        require(isinstance(managed, dict) and managed.keys() == {'tooling', 'revision'}
+                and valid_tooling(managed['tooling']) and valid_oid(managed['revision']),
+                'Invalid managed runtime identity; retain the locator')
     core = {'path', 'branch', 'project'}
     pinned = core | {'runtime', 'main', 'identity'}
     legacy = state == safe / 'var/worktrees' / project
     require(fields in (core | {'runtime'}, pinned) or (legacy and fields == core),
             'Unknown or partial locator fields; retain locator and runtime')
+    require('managed_runtime' not in entry or fields == pinned, 'Managed runtime locator lacks a directory identity')
     if fields == pinned:
         owner = entry['identity']
         require(entry['main'] == str(safe) and isinstance(owner, list) and len(owner) == 2
@@ -97,7 +105,7 @@ def locator_entry(state, safe, checkout, project, *, retiring=False, retirement_
     return {key: entry[key] for key in ('path', 'branch')}
 
 
-def pin_locator(state, safe, checkout, entry, project, *, retirement_oid=None):
+def pin_locator(state, safe, checkout, entry, project, *, retirement_oid=None, managed_runtime=None):
     require(runtime_paths(safe, checkout, project)[0] == state, 'Unexpected runtime path; retain locator and runtime')
     current = locator_record(state, safe, checkout, project)
     record = {**entry, 'project': project, 'runtime': str(state)}
@@ -118,6 +126,21 @@ def pin_locator(state, safe, checkout, entry, project, *, retirement_oid=None):
                 'Runtime directory changed before pinning; retain locator and runtime')
     elif current is not None and 'identity' in current:
         record.update(main=current['main'], identity=current['identity'])
+    previous_managed = current.get('managed_runtime') if current is not None else None
+    if previous_managed is not None:
+        require(managed_runtime in (None, previous_managed) and current['branch'] == entry['branch']
+                and text(['git', 'rev-parse', 'HEAD'], checkout) == previous_managed['revision'],
+                'Managed runtime pin changed; retain locator and runtime')
+        managed_runtime = previous_managed
+    if managed_runtime is not None:
+        require(resolve(safe, str(checkout)) == (safe, checkout, safe.name if checkout == safe else project, entry)
+                and text(['git', 'rev-parse', 'HEAD'], checkout) == managed_runtime['revision'],
+                'Managed runtime requires its exact live Git registration and revision')
+        record['managed_runtime'] = managed_runtime
+        if 'identity' not in record:
+            state.mkdir(parents=True, exist_ok=True, mode=0o700)
+            canonical_directory(state)
+            record.update(main=str(safe), identity=state_identity(state))
     previous_oid = current.get('retirement_oid') if current is not None else None
     if previous_oid is not None:
         # An ordinary runtime write (including the down hook) must not erase the pin.
