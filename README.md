@@ -6,8 +6,8 @@ a release, Packagist publication, template enablement, or create-project distrib
 ## Local development
 
 Prerequisites: Git, a [verified Agent OS tooling installation](docs/engineering/LOCAL_TOOLING.md#shared-php-rollout-boundary),
-and Docker with Compose and host Python 3 for build and runtime. Planning and archive commands need only Git
-and the managed tooling. The current gate prepares its own PHP 8.5/Node build images and installs the
+and Docker with Compose. The build and remaining legacy runtime paths also need host Python 3.
+Planning and archive commands need only Git and the managed tooling. The current gate prepares its own PHP 8.5/Node build images and installs the
 committed Composer/npm locks; system PHP and Node are not required. Image-building commands explicitly pull base images and require registry access even
 with a warm cache; a failed pull stops the command.
 

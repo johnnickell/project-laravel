@@ -1,7 +1,7 @@
 # Local Docker, worktrees and build evidence
 
-Use Git and the [verified Agent OS launcher](#shared-php-rollout-boundary) for planning and archive work.
-Build and runtime also require Python 3, Docker with native Compose v2 `!override` support, and normal
+Use Git and the [verified Agent OS launcher](#shared-php-rollout-boundary) for planning, archive and runtime selection.
+The build and remaining legacy runtime paths require Python 3, Docker with native Compose v2 `!override` support, and normal
 dependency access. Worktrunk is needed only for guarded source removal and must support
 `remove --foreground --format=json --yes`.
 
@@ -505,24 +505,29 @@ different pair. A recognizable success pointer still falls back to a full gate w
 longer qualifies. A cache hit runs planning freshly and reuses only a qualifying application receipt from the
 same tooling identity.
 
-For the local runtime pilot, use a fresh disposable registration with no existing Docker resources:
+`./bin/runtime image-name ROLE` and `./bin/runtime docker ps` use the managed host CLI without Python.
+They check the exact selection and do not create a locator. For a fresh isolated registration with no Docker
+resources, stock `inspect` and `exec` also work without Python:
 
 ```sh
-FIGHT_MANAGED_RUNTIME=1 ./bin/runtime inspect --worktree "$PWD"
+./bin/runtime inspect --worktree "$PWD"
 ./bin/up --worktree "$PWD"
 ./bin/exec php --version
 ./bin/down --worktree "$PWD"
 ```
 
-Run these from that registration. `inspect` can write the Compose override and locator. Before that or any
-startup effect, Laravel checks the exact Git registration against API 1 `runtime,runtime-workflow` and saves
-the provider, CLI, branch and revision in the locator. It uses the provider for native `inspect` inventory.
-For ingress, it also checks `ingress,ingress-workflow` and the exact canonical supplier checkout. The supplier
-still owns certificates and routes; Laravel keeps its existing Compose, readiness and browser-tool checks.
-The pilot still uses Python for Laravel policy. It does not change the normal flags or the application PHP.
+Run these from that registration. `inspect` and `exec` can write Compose configuration. Before doing so,
+Laravel checks API 1 `runtime,runtime-workflow`, verifies the Git registration, and records the provider,
+CLI, branch and revision in the original locator format. The shared provider reads the native Docker inventory.
+A missing active default only allows resuming a verified pin or using an explicitly selected installed pair.
+Use a fresh disposable checkout for a new pin; an existing legacy stack with owned resources is not imported.
+An unpinned main checkout and existing unpinned isolated stacks with data retain their Python write path.
+`up`, `down`, `finish`, generic Docker forwarding (including `docker run` and `docker compose`), and ingress
+still use Python in this slice. For managed ingress, Laravel also checks `ingress,ingress-workflow` and the exact
+canonical supplier checkout. The supplier still owns certificates and routes; Laravel keeps the Compose,
+readiness and browser-tool checks. Application PHP remains in the container.
 
-After the initial pin these commands automatically use the recorded pair, even without the flag and without
-an active default. Run retries against the original branch, revision and checkout. Restore the recorded pair
+After the initial pin, these commands automatically use the recorded pair even without an active default. Run retries against the original branch, revision and checkout. Restore the recorded pair
 with the supplier's verified kit if it is unavailable. Do not edit the locator, change branches or revisions,
 or mix old wrapper code with the pilot on that registration. Unknown runtime state or a changed locator holds
 writes. Ordinary `down` keeps named data. With explicit retirement authority, managed `down --retire` removes
