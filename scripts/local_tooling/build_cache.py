@@ -11,11 +11,13 @@ import sys
 import time
 
 from .preparation import canonical_directory, pin_locator, runtime_paths, sibling_root
-from .resources import Hold, regular_file, require, run, write_private
+from .resources import Hold, regular_file, require, run, text, write_private
 from .runtime import configuration, selected
 
 
 SCHEMA = 9
+MANAGED_CAPABILITIES = 'planning,build,build-workflow'
+TOOLING_DIGESTS = ('pair', 'provider_sha256', 'cli_archive_sha256', 'cli_sha256')
 VITE_DOTENV = ('.env', '.env.local', '.env.production', '.env.production.local')
 COMPOSER_HOME = Path('var/cache/composer')
 # Check the font and Laravel working inputs, plus host analysis/coverage scratch separately.
@@ -244,6 +246,65 @@ def artifacts(root, config):
     return {value: tree(root / value) for value in config.get('outputs', [])}
 
 
+def build_pointer(cache):
+    if cache.is_file():
+        try:
+            pointer = json.loads(cache.read_text())
+            return pointer if isinstance(pointer, dict) else {}
+        except (OSError, ValueError):
+            pass  # A broken success pointer is not reusable evidence.
+    return {}
+
+
+def original_receipt(pointer, evidence_root, evidence_dir):
+    receipt = evidence_root / pointer['receipt']
+    require(receipt.parent.parent == evidence_dir and receipt.name == 'receipt.json'
+            and receipt.resolve() == receipt and regular_file(receipt), 'Invalid receipt path')
+    return receipt
+
+
+def managed_tooling(root, pointer, evidence_root, evidence_dir, subject):
+    pending = pointer.get('managed_pending')
+    if 'managed_pending' in pointer:
+        require(isinstance(pending, dict) and pointer.get('schema') == SCHEMA,
+                'Unknown managed build recovery record; retain the build evidence')
+        require(pointer.get('subject') == subject, 'Interrupted managed build identity changed; retain the build evidence')
+        original = json.loads(original_receipt(pointer, evidence_root, evidence_dir).read_text())
+        require(original.get('tooling') == pending and original.get('subject') == subject,
+                'Interrupted managed build receipt changed; retain the build evidence')
+        require(os.environ.get('FIGHT_MANAGED_BUILD') == '1',
+                'Resume the interrupted build with FIGHT_MANAGED_BUILD=1 and its original tooling pair')
+    elif os.environ.get('FIGHT_MANAGED_BUILD') != '1':
+        return None, None
+
+    launcher = Path(os.environ.get('FIGHT_TOOLING_LAUNCHER') or Path.home() / '.fight-php-tooling/fight-tooling')
+    require(launcher.is_absolute() and launcher.is_file() and os.access(launcher, os.X_OK),
+            'Managed build needs the installed Agent OS fight-tooling launcher; use the verified supplier kit')
+    requested = os.environ.get('FIGHT_TOOLING_PAIR') or None
+    if pending is not None:
+        require(requested in (None, pending.get('pair')), 'An interrupted build needs its exact recorded tooling pair')
+        requested = pending.get('pair')
+        require(isinstance(requested, str) and re.fullmatch('[a-f0-9]{64}', requested),
+                'Interrupted build pair is invalid; retain the build evidence')
+    result = subprocess.run([str(launcher), 'discover', requested or 'active', '1', MANAGED_CAPABILITIES],
+                            cwd=root, stdout=subprocess.PIPE, check=True)
+    advertised = json.loads(result.stdout)
+    fields = (*TOOLING_DIGESTS, 'api', 'platform', 'php')
+    tooling = {key: advertised[key] for key in fields}
+    require(all(isinstance(tooling[key], str) and re.fullmatch('[a-f0-9]{64}', tooling[key])
+                for key in TOOLING_DIGESTS) and tooling['api'] == 1 and requested in (None, tooling['pair']),
+            'Invalid managed tooling identity; restore a verified API 1 pair')
+    require(pending is None or pending == tooling, 'Recorded provider or CLI identity changed; restore the original pair')
+    return launcher, tooling
+
+
+def managed_phase(root, env, launcher, lock, name, log, command):
+    status = subprocess.run([str(launcher), 'run', env['FIGHT_TOOLING_PAIR'], '1', MANAGED_CAPABILITIES,
+                             str(root / 'scripts/build-phase.php'), name, str(log), *command],
+                            cwd=root, env=env, pass_fds=(lock.fileno(),)).returncode
+    return status if status >= 0 else 128 - status
+
+
 def main(root):
     config = configuration(root)
     require(all(arg in ['--force', *config.get('build_options', [])] for arg in sys.argv[1:]),
@@ -267,11 +328,21 @@ def main(root):
     with lock_path.open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         force = '--force' in sys.argv[1:]
-        if force:
+        pointer = build_pointer(cache)
+        subject = None
+        if os.environ.get('FIGHT_MANAGED_BUILD') == '1' or 'managed_pending' in pointer:
+            subject = {'checkout': str(checkout), 'project': project, 'branch': entry['branch'],
+                       'revision': text(['git', 'rev-parse', 'HEAD'], checkout)}
+        launcher, tooling = managed_tooling(root, pointer, evidence_root, evidence_dir, subject)
+        phase_env = {**os.environ, 'FIGHT_GATE_PRODUCTION': str(production)}
+        if tooling is not None:
+            phase_env.update(FIGHT_MANAGED_PLANNING='1', FIGHT_TOOLING_LAUNCHER=str(launcher),
+                             FIGHT_TOOLING_PAIR=tooling['pair'])
+        if force and 'managed_pending' not in pointer:
             cache.unlink(missing_ok=True)
         # Planning failures preserve the old application success but fail this invocation.
         planning = tree(root / 'planning')
-        run([root / 'bin/planning-check'], root)
+        run([root / 'bin/planning-check'], root, env=phase_env if tooling is not None else None)
         require(planning == tree(root / 'planning'), 'Planning changed during validation')
         source_digest = inputs = None
         try:
@@ -282,11 +353,10 @@ def main(root):
         reason = 'Explicit --force' if force else 'No qualifying successful receipt'
         if cache.is_file() and not force and inputs is not None:
             try:
-                pointer = json.loads(cache.read_text())
-                receipt = evidence_root / pointer['receipt']
-                require(receipt.parent.parent == evidence_dir and receipt.name == 'receipt.json'
-                        and receipt.resolve() == receipt and regular_file(receipt), 'Invalid receipt path')
+                require('managed_pending' not in pointer, 'Interrupted managed build; running again on the recorded pair')
+                receipt = original_receipt(pointer, evidence_root, evidence_dir)
                 evidence = json.loads(receipt.read_text())
+                require(evidence.get('tooling') == tooling, 'Build tooling changed')
                 require(pointer['schema'] == SCHEMA and evidence['schema'] == SCHEMA
                         and evidence['exit'] == 0 and evidence['verification_exit'] == 0
                         and evidence['cacheable'] is True, 'Invalid original receipt')
@@ -302,13 +372,35 @@ def main(root):
                 return 0
             except (Hold, OSError, ValueError, KeyError, TypeError) as error:
                 reason = str(error)
-        cache.unlink(missing_ok=True)
+        if tooling is None:
+            cache.unlink(missing_ok=True)
         print('Build cache miss: ' + reason, flush=True)
+        run_dir = evidence_dir / (time.strftime('%Y%m%dT%H%M%SZ', time.gmtime()) + '-' + str(os.getpid()))
+        receipt_path = run_dir / 'receipt.json'
+        receipt_relative = str(receipt_path.relative_to(evidence_root))
+        receipt = {'schema': SCHEMA, 'command': config['gate'], 'started': time.time(), 'exit': None, 'cache_miss': reason}
+        if tooling is not None:
+            # Save exact identity before touching dependencies or Docker. A killed process cannot advance it to success.
+            run_dir.mkdir(parents=True, exist_ok=False, mode=0o700)
+            receipt.update(tooling=tooling, subject=subject)
+            write_private(receipt_path, json.dumps(receipt, indent=2) + '\n')
+            write_private(cache, json.dumps({'schema': SCHEMA, 'receipt': receipt_relative,
+                                             'managed_pending': tooling, 'subject': subject}) + '\n')
         # Dependency resolution belongs only to a miss. Capture its resulting
         # inputs before running the gate so later builds can reuse that result.
         prepare = config.get('build_prepare', [])
         if prepare:
-            run(prepare, root)
+            if tooling is None:
+                run(prepare, root)
+            else:
+                status = managed_phase(root, phase_env, launcher, lock, 'Build preparation',
+                                       run_dir / 'prepare.log', prepare)
+                if status:
+                    receipt.update(prepare_exit=status, verification_exit=1, finished=time.time(), cacheable=False)
+                    write_private(receipt_path, json.dumps(receipt, indent=2) + '\n')
+                    print('Build preparation failed (exit ' + str(status) + '). Build receipt: ' + str(receipt_path),
+                          file=sys.stderr, flush=True)
+                    return 1
             try:
                 inputs = build_inputs(root, config, source_digest) if source_digest is not None else None
             except (Hold, OSError, ValueError, KeyError) as error:
@@ -320,20 +412,21 @@ def main(root):
                 working_before = working_caches(root)
             except (Hold, OSError):
                 pass  # Still verify the stable inputs after the gate.
-        run_dir = evidence_dir / (time.strftime('%Y%m%dT%H%M%SZ', time.gmtime()) + '-' + str(os.getpid()))
-        run_dir.mkdir(parents=True, exist_ok=False, mode=0o700)
-        started = time.time()
-        receipt = {'schema': SCHEMA, 'command': config['gate'], 'started': started, 'exit': None, 'cache_miss': reason}
-        write_private(run_dir / 'receipt.json', json.dumps(receipt, indent=2) + '\n')
-        with (run_dir / 'build.log').open('w') as log:
-            process = subprocess.Popen(config['gate'], cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                       env={**os.environ, 'FIGHT_GATE_PRODUCTION': str(production)})
-            for line in iter(process.stdout.readline, b''):
-                sys.stdout.buffer.write(line)
-                sys.stdout.buffer.flush()
-                log.write(line.decode(errors='replace'))
-                log.flush()
-            status = process.wait()
+        if tooling is None:
+            run_dir.mkdir(parents=True, exist_ok=False, mode=0o700)
+            write_private(receipt_path, json.dumps(receipt, indent=2) + '\n')
+            with (run_dir / 'build.log').open('w') as log:
+                process = subprocess.Popen(config['gate'], cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                           env=phase_env)
+                for line in iter(process.stdout.readline, b''):
+                    sys.stdout.buffer.write(line)
+                    sys.stdout.buffer.flush()
+                    log.write(line.decode(errors='replace'))
+                    log.flush()
+                status = process.wait()
+        else:
+            status = managed_phase(root, phase_env, launcher, lock, 'Laravel application gate', run_dir / 'build.log',
+                                   config['gate'])
         receipt.update(exit=status, finished=time.time())
         cacheable = False
         if status == 0:
@@ -364,17 +457,19 @@ def main(root):
                 status = 1
         receipt['verification_exit'] = status
         receipt['cacheable'] = cacheable
-        write_private(run_dir / 'receipt.json', json.dumps(receipt, indent=2) + '\n')
+        write_private(receipt_path, json.dumps(receipt, indent=2) + '\n')
         if cacheable:
-            write_private(cache, json.dumps({'schema': SCHEMA, 'receipt': str((run_dir / 'receipt.json').relative_to(evidence_root)),
-                                            'receipt_sha256': tree(run_dir / 'receipt.json')}) + '\n')
-        print('Build receipt: ' + str(run_dir / 'receipt.json'), flush=True)
+            write_private(cache, json.dumps({'schema': SCHEMA, 'receipt': receipt_relative,
+                                            'receipt_sha256': tree(receipt_path)}) + '\n')
+        elif tooling is not None and status == 0:
+            cache.unlink()
+        print('Build receipt: ' + str(receipt_path), flush=True)
         return status
 
 
 if __name__ == '__main__':
     try:
         sys.exit(main(Path.cwd().resolve()))
-    except (Hold, OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+    except (Hold, OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as error:
         print('Build incomplete: ' + str(error), file=sys.stderr)
         sys.exit(1)

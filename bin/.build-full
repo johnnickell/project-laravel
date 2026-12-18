@@ -7,8 +7,10 @@ build_image=$("$root/bin/runtime" image-name build)
 cd "$root"
 export APP_NAME='Fight Laravel Starter'
 
-# Planning remains at the host boundary so git ignore checks work in ordinary and linked worktrees.
-./bin/planning-check
+# The managed build has already validated planning under its lock and selected pair.
+if [ "${FIGHT_MANAGED_BUILD:-}" != 1 ]; then
+    ./bin/planning-check
+fi
 
 mkdir -p \
     var/cache/composer \

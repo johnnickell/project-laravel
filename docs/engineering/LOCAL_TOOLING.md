@@ -484,9 +484,20 @@ from `fight-tooling discover`. Set `FIGHT_TOOLING_LAUNCHER` only if the approved
 different private store. Missing or invalid tooling stops the pilot command without trying Python. Review a
 preview before any authorized `--apply`; pilot applies belong in disposable copies.
 
+For the local build pilot, run `FIGHT_MANAGED_BUILD=1 ./bin/build` from the selected checkout. It uses managed
+planning and the shared phase runner (API 1, `planning`, `build`, `build-workflow`). Laravel still owns the
+cache checks, Compose selection, dependency preparation and application gate. This pilot still needs Python
+for the Laravel cache and runtime adapters and Docker for application PHP. The default hosted path is unchanged.
+
+On a miss, the build records its checkout, branch, revision, Compose project and exact tooling pair in the
+build state before dependency or Docker effects. If the build fails or is interrupted, rerun it from the same
+checkout with `FIGHT_MANAGED_BUILD=1`. It uses the saved pair without reading the active default and repeats
+the gate rather than reusing partial work. If that pair is missing, restore it with the supplier's verified
+kit; do not delete the build state or retry those effects through the default wrapper. A cache hit runs fresh
+planning and reuses only a qualifying application receipt from the same tooling identity.
+
 The default commands and hosted build still use the prerequisites at the top of this page. Remove the pilot
-switch and the Python planning implementations together once the hosted install and planning parity are
-qualified. Do not switch guarded finish until the shared guard can protect the exact final locator without
+switches and obsolete Python paths only after their replacements and the hosted install are qualified. Do not switch guarded finish until the shared guard can protect the exact final locator without
 holding unrelated sibling readers. CI needs the supplier's runner-accessible immutable archives and verified
 identities. No system PHP or Python fallback can prove the shared setup.
 
