@@ -64,7 +64,14 @@ def valid_oid(value):
 
 def locator_record(state, safe, checkout, project, *, retiring=False):
     locator = retiring_locator(state) if retiring else state / 'locator.json'
-    if not regular_file(locator):
+    if retiring:
+        # Admit the physical file to the managed mount guard even if a peer
+        # has made a hard-link alias. Unlink still requires a single link.
+        try:
+            require(stat.S_ISREG(locator.lstat().st_mode), 'Final locator must be a regular file')
+        except FileNotFoundError:
+            return None
+    elif not regular_file(locator):
         return None
     entry = json.loads(locator.read_text(), object_pairs_hook=unique_fields)
     require(isinstance(entry, dict) and entry.get('path') == str(checkout) and entry.get('project') == project

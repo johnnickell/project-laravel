@@ -6,4 +6,4 @@ set -eu
     cd client
     node prepare-font-cache.mjs
 '
-docker build --pull --provenance=false --file etc/docker/fpm/Dockerfile --tag "$(./bin/runtime image-name runtime)" .
+docker build --pull --provenance=false --label "io.fight.checkout=$(pwd -P)" --file etc/docker/fpm/Dockerfile --tag "$(./bin/runtime image-name runtime)" .

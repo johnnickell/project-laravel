@@ -4,10 +4,11 @@ from pathlib import Path
 import shutil
 import subprocess
 
-from .preparation import locator_entry, pin_locator, resolve, retiring_locator, runtime_paths
+from .managed_runtime import admit, bind
+from .preparation import locator_entry, locator_record, pin_locator, resolve, retiring_locator, runtime_paths
 from .source import consumers, protections
-from .resources import native_ids, query, registrations, require, run, text
-from .runtime import down
+from .resources import native_ids, query, registrations, regular_file, require, run, text
+from .runtime import down, image_tags, selected
 
 
 DOWN_HOOK = '{{ primary_worktree_path }}/bin/down --worktree {{ worktree_path }}'
@@ -46,11 +47,16 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
     paths = (state, scratch)
     final_locator = retiring_locator(state)
     retiring = final_locator.exists()
+    managed = None
 
     def verify_runtime(*, final=False, pinned=True):
         require(runtime_paths(safe, checkout, project) == paths, 'Runtime path changed before removal')
         revision = expected_oid if pinned and not runtime_free_fixture else None
         locator = locator_entry(state, safe, checkout, project, retiring=final, retirement_oid=revision)
+        if managed:
+            record = locator_record(state, safe, checkout, project, retiring=final)
+            require(record and record.get('managed_runtime') == managed.record,
+                    'Managed retirement identity changed; retain the locator')
         if final:
             require(resolve(safe, str(checkout), removed=True) == (safe, checkout, project, entry)
                     and locator == entry, 'Retirement locator changed before removal')
@@ -147,6 +153,18 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
         return 0
     require(not Path.cwd().resolve().is_relative_to(checkout),
             'Main/current checkout is never disposable; runtime qualification completed')
+    if not runtime_free_fixture:
+        selection = selected(safe, str(checkout), removed=True)
+        managed = admit(safe, selection, recovery=True)
+        if managed:
+            if present:
+                bind(managed, selection)
+            managed.require_mount_guard()
+    check_consumers = managed.consumers if managed else consumers
+
+    def verify_docker_absent():
+        require(not any(native_ids(safe, kind, project) for kind in ('containers', 'networks', 'volumes'))
+                and not image_tags(safe, project), 'Selected Docker resources reappeared; retain recovery state')
 
     def complete(branch_outcome='already_absent'):
         def postconditions():
@@ -169,7 +187,7 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
                 if not path.exists():
                     continue
                 protections(path, safe)
-                consumers((path,), safe)
+                check_consumers((path,), safe)
                 postconditions()
                 verify_runtime()
                 if path == scratch:
@@ -192,14 +210,28 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
             protections(final_locator, safe)
             if state.exists():
                 protections(state, safe)
-            consumers((state,), safe, locator=final_locator)
-            postconditions()
-            verify_runtime(final=True)
-            if state.exists():
+                check_consumers((state,), safe, locator=final_locator)
+                postconditions()
+                verify_runtime(final=True)
                 state.rmdir()
+            elif not managed:
+                check_consumers((), safe, locator=final_locator)
+                postconditions()
+                verify_runtime(final=True)
             if delivery is None:
                 fixture_proof()
             verify_runtime(final=True)
+            if managed:
+                # The runtime directory is gone. Qualify the surviving file itself,
+                # not the shared parent containing unrelated runtime slots.
+                identity = final_locator.lstat()
+                check_consumers((), safe, locator=final_locator)
+                postconditions()
+                verify_docker_absent()
+                verify_runtime(final=True)
+                current = final_locator.lstat()
+                require((identity.st_dev, identity.st_ino) == (current.st_dev, current.st_ino)
+                        and regular_file(final_locator), 'Final locator changed; retain it')
             final_locator.unlink()
         require(not any(path and (path.exists() or path.is_symlink()) for path in (*paths, final_locator)),
                 'Generated runtime remains')
@@ -251,7 +283,6 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
     for path in filter(None, paths):
         if path.exists():
             protections(path, safe)
-    consumers((checkout, *paths), safe)
     source_state()
     target = str(checkout) if present else branch
     require(target, 'No exact native removal target')
@@ -259,8 +290,14 @@ def remove(root, selector, expected_oid, delivery=None, *, runtime_free_fixture=
         verify_runtime(pinned=False)
         pin_locator(state, safe, checkout, entry, project, retirement_oid=expected_oid)
     verify_runtime()
+    check_consumers((checkout, *paths), safe)
+    if managed:
+        verify_docker_absent()
+    source_state()
+    verify_runtime()
     result = subprocess.run(['wt', 'remove', '--foreground', '--format=json', '--yes', '--', target],
-                            cwd=safe, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True, timeout=120)
+                            cwd=safe, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True, timeout=120,
+                            pass_fds=managed.descriptors if managed else ())
     require(result.returncode == 0, 'Worktrunk removal failed; inspect partial effects without force')
     # Exit zero alone includes declined/raced/failed native ref effects. Admit
     # only the exact foreground result and separately prove live postconditions.

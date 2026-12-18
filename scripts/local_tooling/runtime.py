@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 from .managed_runtime import admit, bind, recheck
-from .preparation import git_path, locator_entry, pin_locator, resolve, retiring_locator, runtime_paths
+from .preparation import git_path, locator_entry, locator_record, pin_locator, resolve, retiring_locator, runtime_paths
 from .resources import Hold, native_ids, query, require, run, text, write_private
 
 
@@ -68,6 +68,7 @@ def compose(root, selection, managed):
         settings = {'labels': {'io.fight.checkout': str(checkout)}}
         if value.get('build'):
             settings['image'] = project + '-' + name
+            settings['build'] = {'labels': {'io.fight.checkout': str(checkout)}}
         if isolated and value.get('ports'):
             settings['ports'] = '!override ' + json.dumps([
                 {'target': port['target'], 'published': '0', 'host_ip': '127.0.0.1',
@@ -121,7 +122,7 @@ def container_inventory(root):
     raise Hold('Docker container inventory changed repeatedly; retry after concurrent jobs finish')
 
 
-def guard(root, checkout, project):
+def guard(root, checkout, project, *, retire_data=False):
     containers = container_inventory(root)
     owned = set()
     for container in containers:
@@ -132,9 +133,11 @@ def guard(root, checkout, project):
         require(all(Path(m['Source']).resolve() == checkout for m in container['Mounts']
                     if m['Type'] == 'bind' and m['Destination'] == '/app'), 'Project container mounts another checkout')
         owned.add(container['Id'])
+    qualified = {'containers': owned}
     marker = project + '_' + POSTGRES_DATA_GUARD
     for kind in ('volumes', 'networks'):
         resources = native_ids(root, kind, project)
+        qualified[kind] = set(resources)
         if kind == 'volumes' and marker not in resources:
             require(marker not in text(['docker', 'volume', 'ls', '-q', '--filter', 'name=^' + marker + '$'],
                                        root).splitlines(), 'Foreign PostgreSQL data guard; retain it')
@@ -150,12 +153,16 @@ def guard(root, checkout, project):
                 require(labels.get('io.fight.checkout') == str(checkout),
                         'Unknown/foreign project ' + kind + '; retain it')
             if kind == 'volumes':
+                if retire_data:
+                    require(value.get('Driver') == 'local' and not value.get('Options'),
+                            'Custom or unknown volume device; retain project storage')
                 require(not any(c['Id'] not in owned and any(m.get('Name') == value['Name']
                         for m in c['Mounts']) for c in containers), 'Volume has a foreign/stopped consumer')
             else:
                 require(not any(c['Id'] not in owned and any(n.get('NetworkID') == value['Id']
                         for n in c['NetworkSettings']['Networks'].values()) for c in containers),
                         'Network has a foreign/stopped consumer')
+    return qualified
 
 
 def image_tags(root, project):
@@ -166,8 +173,7 @@ def image_tags(root, project):
 def down(root, selector=None, retire=False, *, before_effect=None):
     selection = selected(root, selector, main=True, removed=True)
     safe, checkout, project, entry, isolated = selection
-    managed = admit(root, selection, selector, retirement=retire)
-    require(not retire or isolated, 'Only an explicitly selected worktree can be retired')
+    require(not retire or (isolated and selector), 'Only an explicitly selected worktree can be retired')
     state, _ = runtime_paths(safe, checkout, project)
     guard(safe, checkout, project)
     # A source-free model uses native project labels for orphan discovery. No secrets or live source needed.
@@ -179,11 +185,21 @@ def down(root, selector=None, retire=False, *, before_effect=None):
     require(entry is not None, 'Native runtime remains without an exact locator; retain it')
     require(not retiring_locator(state).exists() or not isolated,
             'Native runtime reappeared after final retirement began; inspect it')
-    def effect(argv, cwd=safe, **kwargs):
-        if managed:
-            recheck(managed, selection)
+    managed = admit(root, selection, selector, recovery=True)
+    managed_retire = managed is not None and retire
+    require(not managed or checkout.is_dir(), 'Native runtime remains after source removal; preserve recovery state')
+
+    def effect(argv, cwd=safe, *, resources=None, verify=None, **kwargs):
         if before_effect:
             before_effect()
+        if managed:
+            recheck(managed, selection)
+            qualified = guard(safe, checkout, project, retire_data=managed_retire)
+            if resources:
+                kind, ids = resources
+                require(set(ids) <= qualified[kind], 'Docker effect target changed; retain remaining resources')
+        if verify:
+            verify()
         run(argv, cwd, pass_fds=managed.descriptors if managed else (), **kwargs)
 
     if managed:
@@ -195,23 +211,26 @@ def down(root, selector=None, retire=False, *, before_effect=None):
         before_effect()
     if not managed and checkout.is_dir():
         pin_locator(state, safe, checkout, entry, project)
-    cleanup = state / 'down.json'
-    write_private(cleanup, json.dumps({'services': {}, 'name': project}) + '\n')
-    command = ['docker', 'compose', '--project-directory', str(safe), '--project-name', project,
-               '--env-file', '/dev/null', '--file', str(cleanup), 'down', '--remove-orphans']
-    if retire:
-        command.append('--volumes')
-    effect(command, env=environment())
+    # Managed retirement removes exact qualified objects; Compose --volumes
+    # also removes anonymous storage not proved disposable by Laravel.
+    if not managed_retire:
+        cleanup = state / 'down.json'
+        write_private(cleanup, json.dumps({'services': {}, 'name': project}) + '\n')
+        command = ['docker', 'compose', '--project-directory', str(safe), '--project-name', project,
+                   '--env-file', '/dev/null', '--file', str(cleanup), 'down', '--remove-orphans']
+        if retire:
+            command.append('--volumes')
+        effect(command, env=environment())
     # Native Compose omits labeled plain `docker run` jobs such as docs previews.
     # Requalify ownership before retiring the exact remaining project containers.
-    guard(safe, checkout, project)
-    remaining = native_ids(safe, 'containers', project)
+    remaining = sorted(guard(safe, checkout, project)['containers'])
     if remaining:
-        effect(['docker', 'container', 'stop', *remaining])
-        guard(safe, checkout, project)
-        remaining = native_ids(safe, 'containers', project)
+        effect(['docker', 'container', 'stop', *remaining], resources=('containers', remaining))
+        verified = guard(safe, checkout, project)['containers']
+        require(not (verified - set(remaining)), 'New project containers appeared during teardown')
+        remaining = sorted(verified)
         if remaining:
-            effect(['docker', 'container', 'rm', *remaining])
+            effect(['docker', 'container', 'rm', *remaining], resources=('containers', remaining))
     # Empty models cannot enumerate declared volumes/networks: retire remaining exact native objects.
     for kind in ('networks', 'volumes'):
         if kind == 'volumes' and not retire:
@@ -220,13 +239,20 @@ def down(root, selector=None, retire=False, *, before_effect=None):
         marker = project + '_' + POSTGRES_DATA_GUARD
         for resource in sorted(native_ids(safe, kind, project), key=lambda name: name == marker):
             guard(safe, checkout, project)
-            effect(['docker', kind[:-1], 'rm', resource])
+            effect(['docker', kind[:-1], 'rm', resource], resources=(kind, [resource]))
     for kind in ('containers', 'networks', 'volumes'):
         if kind != 'volumes' or retire:
             require(not native_ids(safe, kind, project), 'Remaining project resources: ' + kind)
     if retire:
         for tag in sorted(image_tags(root, project)):
-            effect(['docker', 'image', 'rm', tag])
+            def verify_tag():
+                containers = container_inventory(safe)
+                image = query(['docker', 'image', 'inspect', tag], safe)[0]
+                require((image['Config'].get('Labels') or {}).get('io.fight.checkout') == str(checkout)
+                        and not any(value['Image'] == image['Id'] for value in containers),
+                        'Unqualified task image or surviving image consumer; retain tag')
+
+            effect(['docker', 'image', 'rm', tag], verify=verify_tag if managed_retire else None)
         require(not image_tags(root, project), 'Remaining task image tags')
     print('Runtime retired; shared images and build caches retained' if retire
           else 'Runtime stopped; named data volumes and images retained', flush=True)
@@ -265,7 +291,6 @@ def main(root):
     if args.action == 'finish':
         require(not argv and args.worktree and args.outcome and args.published_oid and args.pr,
                 'finish requires --worktree, --outcome, --published-oid and --pr')
-        admit(root, selected(root, args.worktree, removed=True), args.worktree, retirement=True)
         from .worktrunk import remove
         from .publication import published
         def delivery(safe, checkout, ref):
@@ -301,12 +326,13 @@ def main(root):
         require(not argv, 'Unexpected inspect arguments')
         selection = selected(root, args.worktree, removed=True)
         safe, checkout, project, entry, isolated = selection
-        managed = admit(root, selection, args.worktree)
-        if checkout.is_dir():
+        state, _ = runtime_paths(safe, checkout, project)
+        recovering = (locator_record(state, safe, checkout, project) or {}).get('retirement_oid') or not checkout.is_dir()
+        managed = admit(root, selection, args.worktree, recovery=True) if entry else None
+        if checkout.is_dir() and not recovering:
             compose(root, selection, managed)
         else:
             guard(safe, checkout, project)
-        state, _ = runtime_paths(safe, checkout, project)
         locator = retiring_locator(state) if isolated and retiring_locator(state).exists() else state / 'locator.json'
         kinds = ('containers', 'networks', 'volumes')
         resources = (managed.call('inspect', safe, checkout, project, state)['resources'] if managed

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Fight\Runtime\Native;
 use Fight\Tooling\CheckoutSelection;
 use Fight\Tooling\IngressSupplier;
+use Fight\Tooling\MountGuard;
 use Fight\Tooling\Provider;
 use Fight\Tooling\RuntimeWorkflow;
 
@@ -18,9 +19,13 @@ require $provider.'/bootstrap.php';
 try {
     $root = __DIR__.'/..';
     [$script, $action] = $argv;
-    Provider::require(1, $action === 'supplier' ? ['ingress', 'ingress-workflow'] : ['runtime', 'runtime-workflow']);
+    Provider::require(1, match ($action) {
+        'supplier'     => ['ingress', 'ingress-workflow'],
+        'check-mounts' => ['retirement', 'consumer-recheck', 'configured-mounts', 'protected-files'],
+        default        => ['runtime', 'runtime-workflow']
+    });
     $result = match ($action) {
-        'select' => (static function () use ($root, $argv): array {
+        'select'       => (static function () use ($root, $argv): array {
             [, , $selector, $checkout] = $argv;
             $entries = Native::registrations($root);
             $main = CheckoutSelection::main($root, $entries[0]['path']);
@@ -31,9 +36,18 @@ try {
                 'project' => CheckoutSelection::project('fight-wt-', $main, $checkout)
             ];
         })(),
-        'inspect'  => RuntimeWorkflow::inspect($argv[2], $argv[3], $argv[4], $argv[5], static fn (): null => null),
-        'supplier' => IngressSupplier::root($argv[2]),
-        default    => throw new RuntimeException('Unknown runtime adapter operation')
+        'inspect'      => RuntimeWorkflow::inspect($argv[2], $argv[3], $argv[4], $argv[5], static fn (): null => null),
+        'supplier'     => IngressSupplier::root($argv[2]),
+        'check-mounts' => (static function () use ($argv): bool {
+            [, , $safe, $python] = $argv;
+            $targets = array_slice($argv, 4);
+            MountGuard::check($safe, $targets, static function () use ($python, $safe, $targets): void {
+                Native::run([$python, '-B', '-m', 'local_tooling.source', $safe, ...$targets], __DIR__);
+            });
+
+            return true;
+        })(),
+        default        => throw new RuntimeException('Unknown runtime adapter operation')
     };
     echo Native::json($result), "\n";
 } catch (Throwable $error) {

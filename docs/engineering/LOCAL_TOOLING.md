@@ -275,10 +275,10 @@ if its resolved ancestry proves separation from all protected paths. Use the sam
 configured host device. Do not execute commands inside a peer to decide whether it is safe to remove a path.
 A source hold must not block independently eligible Docker teardown for the exact selected checkout.
 
-The Python wrappers have not adopted this guard. They can admit a file bind that aliases protected data through
-a hard link. Do not use the legacy `finish` when removal depends on proving a bind or volume device is physically
-disjoint. Use independently authorized Docker-only teardown and retain the source and locator instead. Never use
-force or stop a peer to clear a hold.
+Opt-in managed `finish` uses the shared guard, including for the exact surviving locator file. The legacy guard
+can miss a hard-link alias. Do not use legacy `finish` when removal depends on proving a bind or volume device
+is physically disjoint. Use independently authorized Docker-only teardown and retain the source and locator
+instead. Never use force or stop a peer to clear a hold.
 
 ### Finish and resume
 
@@ -516,13 +516,23 @@ After the initial pin these commands automatically use the recorded pair, even w
 an active default. Run retries against the original branch, revision and checkout. Restore the recorded pair
 with the supplier's verified kit if it is unavailable. Do not edit the locator, change branches or revisions,
 or mix old wrapper code with the pilot on that registration. Unknown runtime state or a changed locator holds
-writes. Ordinary `down` can stop the selected stack and keeps named data; managed `down --retire` and
-`runtime finish` are not enabled. Use the original legacy commands only on unpinned checkouts.
+writes. Ordinary `down` keeps named data. With explicit retirement authority, managed `down --retire` removes
+exact qualified project objects, not anonymous volumes or custom volume devices. New builds label their image
+ownership; a tag alone does not qualify an image for removal. Unknown or foreign storage and image consumers
+hold the affected teardown. Use the original legacy commands only on unpinned checkouts.
 
-The default commands and hosted build still use the prerequisites at the top of this page. Remove the pilot
-switches and obsolete Python paths only after their replacements and the hosted install are qualified. Do not switch guarded finish until the shared guard can protect the exact final locator without
-holding unrelated sibling readers. CI needs the supplier's runner-accessible immutable archives and verified
-identities. No system PHP or Python fallback can prove the shared setup.
+Managed `runtime finish` also requires `retirement,consumer-recheck,configured-mounts,protected-files` on the
+recorded pair. A missing capability holds source and generated state after any separately safe Docker effects;
+install a compatible supplier pair for new operations, never rewrite an existing pin. To begin on a never-started
+pilot checkout, set `FIGHT_MANAGED_RUNTIME=1` on the otherwise unchanged `finish` command. Once pinned, resume
+with the original absolute path, revision and outcome, even if only `<project>.retiring.json` remains. After the
+runtime directory is gone, the guard checks that exact file again, not the shared runtime parent. The source
+hold includes unknown host readers and does not inspect processes inside peer containers.
+
+The default commands and hosted build still use the prerequisites at the top of this page. Remove pilot switches
+and obsolete Python paths only after their replacements and the hosted install are qualified. CI needs the
+supplier's runner-accessible immutable archives and verified identities. No system PHP or Python fallback can
+prove the shared setup.
 
 `etc/local-tooling.json` binds local runtime setup, the gate and artifact paths. Update it whenever
 those contracts change. `scripts/local_tooling` owns this checkout's adapters. Guarded native removal modules

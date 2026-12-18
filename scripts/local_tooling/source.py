@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 from .preparation import canonical_directory
-from .resources import query, regular_file, require, text
+from .resources import Hold, query, regular_file, require, text
 
 
 def parent_mount_unused(container, mount, checkout, source, safe):
@@ -167,3 +167,11 @@ def protections(checkout, safe):
             require(not os.path.lexists(Path(directory) / '.git'), 'Nested Git checkout retained')
         for name in dirs + files:
             check(Path(directory) / name)
+
+
+if __name__ == '__main__':
+    try:
+        for target in sys.argv[2:]:
+            host_consumers(Path(target), Path(sys.argv[1]))
+    except (Hold, OSError, subprocess.SubprocessError) as error:
+        sys.exit(str(error))
