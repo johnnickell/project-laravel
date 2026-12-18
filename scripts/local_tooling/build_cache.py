@@ -10,14 +10,14 @@ import subprocess
 import sys
 import time
 
-from .preparation import canonical_directory, pin_locator, runtime_paths, sibling_root
-from .resources import Hold, regular_file, require, run, text, write_private
+from .managed_runtime import DIGESTS, valid_tooling
+from .preparation import canonical_directory, pin_locator, runtime_paths, sibling_root, unique_fields
+from .resources import COMMAND_TIMEOUT, Hold, regular_file, require, run, text, write_private
 from .runtime import configuration, selected
 
 
 SCHEMA = 9
 MANAGED_CAPABILITIES = 'planning,build,build-workflow'
-TOOLING_DIGESTS = ('pair', 'provider_sha256', 'cli_archive_sha256', 'cli_sha256')
 VITE_DOTENV = ('.env', '.env.local', '.env.production', '.env.production.local')
 COMPOSER_HOME = Path('var/cache/composer')
 # Check the font and Laravel working inputs, plus host analysis/coverage scratch separately.
@@ -246,31 +246,47 @@ def artifacts(root, config):
     return {value: tree(root / value) for value in config.get('outputs', [])}
 
 
+def build_record(path):
+    try:
+        record = json.loads(path.read_text(), object_pairs_hook=unique_fields)
+    except (Hold, OSError, ValueError, RecursionError):
+        raise Hold(f'Cannot read build record {path}; retain the build evidence') from None
+    require(isinstance(record, dict), f'Invalid build record {path}; retain the build evidence')
+    return record
+
+
 def build_pointer(cache):
-    if cache.is_file():
-        try:
-            pointer = json.loads(cache.read_text())
-            return pointer if isinstance(pointer, dict) else {}
-        except (OSError, ValueError):
-            pass  # A broken success pointer is not reusable evidence.
-    return {}
+    if not regular_file(cache):
+        return {}
+    pointer = build_record(cache)
+    # A broken pointer may carry an interrupted build's pin, even in legacy or --force mode.
+    error = f'Unknown or partial build pointer {cache}; retain the build evidence'
+    require(type(pointer.get('schema')) is int and isinstance(pointer.get('receipt'), str) and pointer['receipt'], error)
+    if 'managed_pending' in pointer:
+        require(pointer.keys() == {'schema', 'receipt', 'managed_pending', 'subject'}
+                and pointer['schema'] == SCHEMA and valid_tooling(pointer['managed_pending']), error)
+    else:
+        proof = pointer.get('receipt_sha256')
+        require(pointer.keys() == {'schema', 'receipt', 'receipt_sha256'}
+                and isinstance(proof, str) and re.fullmatch('[a-f0-9]{64}', proof), error)
+    return pointer
 
 
 def original_receipt(pointer, evidence_root, evidence_dir):
     receipt = evidence_root / pointer['receipt']
     require(receipt.parent.parent == evidence_dir and receipt.name == 'receipt.json'
-            and receipt.resolve() == receipt and regular_file(receipt), 'Invalid receipt path')
+            and receipt.resolve() == receipt and regular_file(receipt), 'Invalid receipt path; retain the build evidence')
     return receipt
 
 
 def managed_tooling(root, pointer, evidence_root, evidence_dir, subject):
     pending = pointer.get('managed_pending')
     if 'managed_pending' in pointer:
-        require(isinstance(pending, dict) and pointer.get('schema') == SCHEMA,
-                'Unknown managed build recovery record; retain the build evidence')
-        require(pointer.get('subject') == subject, 'Interrupted managed build identity changed; retain the build evidence')
-        original = json.loads(original_receipt(pointer, evidence_root, evidence_dir).read_text())
-        require(original.get('tooling') == pending and original.get('subject') == subject,
+        require(pointer['subject'] == subject, 'Interrupted managed build identity changed; retain the build evidence')
+        original = build_record(original_receipt(pointer, evidence_root, evidence_dir))
+        require(type(original.get('schema')) is int and original['schema'] == SCHEMA
+                and valid_tooling(original.get('tooling')) and original['tooling'] == pending
+                and original.get('subject') == subject,
                 'Interrupted managed build receipt changed; retain the build evidence')
         require(os.environ.get('FIGHT_MANAGED_BUILD') == '1',
                 'Resume the interrupted build with FIGHT_MANAGED_BUILD=1 and its original tooling pair')
@@ -282,25 +298,22 @@ def managed_tooling(root, pointer, evidence_root, evidence_dir, subject):
             'Managed build needs the installed Agent OS fight-tooling launcher; use the verified supplier kit')
     requested = os.environ.get('FIGHT_TOOLING_PAIR') or None
     if pending is not None:
-        require(requested in (None, pending.get('pair')), 'An interrupted build needs its exact recorded tooling pair')
-        requested = pending.get('pair')
-        require(isinstance(requested, str) and re.fullmatch('[a-f0-9]{64}', requested),
-                'Interrupted build pair is invalid; retain the build evidence')
+        require(requested in (None, pending['pair']), 'An interrupted build needs its exact recorded tooling pair')
+        requested = pending['pair']
     result = subprocess.run([str(launcher), 'discover', requested or 'active', '1', MANAGED_CAPABILITIES],
                             cwd=root, stdout=subprocess.PIPE, check=True)
-    advertised = json.loads(result.stdout)
-    fields = (*TOOLING_DIGESTS, 'api', 'platform', 'php')
-    tooling = {key: advertised[key] for key in fields}
-    require(all(isinstance(tooling[key], str) and re.fullmatch('[a-f0-9]{64}', tooling[key])
-                for key in TOOLING_DIGESTS) and tooling['api'] == 1 and requested in (None, tooling['pair']),
+    advertised = json.loads(result.stdout, object_pairs_hook=unique_fields)
+    require(isinstance(advertised, dict), 'Invalid identity from Agent OS fight-tooling; restore a verified pair')
+    tooling = {key: advertised.get(key) for key in (*DIGESTS, 'api', 'platform', 'php')}
+    require(valid_tooling(tooling) and requested in (None, tooling['pair']),
             'Invalid managed tooling identity; restore a verified API 1 pair')
     require(pending is None or pending == tooling, 'Recorded provider or CLI identity changed; restore the original pair')
     return launcher, tooling
 
 
-def managed_phase(root, env, launcher, lock, name, log, command):
+def managed_phase(root, env, launcher, lock, name, log, command, timeout=0):
     status = subprocess.run([str(launcher), 'run', env['FIGHT_TOOLING_PAIR'], '1', MANAGED_CAPABILITIES,
-                             str(root / 'scripts/build-phase.php'), name, str(log), *command],
+                             str(root / 'scripts/build-phase.php'), name, str(log), str(timeout), *command],
                             cwd=root, env=env, pass_fds=(lock.fileno(),)).returncode
     return status if status >= 0 else 128 - status
 
@@ -324,7 +337,6 @@ def main(root):
     lock_path = control / 'build.lock'
     control.mkdir(parents=True, exist_ok=True, mode=0o700)
     regular_file(lock_path)
-    regular_file(cache)
     with lock_path.open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         force = '--force' in sys.argv[1:]
@@ -351,7 +363,7 @@ def main(root):
         except (Hold, OSError, ValueError, KeyError) as error:
             print('Build cache unavailable: ' + str(error) + '; executing full gate', flush=True)
         reason = 'Explicit --force' if force else 'No qualifying successful receipt'
-        if cache.is_file() and not force and inputs is not None:
+        if pointer and not force and inputs is not None:
             try:
                 require('managed_pending' not in pointer, 'Interrupted managed build; running again on the recorded pair')
                 receipt = original_receipt(pointer, evidence_root, evidence_dir)
@@ -394,7 +406,7 @@ def main(root):
                 run(prepare, root)
             else:
                 status = managed_phase(root, phase_env, launcher, lock, 'Build preparation',
-                                       run_dir / 'prepare.log', prepare)
+                                       run_dir / 'prepare.log', prepare, timeout=COMMAND_TIMEOUT)
                 if status:
                     receipt.update(prepare_exit=status, verification_exit=1, finished=time.time(), cacheable=False)
                     write_private(receipt_path, json.dumps(receipt, indent=2) + '\n')

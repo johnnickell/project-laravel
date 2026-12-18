@@ -14,7 +14,10 @@ def require(condition, message):
         raise Hold(message)
 
 
-def run(argv, cwd, capture=False, env=None, timeout=1800, input=None, *, pass_fds=()):
+COMMAND_TIMEOUT = 1800
+
+
+def run(argv, cwd, capture=False, env=None, timeout=COMMAND_TIMEOUT, input=None, *, pass_fds=()):
     result = subprocess.run([str(v) for v in argv], cwd=cwd, env=env, timeout=timeout,
                             capture_output=capture, text=True, input=input, pass_fds=pass_fds)
     if result.returncode:

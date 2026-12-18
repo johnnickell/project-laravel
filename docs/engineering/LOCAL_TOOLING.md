@@ -489,12 +489,18 @@ planning and the shared phase runner (API 1, `planning`, `build`, `build-workflo
 cache checks, Compose selection, dependency preparation and application gate. This pilot still needs Python
 for the Laravel cache and runtime adapters and Docker for application PHP. The default hosted path is unchanged.
 
-On a miss, the build records its checkout, branch, revision, Compose project and exact tooling pair in the
-build state before dependency or Docker effects. If the build fails or is interrupted, rerun it from the same
-checkout with `FIGHT_MANAGED_BUILD=1`. It uses the saved pair without reading the active default and repeats
-the gate rather than reusing partial work. If that pair is missing, restore it with the supplier's verified
-kit; do not delete the build state or retry those effects through the default wrapper. A cache hit runs fresh
-planning and reuses only a qualifying application receipt from the same tooling identity.
+On a miss, the build records its checkout, branch, revision, Compose project and exact tooling pair before
+dependency or Docker effects. Preparation is limited to 1,800 seconds in both modes; a timeout fails the build
+without starting the application gate. If the build fails or is interrupted, rerun it from the same checkout with
+`FIGHT_MANAGED_BUILD=1`. It repeats the gate on the saved pair, without consulting the active default or reusing
+partial work. Restore a missing pair from the supplier's verified kit.
+
+An unreadable or malformed build pointer stops both modes, even with `--force`: it may be the only reference
+to a pending build. A missing, unreadable or invalid pending receipt also stops the build. Keep the state and
+recover the original record or restore read access before retrying; don't delete the pointer or fall back to a
+different pair. A recognizable success pointer still falls back to a full gate when its application evidence no
+longer qualifies. A cache hit runs planning freshly and reuses only a qualifying application receipt from the
+same tooling identity.
 
 For the local runtime pilot, use a fresh disposable registration with no existing Docker resources:
 
