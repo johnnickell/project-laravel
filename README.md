@@ -5,9 +5,10 @@ a release, Packagist publication, template enablement, or create-project distrib
 
 ## Local development
 
-Prerequisites: Docker with Compose, Git, and host Python 3 for planning validation. The current gate prepares
-its own PHP 8.5/Node build images and installs the committed Composer/npm locks; host PHP and Node are not
-required for that gate. Image-building commands explicitly pull base images and require registry access even
+Prerequisites: Git, a [verified Agent OS tooling installation](docs/engineering/LOCAL_TOOLING.md#shared-php-rollout-boundary),
+and Docker with Compose and host Python 3 for build and runtime. Planning and archive commands need only Git
+and the managed tooling. The current gate prepares its own PHP 8.5/Node build images and installs the
+committed Composer/npm locks; system PHP and Node are not required. Image-building commands explicitly pull base images and require registry access even
 with a warm cache; a failed pull stops the command.
 
 ```sh
@@ -24,8 +25,9 @@ Use `./bin/composer install` to restore the committed PHP lock; dependency updat
 not normal setup. Optional frontend development uses host Node and `npm --prefix client ci` followed by
 `npm --prefix client run dev`.
 
-`./bin/build` is the canonical noninteractive gate used by CI. It still builds images and installs dependencies;
-the running-stack replacement belongs to TICKET-00007 and is not implemented by the package-adoption change.
+`./bin/build` is the canonical noninteractive gate. CI runs it at the exact starter revision after
+[verifying and installing the selected supplier kit](docs/engineering/LOCAL_TOOLING.md#hosted-tooling-setup).
+The gate still builds images and installs dependencies.
 
 ### Container security and worktree isolation
 

@@ -62,6 +62,11 @@ Create feature branches from `develop` as `feature/<description>`. Never commit 
 
 ## Pre-Submit Gate
 
+Use the verified [Agent OS tooling installation](docs/engineering/LOCAL_TOOLING.md#shared-php-rollout-boundary)
+for offline planning and archive checks. For CI, maintainers select the [immutable supplier kit](docs/engineering/LOCAL_TOOLING.md#hosted-tooling-setup)
+outside this checkout. Do not bypass setup, use another pair to resume a pending operation, or count local
+Linux setup as hosted TASK proof.
+
 For a long non-interactive build, run `screen -dmS <task>-build /bin/zsh -lc './bin/build > /private/tmp/<task>-build.log 2>&1; print -r -- $? > /private/tmp/<task>-build.exit'`, then inspect the log and require an exit file containing `0`; never treat foreground timeout output as a build result.
 
 Always run before committing or creating a PR:

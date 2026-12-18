@@ -2,7 +2,4 @@
 set -eu
 
 cd "$(dirname "$0")/.."
-if [ "${FIGHT_MANAGED_PLANNING:-}" = 1 ]; then
-    exec sh scripts/managed-planning planning-check "$@"
-fi
-exec python3 scripts/planning_portfolio.py "$@"
+exec sh scripts/managed-planning planning-check "$@"

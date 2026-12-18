@@ -348,8 +348,7 @@ def main(root):
         launcher, tooling = managed_tooling(root, pointer, evidence_root, evidence_dir, subject)
         phase_env = {**os.environ, 'FIGHT_GATE_PRODUCTION': str(production)}
         if tooling is not None:
-            phase_env.update(FIGHT_MANAGED_PLANNING='1', FIGHT_TOOLING_LAUNCHER=str(launcher),
-                             FIGHT_TOOLING_PAIR=tooling['pair'])
+            phase_env.update(FIGHT_TOOLING_LAUNCHER=str(launcher), FIGHT_TOOLING_PAIR=tooling['pair'])
         if force and 'managed_pending' not in pointer:
             cache.unlink(missing_ok=True)
         # Planning failures preserve the old application success but fail this invocation.

@@ -1,8 +1,9 @@
 # Local Docker, worktrees and build evidence
 
-Use these commands when preparing, validating or retiring this repository. Python 3, Git, Docker with native
-Compose v2 `!override` support, and the target's normal dependency access are prerequisites. Worktrunk is needed
-only for guarded source removal and must support `remove --foreground --format=json --yes`.
+Use Git and the [verified Agent OS launcher](#shared-php-rollout-boundary) for planning and archive work.
+Build and runtime also require Python 3, Docker with native Compose v2 `!override` support, and normal
+dependency access. Worktrunk is needed only for guarded source removal and must support
+`remove --foreground --format=json --yes`.
 
 ## Planned AccessControl rollout
 
@@ -471,23 +472,25 @@ setup action if a required capability is missing. For interrupted retirement, ke
 revision, locator and recorded provider and CLI identities. Restore the recorded pair to resume; do not change
 its identity to the active default. Application PHP stays separate.
 
-For the local planning pilot, use the approved installation and select managed planning explicitly:
+After installing the approved kit, use the normal planning commands:
 
 ```sh
-FIGHT_MANAGED_PLANNING=1 ./bin/planning-check
-FIGHT_MANAGED_PLANNING=1 ./bin/archive-planning tasks TASK-00037  # Preview only
+./bin/planning-check
+./bin/archive-planning tasks TASK-00037  # Preview only
 ```
 
 The launcher checks API 1 and `planning` (plus `archive` for the archive command), resolves the active pair
 once and runs that exact pair. To exercise an already selected pair, set `FIGHT_TOOLING_PAIR` to the digest
 from `fight-tooling discover`. Set `FIGHT_TOOLING_LAUNCHER` only if the approved launcher is installed in a
-different private store. Missing or invalid tooling stops the pilot command without trying Python. Review a
-preview before any authorized `--apply`; pilot applies belong in disposable copies.
+different private store. These commands work offline without system PHP, Python or Docker. Missing tooling
+holds the command until the supplier launcher or exact pair is restored. Review a preview before any authorized
+`--apply`; qualification applies belong in disposable copies.
 
 For the local build pilot, run `FIGHT_MANAGED_BUILD=1 ./bin/build` from the selected checkout. It uses managed
 planning and the shared phase runner (API 1, `planning`, `build`, `build-workflow`). Laravel still owns the
 cache checks, Compose selection, dependency preparation and application gate. This pilot still needs Python
-for the Laravel cache and runtime adapters and Docker for application PHP. The default hosted path is unchanged.
+for the Laravel cache and runtime adapters and Docker for application PHP. CI selects this build mode after
+verifying the supplier kit.
 
 On a miss, the build records its checkout, branch, revision, Compose project and exact tooling pair before
 dependency or Docker effects. Preparation is limited to 1,800 seconds in both modes; a timeout fails the build
@@ -535,10 +538,23 @@ with the original absolute path, revision and outcome, even if only `<project>.r
 runtime directory is gone, the guard checks that exact file again, not the shared runtime parent. The source
 hold includes unknown host readers and does not inspect processes inside peer containers.
 
-The default commands and hosted build still use the prerequisites at the top of this page. Remove pilot switches
-and obsolete Python paths only after their replacements and the hosted install are qualified. CI needs the
-supplier's runner-accessible immutable archives and verified identities. No system PHP or Python fallback can
-prove the shared setup.
+The build and runtime Python paths remain until their replacements meet the same recovery and safety checks.
+Local switches for those pilots do not change a recorded pair.
+
+### Hosted tooling setup
+
+CI reads the operator-managed Actions variable `FIGHT_TOOLING_KIT`. Set it from the single approved Agent OS
+release selection used by the starters: a JSON object with `tag`, full `commit` and `manifest_sha256` (the
+published digest of `VERIFY-SHA256SUMS`). This is public configuration, not a secret. Update the variable when
+the supplier changes the approved kit; do not commit a Laravel release pin or use `latest`. Keep the same
+selection for both required hosted proofs for this TASK.
+
+The setup job checks the exact starter commit, requires Linux x86-64, verifies the immutable release and tag
+against the supplier repository, authenticates release assets and checks the published manifest before extraction.
+It installs the exact Linux pair in a private store, checks the capability and identity record, and runs the
+supplier's exact-file smoke. Only then does CI expose the launcher and pair to `./bin/build`. It never activates a
+default. Missing or mismatched inputs fail setup before the gate. The log records the runner image and architecture,
+run URL, starter revision and exact provider and CLI identities. Local container runs do not count as hosted proof.
 
 `etc/local-tooling.json` binds local runtime setup, the gate and artifact paths. Update it whenever
 those contracts change. `scripts/local_tooling` owns this checkout's adapters. Guarded native removal modules

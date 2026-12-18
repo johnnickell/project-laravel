@@ -11,9 +11,25 @@ on:
       - main
       - 'release/**'
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: ./bin/build
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify and install the selected Agent OS kit
+        env:
+          FIGHT_TOOLING_KIT: ${{ vars.FIGHT_TOOLING_KIT }}
+          STARTER_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash scripts/setup-ci-tooling
+      - name: Run the Laravel gate
+        env:
+          FIGHT_MANAGED_BUILD: '1'
+        run: |
+          : "${FIGHT_TOOLING_LAUNCHER:?Verified launcher missing}" "${FIGHT_TOOLING_PAIR:?Verified pair missing}"
+          ./bin/build
