@@ -10,6 +10,7 @@ use Fight\Tooling\RuntimeWorkflow;
 const RUNTIME_CAPABILITIES = ['runtime', 'runtime-workflow'];
 const TOOLING_DIGESTS = ['pair', 'provider_sha256', 'cli_archive_sha256', 'cli_sha256'];
 const RESOURCE_KINDS = ['containers', 'networks', 'volumes'];
+const RETIREMENT_KINDS = ['containers', 'networks', 'volumes', 'images'];
 const DATA_GUARD = 'postgres-data-guard';
 
 function runtimeStat(string $path): ?array
@@ -96,14 +97,18 @@ function runtimeLocator(
     );
     $raw = Native::read($file);
     $record = json_decode($raw, true, flags: JSON_THROW_ON_ERROR);
-    // All accepted keys are distinct, even across the nested identity objects.
-    preg_match_all('~("(?:[^"\\\\]|\\\\.)*")\s*(:)?~s', $raw, $tokens, PREG_SET_ORDER);
-    $keys = [];
+    preg_match_all('~("(?:[^"\\\\]|\\\\.)*")\s*(:)?|[{}]~s', $raw, $tokens, PREG_SET_ORDER);
+    $objects = [];
     foreach ($tokens as $token) {
-        if (($token[2] ?? '') === ':') {
+        if ($token[0] === '{') {
+            $objects[] = [];
+        } elseif ($token[0] === '}') {
+            array_pop($objects);
+        } elseif (($token[2] ?? '') === ':') {
             $key = json_decode($token[1], flags: JSON_THROW_ON_ERROR);
-            Native::require(! isset($keys[$key]), 'Duplicate locator fields; retain locator and runtime');
-            $keys[$key] = true;
+            $object = array_key_last($objects);
+            Native::require(! isset($objects[$object][$key]), 'Duplicate locator fields; retain locator and runtime');
+            $objects[$object][$key] = true;
         }
     }
     Native::require(is_array($record) && ($record['path'] ?? null) === $checkout && ($record['project'] ?? null) === $project
@@ -112,7 +117,7 @@ function runtimeLocator(
         Native::run(['git', 'check-ref-format', 'refs/heads/'.$record['branch']], $main, capture: true);
     }
     $core = ['path', 'branch', 'project'];
-    $fields = array_diff_key($record, ['retirement_oid' => true, 'managed_runtime' => true]);
+    $fields = array_diff_key($record, ['retirement_oid' => true, 'managed_runtime' => true, 'docker_retirement' => true]);
     $owned = runtimeFields($fields, [...$core, 'runtime', 'main', 'identity']);
     $legacy = $state === $main.'/var/worktrees/'.$project;
     Native::require(
@@ -143,7 +148,61 @@ function runtimeLocator(
         'Invalid locator retirement revision'
     );
 
+    if (array_key_exists('docker_retirement', $record)) {
+        $pending = $record['docker_retirement'];
+        Native::require(
+            ! $final && is_array($pending) && runtimeRetirementRecord($pending, $project),
+            'Invalid Docker retirement recovery record; retain the locator'
+        );
+    }
+
     return $record;
+}
+
+function runtimeRetirementRecord(array $record, string $project): bool
+{
+    if (
+        ! runtimeFields($record, ['tooling', 'revision', 'docker_id', 'paths', 'resources']) || ! runtimeOid($record['revision'])
+        || ! is_array($record['tooling']) || ! runtimeTooling($record['tooling'])
+        || ! is_string($record['docker_id']) || $record['docker_id'] === ''
+        || ! is_array($record['paths']) || ! array_is_list($record['paths']) || count($record['paths']) !== 8
+        || ! array_all($record['paths'], static fn (mixed $value): bool => is_int($value))
+        || ! is_array($record['resources']) || ! runtimeFields($record['resources'], RETIREMENT_KINDS)
+    ) {
+        return false;
+    }
+    foreach ($record['resources'] as $kind => $objects) {
+        if (! is_array($objects)) {
+            return false;
+        }
+        foreach ($objects as $id => $identity) {
+            $valid = match ($kind) {
+                'containers', 'networks' => runtimeDigest($id) && $id === $identity,
+                'volumes' => preg_match('/^[a-zA-Z0-9][a-zA-Z0-9_.-]+$/D', (string) $id) === 1 && runtimeDigest($identity),
+                'images' => preg_match('/^'.preg_quote($project, '/').'-[a-z0-9_-]+:latest$/D', (string) $id) === 1
+                    && is_string($identity) && str_starts_with($identity, 'sha256:') && runtimeDigest(substr($identity, 7))
+            };
+            if (! $valid) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+function runtimeRetirementPaths(array $selection): array
+{
+    ['common' => $common, 'checkout' => $checkout, 'state' => $state] = $selection;
+    $gitDirectory = runtimeGit($checkout, '--git-dir');
+    $identity = [];
+    foreach ([$common, $gitDirectory, $checkout, $state] as $path) {
+        $info = runtimeStat(runtimeDirectory($path));
+        Native::require($info !== null, 'Docker retirement path disappeared; retain the locator');
+        array_push($identity, $info['dev'], $info['ino']);
+    }
+
+    return $identity;
 }
 
 function runtimeNonempty(string $path): bool
@@ -218,6 +277,17 @@ function runtimeSelection(string $root, ?string $selector, bool $removed = false
         );
     }
 
+    $pending = $locator['docker_retirement'] ?? null;
+    if ($pending !== null) {
+        Native::require(
+            $isolated && $live && $entry['branch'] === $locator['branch'] && $revision === $pending['revision']
+            && ($pin === null || $pending['tooling'] == $pin['tooling'])
+            && ($retiring === null || $retiring === $revision)
+            && $pending['paths'] === runtimeRetirementPaths(compact('main', 'common', 'checkout', 'state')),
+            'Docker retirement identity changed; restore the original checkout and retain the locator'
+        );
+    }
+
     return compact(
         'main',
         'common',
@@ -232,7 +302,8 @@ function runtimeSelection(string $root, ?string $selector, bool $removed = false
         'locator',
         'revision',
         'pin',
-        'retiring'
+        'retiring',
+        'pending'
     );
 }
 
@@ -315,7 +386,7 @@ function runtimeIdentity(string $root, string $launcher, string $pair): array
 function runtimeLease(string $root, string $launcher, string $requested, string $phase, array $selection, array $arguments): array
 {
     $boot = getenv('FIGHT_TOOLING_PAIR');
-    $recorded = $selection['pin']['tooling'] ?? null;
+    $recorded = $selection['pending']['tooling'] ?? $selection['pin']['tooling'] ?? null;
     $pair = $recorded['pair'] ?? $boot;
     Native::require(
         $requested === '' || $requested === $pair,
@@ -347,23 +418,33 @@ function runtimeLease(string $root, string $launcher, string $requested, string 
 
 function runtimeInventory(string $main): array
 {
-    $ids = static fn (): array => Native::lines(Native::text(['docker', 'ps', '-aq'], $main));
+    $ids = static fn (): array => Native::lines(Native::text(['docker', 'ps', '-aq', '--no-trunc'], $main));
     for ($attempt = 0; $attempt < 3; $attempt++) {
         $listed = $ids();
         try {
-            return $listed === [] ? [] : Native::query(['docker', 'inspect', ...$listed], $main);
+            $inventory = $listed === [] ? [] : Native::query(['docker', 'container', 'inspect', ...$listed], $main);
         } catch (RuntimeException) {
             $current = $ids();
             Native::require(
                 array_diff($listed, $current) !== [] || array_diff($current, $listed) !== [],
                 'Docker container inventory unavailable'
             );
+
+            continue;
         }
+        $inspected = array_column($inventory, 'Id');
+        Native::require(
+            array_all($listed, runtimeDigest(...)) && count($listed) === count($inventory)
+            && count($listed) === count(array_unique($inspected)) && array_diff($listed, $inspected) === [],
+            'Incomplete Docker container inventory; retain resources'
+        );
+
+        return $inventory;
     }
     throw new RuntimeException('Docker container inventory changed repeatedly; retry after concurrent jobs finish');
 }
 
-function runtimeGuard(array $selection, bool $exact = false): array
+function runtimeGuard(array $selection, bool $exact = false, ?array $imageTags = null): array
 {
     ['main' => $main, 'checkout' => $checkout, 'project' => $project] = $selection;
     $inventory = runtimeInventory($main);
@@ -396,7 +477,18 @@ function runtimeGuard(array $selection, bool $exact = false): array
             'Foreign PostgreSQL data guard; retain it'
         );
     }
-    $native = ['containers' => $owned, 'volumes' => [], 'networks' => []];
+    $native = ['containers' => array_combine($owned, $owned), 'volumes' => [], 'networks' => []];
+    if ($imageTags !== null) {
+        $volumes = Native::lines(Native::text(['docker', 'volume', 'ls', '-q'], $main));
+        $originals = $selection['pending']['resources']['volumes'] ?? [];
+        foreach ($volumes as $volume) {
+            Native::require(
+                (! str_starts_with($volume, $project.'_') && ! array_key_exists($volume, $originals))
+                    || in_array($volume, $resources['volumes'], true),
+                'Unowned named project volume; retain project storage'
+            );
+        }
+    }
     foreach (['volumes', 'networks'] as $kind) {
         foreach ($resources[$kind] as $id) {
             [$resource] = Native::query(['docker', substr($kind, 0, -1), 'inspect', $id], $main);
@@ -416,17 +508,54 @@ function runtimeGuard(array $selection, bool $exact = false): array
             } else {
                 Native::require(($labels['io.fight.checkout'] ?? null) === $checkout, 'Unknown/foreign project '.$kind.'; retain it');
             }
-            $native[$kind][] = $kind === 'volumes' ? $resource['Name'] : $resource['Id'];
+            if ($kind === 'volumes') {
+                $identity = $resource['Name'];
+                if ($imageTags !== null) {
+                    Native::require(
+                        $resource['Driver'] === 'local' && ($resource['Scope'] ?? null) === 'local'
+                        && ! array_key_exists('com.docker.volume.anonymous', $labels)
+                        && empty($resource['Options']) && is_string($resource['CreatedAt'] ?? null)
+                        && $resource['CreatedAt'] !== '' && is_string($resource['Mountpoint'] ?? null),
+                        'Custom or unknown volume device; retain project storage'
+                    );
+                    $identity = hash('sha256', Native::json([$resource['CreatedAt'], $resource['Mountpoint'], $labels]));
+                }
+                $native[$kind][$resource['Name']] = $identity;
+            } else {
+                $native[$kind][$resource['Id']] = $resource['Id'];
+            }
             foreach ($inventory as $container) {
                 if (in_array($container['Id'], $owned, true)) {
                     continue;
                 }
+                Native::require(
+                    is_array($container['Mounts'] ?? null) && is_array($container['NetworkSettings'] ?? null),
+                    'Cannot qualify Docker container mount or network inventory'
+                );
                 $foreign = $kind === 'volumes' ? array_any($container['Mounts'], static fn (array $mount): bool => ($mount['Name'] ?? null) === $resource['Name']) : array_any(
                     $container['NetworkSettings']['Networks'] ?? [],
                     static fn (array $network): bool => ($network['NetworkID'] ?? null) === $resource['Id']
                 );
                 Native::require(! $foreign, 'Resource has a foreign/stopped consumer: '.$kind);
             }
+        }
+    }
+
+    if ($imageTags !== null) {
+        $listed = Native::lines(Native::text(['docker', 'image', 'ls', '--format', '{{.Repository}}:{{.Tag}}'], $main));
+        $native['images'] = [];
+        foreach (array_intersect($imageTags, $listed) as $tag) {
+            [$image] = Native::query(['docker', 'image', 'inspect', $tag], $main);
+            Native::require(($image['Config']['Labels']['io.fight.checkout'] ?? null) === $checkout
+                && in_array($tag, $image['RepoTags'] ?? [], true), 'Unqualified task image; retain tag');
+            foreach ($inventory as $container) {
+                Native::require(
+                    is_string($container['Image'] ?? null)
+                    && ($container['Image'] !== $image['Id'] || in_array($container['Id'], $owned, true)),
+                    'Task image has a foreign or stopped consumer; retain tag'
+                );
+            }
+            $native['images'][$tag] = $image['Id'];
         }
     }
 
@@ -538,7 +667,7 @@ HELP;
 
         return 0;
     }
-    if ($action === 'finish' || ($action === 'down' && isset($options['--retire']))) {
+    if ($action === 'finish') {
         return runtimeLegacy($root, $requested, $arguments);
     }
     $subcommand = $action === 'docker' ? ($forward[0] ?? null) : null;
@@ -551,6 +680,12 @@ HELP;
     $removed = in_array($action, ['inspect', 'down'], true);
     $defaultMain = in_array($action, ['up', 'down'], true);
     $selection = runtimeSelection($root, $selector, $removed, $defaultMain);
+    $retire = $action === 'down' && isset($options['--retire']);
+    Native::require(! $retire || ($selector !== null && $selection['isolated']), 'Only an explicitly selected worktree can be retired');
+    Native::require(
+        $selection['pending'] === null || $retire || in_array($action, ['inspect', 'image-name'], true),
+        'Docker retirement is pending; resume with down --worktree PATH --retire'
+    );
     $tooling = runtimeLease($root, $launcher, $requested, $phase, $selection, $arguments);
     [
         'checkout' => $checkout,
@@ -588,7 +723,7 @@ HELP;
         Native::require(is_resource($lock), 'Cannot open the exact Git worktree directory');
         if (! flock($lock, LOCK_EX | LOCK_NB)) {
             // The guarded Worktrunk hook may run under its parent's lock, but only after Docker teardown.
-            Native::require($action === 'down' && $retiring !== null, 'Cannot lock the exact Git worktree directory');
+            Native::require($action === 'down' && ! $retire && $retiring !== null, 'Cannot lock the exact Git worktree directory');
 
             return runtimeDown($root, $selection, null, allowEffects: false);
         }
@@ -605,14 +740,14 @@ HELP;
             'Runtime identity changed during admission; retain the locator'
         );
         if ($action === 'down') {
-            return runtimeDown($root, $selection, $lock);
+            return runtimeDown($root, $selection, $lock, retirementTooling: $retire ? $tooling : null);
         }
         $resources = runtimeGuard($selection);
         if ($subcommand === 'ps') {
             return runtimeForward(['docker', 'ps', '--filter', 'label=com.docker.compose.project='.$project,
                 ...array_slice($forward, 1)], $root, $lock);
         }
-        if ($live && $retiring === null) {
+        if ($live && $retiring === null && $selection['pending'] === null) {
             $hasRuntime = array_filter($resources) !== [];
             $managed = $pin !== null || getenv('FIGHT_MANAGED_RUNTIME') === '1'
                 || ($selection['isolated'] && ! $hasRuntime && $action !== 'docker');

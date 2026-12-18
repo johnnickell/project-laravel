@@ -283,10 +283,10 @@ instead. Never use force or stop a peer to clear a hold.
 
 ### Finish and resume
 
-The single `bin/runtime finish` command below uses the same Docker teardown as `bin/down --worktree PATH --retire`.
-It verifies the exact registration, ref, revision and publication before retiring Docker, and rechecks local identity
-at the Docker effect. Repeating it uses native Docker inventories; unavailable inventory is an error.
-Preserve the locator until source retirement.
+`bin/runtime finish` verifies the exact registration, ref, revision and publication before retiring Docker, and
+rechecks local identity at the Docker effect. It still uses the legacy Python finish path during the rollout.
+If a stock `down --retire` is pending, complete that Docker-only command before running `finish`. Both commands
+use native Docker inventories; unavailable inventory is an error. Preserve the locator until source retirement.
 Do not delete source with raw Git/rm, force Worktrunk or bypass its hooks.
 
 After required independent acceptance, exact publication verification and durable outcome recording, run from
@@ -506,7 +506,7 @@ longer qualifies. A cache hit runs planning freshly and reuses only a qualifying
 same tooling identity.
 
 Use the managed host CLI for image naming, Docker forwarding, inspection, one-off execution, startup
-without enrolled HTTPS, and ordinary shutdown. Image naming and `docker ps` check the selection without
+without enrolled HTTPS, ordinary shutdown and explicit Docker-only retirement. Image naming and `docker ps` check the selection without
 creating a locator. For a fresh isolated registration:
 
 ```sh
@@ -525,7 +525,7 @@ active default allows resuming a verified pin or using an explicitly selected in
 Ordinary `down` uses the native inventory and exact container and network IDs, not the source Compose file.
 It does not remove volumes or images. A foreign or stopped consumer holds the affected operation, and a
 managed runtime that reappears after source removal holds for recovery. `up` with configured HTTPS discovery
-or browser tools, `down --retire`, `finish`, standalone ingress and the build cache still use Python. For managed
+or browser tools, guarded `finish`, standalone ingress and the build cache still use Python. For managed
 ingress, Laravel checks `ingress,ingress-workflow` and the exact canonical supplier checkout. The supplier
 owns certificates and routes; Laravel keeps Compose, readiness and browser-tool checks. Application PHP remains
 in the container.
@@ -533,10 +533,20 @@ in the container.
 After the initial pin, these commands automatically use the recorded pair even without an active default. Run retries against the original branch, revision and checkout. Restore the recorded pair
 with the supplier's verified kit if it is unavailable. Do not edit the locator, change branches or revisions,
 or mix old wrapper code with the pilot on that registration. Unknown runtime state or a changed locator holds
-writes. Ordinary `down` keeps named data. With explicit retirement authority, managed `down --retire` removes
-exact qualified project objects, not anonymous volumes or custom volume devices. New builds label their image
-ownership; a tag alone does not qualify an image for removal. Unknown or foreign storage and image consumers
-hold the affected teardown. Do not use older wrapper code to resume a pinned operation.
+writes. Ordinary `down` keeps named data.
+
+With explicit retirement authority, run `./bin/down --worktree /absolute/registered/path --retire`. It removes
+only qualified project containers, networks, local named volumes and checkout-labeled image tags. It leaves
+source, Git registration, generated configuration, anonymous volumes and custom volume devices alone. A custom
+device, an unknown project volume or a foreign consumer (even stopped) holds retirement. A name alone is not
+proof of ownership. Do not race this operation with direct Docker or filesystem changes to its targets.
+
+Before removing anything, the command records the exact tooling pair, checkout identity, Docker daemon and
+admitted resources in the existing locator. If interrupted, run the same explicit retirement against the same
+checkout and Docker endpoint. It reconciles resources that are already gone, refuses new or changed targets,
+and clears the pending record only after verified absence. A successful retirement preserves the original
+locator and any earlier tooling pin. Do not edit the locator, use ordinary down to resume, or use older wrapper
+code to complete a pending operation.
 
 Managed `runtime finish` also requires `retirement,consumer-recheck,configured-mounts,protected-files` on the
 recorded pair. A missing capability holds source and generated state after any separately safe Docker effects;
