@@ -5,10 +5,9 @@
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
-| Needs Info | [TASK-00040](tasks/00040-TASK.md) | Fix Laravel bind retirement with the shared PHP tools | needs-info | — |
 | Needs Info | [TASK-00028](tasks/00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | needs-info | — |
 | Needs Info | [TASK-00035](tasks/00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | needs-info | — |
-| Ready Frontier | [TASK-00020](tasks/00020-TASK.md) | Recover a Password and Manage Personal Sessions | ready-for-agent | — |
+| Ready Frontier | [TASK-00040](tasks/00040-TASK.md) | Fix Laravel bind retirement with the shared PHP tools | ready-for-agent | — |
 <!-- /planning:execution -->
 
 The [TASK Board](tasks/BOARD.md) owns execution order; validate routing with offline `./bin/planning-check`.
