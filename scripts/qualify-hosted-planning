@@ -33,6 +33,10 @@ git switch --quiet --detach "$SUBJECT"
 git remote remove origin
 [[ $(git rev-parse HEAD) == "$SUBJECT" && $(git rev-parse --git-common-dir) == .git &&
     -z $(git remote) && -z $(git status --porcelain --ignored=matching) ]]
+if [[ $(git rev-parse --is-shallow-repository) != false ]]; then
+    printf 'Planning fixture requires full Git history from the source checkout.\n' >&2
+    exit 1
+fi
 
 task=planning/tasks/00040-TASK.md
 perl -pi -e 's/^order: 1$/order: 2/' "$task"

@@ -65,6 +65,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ env.SUBJECT }}
+          fetch-depth: 0 # The disconnected fixture must inherit complete comparison history.
           persist-credentials: false
       - uses: ./.github/actions/laravel-tooling
         with:
