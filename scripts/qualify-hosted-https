@@ -147,7 +147,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 143' TERM HUP INT
 
-# Save only stage status and the two known failure signatures, never raw logs or keys.
+# Keep raw probe output inside the disposable VM.
 probe() {
     local name=$1; shift
     phase=$name
@@ -331,18 +331,71 @@ check_preview_container() {
         and .Config.Labels["io.fight.checkout"] == $tree and .HostConfig.CapDrop == ["ALL"]
         and (.HostConfig.CapAdd // []) == []' >/dev/null
 }
+# Match only fixed categories; never copy a matched line to the artifact.
+start_categories() {
+    LC_ALL=C awk -v source="$1" '
+        function mark(category) {
+            matched = 1
+            if (!seen[category]++) print "selected-start " source " diagnostic=" category
+        }
+        /Runtime (Git )?identity changed|runtime is retiring|[Rr]estore the (verified|recorded) (kit|pair)|Unexpected gateway ownership/ { mark("runtime-admission") }
+        /Supplier ensure failed|Invalid supplier registration result|Invalid supplier binding identity/ { mark("supplier-ensure") }
+        /failed to solve|failed to build|failed to pull/ { mark("compose-image") }
+        /dependency failed to start|container .* (is unhealthy|exited)|wait timeout/ { mark("compose-wait") }
+        /Error response from daemon|Cannot connect to the Docker daemon|error during connect/ { mark("docker-error") }
+        /Enrolled preview binding mismatch|run local-domain ensure again for the selected checkout/ { mark("preview-binding") }
+        /Shared ingress (absent|services)|Unknown\/changed ingress configuration/ { mark("front-door-readiness") }
+        /TLS leaf\/key|actual-name CA|Leaf SANs|hostname-verification capability/ { mark("preview-certificate") }
+        /Preview (profile|backend|requires|service key|network key)|Start the selected checkout with its repository bin\/up|Missing or aliased consumer state|Preview socket directory/ { mark("preview-backend-or-overlay") }
+        /chown\("\/tmp\/client", 101\) failed/ { mark("preview-client-chown") }
+        /nginx:.*open\(.*nginx\.conf.*Permission denied/ { mark("nginx-config-permission") }
+        /nginx:.*(\[emerg\]|\[crit\])/ { mark("nginx-startup-error") }
+        /curl: \((6|7|28)\)/ { mark("route-connectivity") }
+        /curl: \((35|51|60|77)\)/ { mark("route-tls") }
+        /curl: \(22\)/ { mark("route-http-error") }
+        END { if (!matched) mark("no-known-signature") }
+    ' | tee -a "$evidence"
+}
+selected_start_state() {
+    local current service id state logs
+    if ! resolver_context || ! current=$(timeout 4s docker info --format '{{.ID}}' 2>/dev/null) || [[ $current != "$daemon" ]]; then
+        note 'selected-start selected project state=unavailable (resolver or daemon identity unverified)'
+        return
+    fi
+    for service in api server postgres redis mailpit horizon cron fight-https-preview fight-preview-relay; do
+        if ! id=$(timeout 4s docker ps -aq --no-trunc --filter "label=com.docker.compose.project=$selected_project" \
+            --filter "label=io.fight.checkout=$selected" --filter "label=com.docker.compose.service=$service" 2>/dev/null); then
+            state=unavailable
+        elif [[ -z $id ]]; then
+            state=absent
+        elif [[ ! $id =~ ^[a-f0-9]{64}$ ]]; then
+            state=ambiguous
+        elif ! state=$(timeout 4s docker inspect --type container \
+            --format '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$id" 2>/dev/null) ||
+            [[ ! $state =~ ^(created|running|paused|restarting|removing|exited|dead)/(none|starting|healthy|unhealthy)$ ]]; then
+            state=unavailable
+        fi
+        note "selected-start $service state/health=$state"
+        if [[ $state == */* && ( $service == fight-https-preview || $service == fight-preview-relay ) ]]; then
+            if logs=$(timeout 4s docker logs --tail 20 "$id" 2>&1); then
+                start_categories "$service" <<< "$logs"
+            else
+                note "selected-start $service diagnostic=logs-unavailable"
+            fi
+        fi
+    done
+}
 selected_project=$(jq -er .compose_project <<< "$selected_binding")
 phase='prepare selected Laravel app'
 prepare "$selected" selected
-if ! probe selected-start up "$selected"; then
-    ids=$(docker ps -aq --filter "label=com.docker.compose.project=$(jq -r .compose_project <<< "$selected_binding")" \
-        --filter label=com.docker.compose.service=fight-https-preview)
-    if [[ $ids =~ ^[a-f0-9]{12,64}$ ]]; then
-        container_identity "$ids" preview
-        if docker logs --tail 20 "$ids" 2>&1 | grep -F 'chown("/tmp/client", 101) failed' >/dev/null; then
-            note 'REPRODUCED: Work 17 preview /tmp/client chown denial'
-        fi
-    fi
+phase=selected-start
+if up "$selected" > "$fixture/selected-start.log" 2>&1; then
+    note 'PASS: selected-start'
+else
+    rc=$?
+    note "HOLD: selected-start (native exit=$rc)"
+    start_categories command < "$fixture/selected-start.log"
+    selected_start_state
     hold 'no positive selected startup; peer and browser routes untested'
 fi
 phase='first trusted checkout witness'
