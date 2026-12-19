@@ -48,23 +48,16 @@ function runtimeFinishPublication(string $main, string $branch, string $oid, str
     Native::run(['git', 'merge-base', '--is-ancestor', $merge, 'refs/remotes/origin/develop'], $main, capture: true);
 }
 
-function runtimeFinishHostFile(string $main, string $file, array $original): void
+function runtimeFinishReaders(string $main, string $path, int $uid): void
 {
-    $parent = runtimeStat(dirname($file));
-    Native::require($parent !== null && $original['dev'] === $parent['dev']
-        && (string) $original['uid'] === Native::text(['id', '-u'], $main), 'Final locator has a foreign owner or filesystem');
-    Native::require(
-        Native::text(['stat', '-f', '%f', $file], $main) === '0' && count(Native::lines(Native::text(['ls', '-lde', $file], $main))) === 1,
-        'Final locator has filesystem flags or ACLs; retain it'
-    );
-    // Exclude this process's read-only lock on the exact file, not other host readers.
+    // Exclude this process's read-only locator lock, not other host readers.
     [$exit, $output, $errors] = Native::process(
-        ['lsof', '-nP', '-Fpuaftn', '-a', '-p', '^'.getmypid(), '--', $file],
+        ['lsof', '-nP', '-Fpuaftn', '-a', '-p', '^'.getmypid(), ...(is_dir($path) ? ['+D', $path] : ['--', $path])],
         $main,
         capture: true,
         timeout: 60
     );
-    Native::require(in_array($exit, [0, 1], true) && trim($errors) === '', 'Host reader visibility unavailable; retain final locator');
+    Native::require(in_array($exit, [0, 1], true) && trim($errors) === '', 'Host reader visibility unavailable; retain source and recovery state');
     if (trim($output) === '') {
         return;
     }
@@ -86,20 +79,20 @@ function runtimeFinishHostFile(string $main, string $file, array $original): voi
             $records[$index][$key] = $value;
         }
     }
-    Native::require($records !== [], 'Host reader visibility unavailable; retain final locator');
+    Native::require($records !== [], 'Host reader visibility unavailable; retain source and recovery state');
     $qualified = [];
     foreach ($records as $record) {
         $pid = $record['pid'] ?? '';
-        Native::require(ctype_digit($pid) && ($record['uid'] ?? null) === (string) $original['uid']
+        Native::require(ctype_digit($pid) && ($record['uid'] ?? null) === (string) $uid
             && ctype_digit(ltrim($record['fd'], '*')) && ($record['a'] ?? null) === 'r'
-            && in_array($record['t'] ?? null, ['REG', 'DIR'], true), 'Final locator has an active or unknown host reader; retain it');
+            && in_array($record['t'] ?? null, ['REG', 'DIR'], true), 'Active or unknown host reader; retain source and recovery state');
         if (! isset($qualified[$pid])) {
             $disk = getenv('HOME').'/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw';
             $vm = '/System/Library/Frameworks/Virtualization.framework/Versions/A/XPCServices/com.apple.Virtualization.VirtualMachine.xpc/Contents/MacOS/com.apple.Virtualization.VirtualMachine';
             Native::require(
                 Native::text(['ps', '-p', $pid, '-o', 'comm='], $main) === $vm && is_file($disk)
                 && in_array('n'.$disk, Native::lines(Native::text(['lsof', '-nP', '-p', $pid, '-Fn'], $main)), true),
-                'Final locator reader is not qualified Docker file sharing'
+                'Host reader is not qualified Docker file sharing'
             );
             $qualified[$pid] = true;
         }
@@ -138,30 +131,47 @@ function runtimeFinish(string $root, string $launcher, string $requested, string
     $selection = runtimeSelection($root, $checkout, true);
     ['main' => $main, 'state' => $state, 'project' => $project, 'final' => $final, 'locator' => $locator] = $selection;
     Native::require(
-        $root === $main && $selection['checkout'] === $checkout && $selection['isolated'],
+        $root === $main && $selection['checkout'] === $checkout && $selection['isolated'] && ! Native::beneath($main, $checkout),
         'Run finish from the canonical Git checkout with the exact disposable absolute path'
     );
-    Native::require($selection['pending'] === null, 'Docker-only retirement is pending; resume with down --worktree PATH --retire');
+    Native::require(
+        $selection['pending'] === null || isset($selection['pending']['finish']),
+        'Docker-only retirement is pending; resume with down --worktree PATH --retire'
+    );
     Native::require(
         $selection['retiring'] === null || ($selection['pin'] !== null && $selection['retiring'] === $oid),
         'Finish receipt lacks the original managed pair or revision; retain recovery state'
     );
-    // The earlier managed remover still owns Git, runtime-directory effects and non-macOS file recovery.
-    if ($selection['live'] || runtimeStat($state) !== null || ($final !== null && PHP_OS_FAMILY !== 'Darwin')) {
+    $branchEffect = null;
+    $started = $locator !== null || $selection['live'];
+    if ($started && PHP_OS_FAMILY !== 'Darwin') {
+        Native::require($selection['pending'] === null, 'Resume this native finish on its original macOS Docker endpoint');
+
         return runtimeLegacy($root, $requested, $arguments, managedFinish: true);
     }
-
+    $tooling = $started ? runtimeLease($root, $launcher, $requested, $phase, $selection, $arguments) : null;
     Provider::require(1, RUNTIME_CAPABILITIES);
+    $socket = MountGuard::socket($main);
+    $daemon = runtimeDockerId($main);
+    if ($started) {
+        require_once __DIR__.'/native-finish-removal.php';
+        if ($selection['live'] || runtimeStat($state) !== null) {
+            $branchEffect = runtimeFinishRemove($root, $selection, $tooling, $oid, $pr, $outcome, $socket, $daemon);
+            if (is_int($branchEffect)) {
+                return $branchEffect;
+            }
+            $selection = runtimeSelection($root, $checkout, true);
+            $final = $selection['final'];
+            Native::require($final !== null, 'Final recovery file missing after removal; inspect the partial effects');
+        }
+    }
     if ($final !== null) {
         Native::require(
             $selection['pin'] !== null && $selection['retiring'] === $oid && $final['branch'] !== '',
             'Final locator lacks the original managed pair, branch or finish revision; retain recovery state'
         );
-        runtimeLease($root, $launcher, $requested, $phase, $selection, $arguments);
         Provider::require(1, FINISH_CAPABILITIES);
     }
-    $socket = MountGuard::socket($main);
-    $daemon = runtimeDockerId($main);
     $check = static function () use ($root, $main, $checkout, $state, $selection, $socket, $daemon): void {
         Native::require(
             array_filter(runtimeGuard($selection, exact: true, imageTags: runtimeRetirementTags($root, $selection))) === [],
@@ -211,7 +221,8 @@ function runtimeFinish(string $root, string $launcher, string $requested, string
         $branchOutcome = runtimeFinishBranch($main, $branch, $oid);
         runtimeFinishPublication($main, $branch, $oid, $pr, $outcome, $selection);
         MountGuard::check($main, [$file], static function () use ($main, $file, $original, $check): void {
-            runtimeFinishHostFile($main, $file, $original);
+            runtimeFinishProtect($main, $file);
+            runtimeFinishReaders($main, $file, $original['uid']);
             $check();
         });
         Native::require(
@@ -228,7 +239,7 @@ function runtimeFinish(string $root, string $launcher, string $requested, string
     }
     echo Native::json($result + [
         'ref'            => 'refs/heads/'.$branch,
-        'branch_outcome' => $branchOutcome,
+        'branch_outcome' => $branchEffect ?? $branchOutcome,
         'retained_oid'   => $branchOutcome === 'retained_unmerged' ? $oid : null
     ]), "\n";
 

@@ -283,13 +283,16 @@ or stop a peer to clear a hold.
 
 ### Finish and resume
 
-`bin/runtime finish` verifies the exact registration, ref, revision and publication before retiring Docker, and
-rechecks local identity at the Docker effect. During rollout, the managed Python remover still owns Docker,
-Worktrunk and generated-directory effects for `finish`. On macOS, once only the final managed recovery file
-remains, stock `finish` can reprove publication, Git and Docker absence, and remove that exact file without
-Python or system PHP. A repeat after verified absence is also native and does not reprove publication.
-If a stock `down --retire` is pending, complete that Docker-only command before running `finish`. Both commands
-use native Docker inventories; unavailable inventory is an error. Preserve the locator until source retirement.
+On macOS, stock `bin/runtime finish` uses managed PHP from Docker retirement through removal of the last recovery
+file. It verifies the exact registration, ref, revision and publication before retiring Docker and rechecks local
+identity before the effects. A repeat after verified absence does not reprove publication. On other hosts,
+`finish` still uses the managed Python remover during rollout.
+
+If a stock `down --retire` is pending, complete that Docker-only command before running `finish`. If `finish`
+was interrupted during Docker removal, rerun the original `finish` command on the same Docker endpoint instead.
+It checks the original publication again and resumes only the exact remaining Docker resources. Do not switch
+commands, edit the receipt or repin the runtime. Both commands use complete native Docker inventories;
+unavailable inventory is an error. Preserve the locator until source retirement.
 Do not delete source with raw Git/rm, force Worktrunk or bypass its hooks.
 
 After required independent acceptance, exact publication verification and durable outcome recording, run from
@@ -528,8 +531,7 @@ active default allows resuming a verified pin or using an explicitly selected in
 Ordinary `down` uses the native inventory and exact container and network IDs, not the source Compose file.
 It does not remove volumes or images. A foreign or stopped consumer holds the affected operation, and a
 managed runtime that reappears after source removal holds for recovery. `up` with configured HTTPS discovery
-or browser tools, `finish` before the last-file retry, standalone ingress and the build cache still use Python.
-The last-file retry still uses managed Python outside macOS. For managed
+or browser tools, `finish` outside macOS, standalone ingress and the build cache still use Python. For managed
 ingress, Laravel checks `ingress,ingress-workflow` and the exact canonical supplier checkout. The supplier
 owns certificates and routes; Laravel keeps Compose, readiness and browser-tool checks. Application PHP remains
 in the container.

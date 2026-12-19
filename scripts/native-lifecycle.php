@@ -117,13 +117,15 @@ function runtimeDown(
     array $selection,
     mixed $lock,
     bool $allowEffects = true,
-    ?array $retirementTooling = null
+    ?array $retirementTooling = null,
+    ?Closure $finishCheck = null
 ): int {
     ['main' => $main, 'checkout' => $checkout, 'live' => $live, 'locator' => $locator, 'pending' => $pending] = $selection;
     $retire = $retirementTooling !== null;
     $dockerId = $retire ? ($pending['docker_id'] ?? runtimeDockerId($main)) : null;
     $imageTags = $retire ? runtimeRetirementTags($root, $selection) : null;
-    $check = static function () use ($root, $main, $checkout, &$selection, $dockerId): void {
+    $check = static function () use ($root, $main, $checkout, &$selection, $dockerId, $finishCheck): void {
+        $finishCheck?->__invoke();
         Native::require(runtimeSelection($root, $checkout, true) === $selection, 'Runtime identity changed before the Docker effect');
         Native::require($dockerId === null || runtimeDockerId($main) === $dockerId, 'Docker daemon changed; restore the original endpoint');
     };
@@ -138,7 +140,9 @@ function runtimeDown(
     };
     $initial = $inventory();
     if ($pending === null && ($retire ? array_filter($initial) === [] : $initial['containers'] === [] && $initial['networks'] === [])) {
-        echo $retire ? "Runtime already absent; shared images and caches retained\n" : "No active project runtime to stop; named data or images may be retained\n";
+        if ($finishCheck === null) {
+            echo $retire ? "Runtime already absent; shared images and caches retained\n" : "No active project runtime to stop; named data or images may be retained\n";
+        }
 
         return 0;
     }
@@ -161,6 +165,9 @@ function runtimeDown(
             'paths'     => runtimeRetirementPaths($selection),
             'resources' => $initial
         ];
+        if ($finishCheck !== null) {
+            $pending['finish'] = true;
+        }
         Native::require(runtimeRetirementRecord($pending, $selection['project']), 'Unqualified Docker retirement inventory');
         $selection = runtimeSetRetirement($root, $selection, $pending);
     }
@@ -220,7 +227,9 @@ function runtimeDown(
     if ($retire) {
         runtimeSetRetirement($root, $selection, null);
     }
-    echo $retire ? "Runtime retired; shared images and build caches retained\n" : "Runtime stopped; named data volumes and images retained\n";
+    if ($finishCheck === null) {
+        echo $retire ? "Runtime retired; shared images and build caches retained\n" : "Runtime stopped; named data volumes and images retained\n";
+    }
 
     return 0;
 }

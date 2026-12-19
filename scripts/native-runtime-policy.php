@@ -161,6 +161,12 @@ function runtimeLocator(
 
 function runtimeRetirementRecord(array $record, string $project): bool
 {
+    if (array_key_exists('finish', $record)) {
+        if ($record['finish'] !== true) {
+            return false;
+        }
+        unset($record['finish']);
+    }
     if (
         ! runtimeFields($record, ['tooling', 'revision', 'docker_id', 'paths', 'resources']) || ! runtimeOid($record['revision'])
         || ! is_array($record['tooling']) || ! runtimeTooling($record['tooling'])
@@ -283,6 +289,7 @@ function runtimeSelection(string $root, ?string $selector, bool $removed = false
             $isolated && $live && $entry['branch'] === $locator['branch'] && $revision === $pending['revision']
             && ($pin === null || $pending['tooling'] == $pin['tooling'])
             && ($retiring === null || $retiring === $revision)
+            && (! isset($pending['finish']) || ($pin !== null && $retiring === $revision))
             && $pending['paths'] === runtimeRetirementPaths(compact('main', 'common', 'checkout', 'state')),
             'Docker retirement identity changed; restore the original checkout and retain the locator'
         );
@@ -575,7 +582,7 @@ function runtimeWrite(string $path, string $content): void
     Native::writePrivate($path, $content, exclusive: $info === null);
 }
 
-function runtimePin(array $selection, ?array $tooling): void
+function runtimePin(array $selection, ?array $tooling, ?string $retirement = null): void
 {
     [
         'main'     => $main,
@@ -602,6 +609,10 @@ function runtimePin(array $selection, ?array $tooling): void
     ];
     if ($tooling !== null) {
         $record['managed_runtime'] = ['tooling' => $tooling, 'revision' => $revision];
+    }
+    if ($retirement !== null) {
+        Native::require($tooling !== null && $revision === $retirement, 'Finish requires its exact managed source revision');
+        $record['retirement_oid'] = $retirement;
     }
     Native::require(
         runtimeLocator($state.'/locator.json', $state, $main, $checkout, $project) === $current,
@@ -689,10 +700,14 @@ HELP;
     $selection = runtimeSelection($root, $selector, $removed, $defaultMain);
     $retire = $action === 'down' && isset($options['--retire']);
     Native::require(! $retire || ($selector !== null && $selection['isolated']), 'Only an explicitly selected worktree can be retired');
-    Native::require(
-        $selection['pending'] === null || $retire || in_array($action, ['inspect', 'image-name'], true),
-        'Docker retirement is pending; resume with down --worktree PATH --retire'
-    );
+    if (isset($selection['pending']['finish'])) {
+        Native::require(in_array($action, ['inspect', 'image-name'], true), 'Finish teardown is pending; resume with the original runtime finish command');
+    } else {
+        Native::require(
+            $selection['pending'] === null || $retire || in_array($action, ['inspect', 'image-name'], true),
+            'Docker retirement is pending; resume with down --worktree PATH --retire'
+        );
+    }
     $tooling = runtimeLease($root, $launcher, $requested, $phase, $selection, $arguments);
     [
         'checkout' => $checkout,
