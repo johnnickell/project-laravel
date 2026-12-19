@@ -451,8 +451,9 @@ flowchart LR
     PHP -->|Gateway admission then Horizon| Redis[Checkout Redis]
 ```
 
-[`browser_tools.py`](../../scripts/local_tooling/browser_tools.py) checks the supplier binding and Compose
-project, renders only the offered names and mounts the existing leaf/key on `https`. The supplier admits each
+The [managed browser-tool adapter](../../scripts/native-browser-tools.php) uses the supplier's exact-checkout
+lookup to check the binding and granted names. It renders only the offered names and mounts the existing
+leaf/key on `https`. The supplier admits each
 tool using both the saved choice and running offer. Only `https` joins both networks. The
 [gateway configuration](../../etc/docker/https/nginx.conf) rejects unknown TLS names and checks raw Host, SNI
 and origin-form at each [exact virtual server](../../etc/docker/https/server.conf.tmpl). Tool requests with a
@@ -518,8 +519,8 @@ different pair. A recognizable success pointer still falls back to a full gate w
 longer qualifies. A cache hit runs planning freshly and reuses only a qualifying application receipt from the
 same tooling identity.
 
-Use the managed host CLI for image naming, Docker forwarding, inspection, one-off execution, startup
-without enrolled HTTPS, ordinary shutdown and explicit Docker-only retirement. Image naming and `docker ps` check the selection without
+Use the managed host CLI for image naming, Docker forwarding, inspection, one-off execution, startup,
+standalone ingress, ordinary shutdown and explicit Docker-only retirement. Image naming and `docker ps` check the selection without
 creating a locator. For a fresh isolated registration:
 
 ```sh
@@ -537,11 +538,10 @@ active default allows resuming a verified pin or using an explicitly selected in
 
 Ordinary `down` uses the native inventory and exact container and network IDs, not the source Compose file.
 It does not remove volumes or images. A foreign or stopped consumer holds the affected operation, and a
-managed runtime that reappears after source removal holds for recovery. `up` with configured HTTPS discovery
-or browser tools, `finish` outside macOS and Linux, and standalone ingress still use Python. For managed
-ingress, Laravel checks `ingress,ingress-workflow` and the exact canonical supplier checkout. The supplier
-owns certificates and routes; Laravel keeps Compose, readiness and browser-tool checks. Application PHP remains
-in the container.
+managed runtime that reappears after source removal holds for recovery. On hosts outside macOS and Linux,
+`finish` still uses Python. For ingress, Laravel checks `ingress,ingress-workflow` and the exact canonical
+supplier checkout. The supplier owns certificates and routes; Laravel keeps Compose, readiness and browser-tool
+checks. Application PHP remains in the container.
 
 After the initial pin, these commands automatically use the recorded pair even without an active default. Run retries against the original branch, revision and checkout. Restore the recorded pair
 with the supplier's verified kit if it is unavailable. Do not edit the locator, change branches or revisions,
@@ -620,9 +620,12 @@ preparation remain separate explicit operator operations.
 Once enrolled, `bin/up --worktree /exact/path --task TASK-NNNNN` updates the shared
 local registry, including build-only preparation. Existing bindings remain stable;
 new worktrees may infer a TASK only from `feature/task-NNNNN-*` and its actual record.
-Normal startup then connects the running app through its exact HTTPS preview.
-Main uses its explicitly assigned base name. Missing configured supplier, certificate
-or routing prerequisites fail clearly. No fallback origin, silent CA enrollment,
+Normal startup passes the registered binding to the supplier's `preview --expect-binding`. Main uses its
+explicitly assigned base name. Optional browser tools need `local-domain lookup` for the exact registered
+checkout; Laravel does not read the registry or infer tool names. Use a maintained supplier that supports
+the registry already in use and these commands. Prepare its CLI explicitly (`sh scripts/runtime-php --version`
+from that checkout); Laravel runs it in prepared-only mode. Missing supplier, certificate, grant or route
+prerequisites fail clearly. No fallback origin, silent CA enrollment,
 shared service restart or database import occurs.
 
 `bin/ingress` can use the same discovery pointer when `--supplier` is omitted.

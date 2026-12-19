@@ -633,27 +633,25 @@ function runtimePin(array $selection, ?array $tooling, ?string $retirement = nul
     );
 }
 
-function runtimeLegacyIngress(array $selection, array $options): bool
+function runtimeLock(string $checkout, bool $verifyOnlyOnConflict = false): mixed
 {
-    if (isset($options['--mailpit-inbox']) || isset($options['--horizon-ui'])) {
-        return true;
-    }
-    if (empty(runtimeConfig($selection['checkout'])['https_preview'])) {
-        return false;
-    }
-    if (getenv('FIGHT_INGRESS_SUPPLIER') !== false) {
-        return true;
-    }
-    $config = getenv('XDG_CONFIG_HOME');
-    if ($config === false) {
-        $home = getenv('HOME');
-        Native::require(is_string($home) && str_starts_with($home, '/'), 'Set an absolute HOME or XDG_CONFIG_HOME for local ingress discovery');
-        $config = $home.'/.config';
-    }
-    Native::require(str_starts_with($config, '/'), 'XDG_CONFIG_HOME must be absolute');
-    runtimeDirectory($config.'/fight');
+    $gitDirectory = runtimeDirectory(runtimeGit($checkout, '--git-dir'));
+    $lock = @fopen($gitDirectory, 'r');
+    Native::require(is_resource($lock), 'Cannot open the exact Git worktree directory');
+    if (! flock($lock, LOCK_EX | LOCK_NB)) {
+        fclose($lock);
+        Native::require($verifyOnlyOnConflict, 'Cannot lock the exact Git worktree directory');
 
-    return runtimeStat($config.'/fight/local-ingress.json') !== null;
+        return null;
+    }
+    $held = fstat($lock);
+    $actual = runtimeStat(runtimeDirectory(runtimeGit($checkout, '--git-dir')));
+    Native::require(
+        $held !== false && $actual !== null && $held['dev'] === $actual['dev'] && $held['ino'] === $actual['ino'],
+        'Git worktree changed during lock acquisition; retain the locator'
+    );
+
+    return $lock;
 }
 
 function runtimeLegacy(string $root, string $requested, array $arguments, bool $managedFinish = false): int
@@ -672,6 +670,12 @@ function runtimeLegacy(string $root, string $requested, array $arguments, bool $
 
 function nativeRuntime(string $root, string $launcher, string $requested, string $phase, array $arguments): int
 {
+    if (($arguments[0] ?? null) === 'ingress') {
+        require_once __DIR__.'/native-lifecycle.php';
+        require_once __DIR__.'/native-ingress.php';
+
+        return nativeIngress($root, $launcher, $requested, $phase, array_slice($arguments, 1));
+    }
     [$action, $options, $forward] = runtimeArguments($arguments);
     if ($action === 'help') {
         echo <<<'HELP'
@@ -740,27 +744,26 @@ HELP;
         in_array($action, ['inspect', 'down'], true) || ($live && $retiring === null),
         'Managed runtime is retiring; retain the recovery state'
     );
-    if ($action === 'up' && runtimeLegacyIngress($selection, $options)) {
-        return runtimeLegacy($root, $requested, $arguments);
+    $supplier = null;
+    if ($action === 'up') {
+        require_once __DIR__.'/native-ingress.php';
+        Native::require(! isset($options['--horizon-ui']) || ! $selection['isolated'], 'Horizon HTTPS is for main only');
+        if (! empty(runtimeConfig($checkout)['https_preview'])) {
+            $supplier = runtimeIngressSupplier();
+        }
+        Native::require(
+            $supplier !== null || (! isset($options['--mailpit-inbox']) && ! isset($options['--horizon-ui'])),
+            'Enroll the exact checkout through the configured supplier before offering browser tools'
+        );
     }
     require_once __DIR__.'/native-lifecycle.php';
     $lock = null;
     if ($live && ($pin !== null || $subcommand !== 'ps')) {
-        $gitDirectory = runtimeDirectory(runtimeGit($checkout, '--git-dir'));
-        $lock = @fopen($gitDirectory, 'r');
-        Native::require(is_resource($lock), 'Cannot open the exact Git worktree directory');
-        if (! flock($lock, LOCK_EX | LOCK_NB)) {
-            // The guarded Worktrunk hook may run under its parent's lock, but only after Docker teardown.
-            Native::require($action === 'down' && ! $retire && $retiring !== null, 'Cannot lock the exact Git worktree directory');
-
+        // The guarded Worktrunk hook may run under its parent's lock, but only after Docker teardown.
+        $lock = runtimeLock($checkout, $action === 'down' && ! $retire && $retiring !== null);
+        if ($lock === null) {
             return runtimeDown($root, $selection, null, allowEffects: false);
         }
-        $held = fstat($lock);
-        $actual = runtimeStat(runtimeDirectory(runtimeGit($checkout, '--git-dir')));
-        Native::require(
-            $held !== false && $actual !== null && $held['dev'] === $actual['dev'] && $held['ino'] === $actual['ino'],
-            'Git worktree changed during lock acquisition; retain the locator'
-        );
     }
     try {
         Native::require(
@@ -817,7 +820,7 @@ HELP;
                     runtimeGuard($admitted);
                 };
 
-                return runtimeUp(runtimeConfig($root), $selection, $command, $environment, isset($options['--build-only']), $lock, $check);
+                return $supplier === null ? runtimeUp(runtimeConfig($root), $selection, $command, $environment, isset($options['--build-only']), $lock, $check) : runtimeEnrolledUp(runtimeConfig($root), $supplier, $selection, $options, $command, $environment, $lock, $check);
             }
             if ($action === 'exec') {
                 foreach (['var/cache/laravel', 'var/cache/phpunit'] as $directory) {

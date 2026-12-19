@@ -5,18 +5,22 @@ declare(strict_types=1);
 use Fight\Runtime\Native;
 
 // Pass the lock descriptor so an orphaned Docker child keeps the checkout locked.
-function runtimeForward(array $command, string $checkout, mixed $lock, ?array $environment = null): int
+function runtimeForward(array $command, string $checkout, mixed $lock, ?array $environment = null, ?array $streams = null): int
 {
-    if (! is_resource($lock)) {
+    if (! is_resource($lock) && $streams === null) {
         return Native::process($command, $checkout, $environment, timeout: null)[0];
     }
-    $process = proc_open($command, [STDIN, STDOUT, STDERR, $lock], $pipes, $checkout, $environment);
+    $descriptors = $streams ?? [STDIN, STDOUT, STDERR];
+    if (is_resource($lock)) {
+        $descriptors[] = $lock;
+    }
+    $process = proc_open($command, $descriptors, $pipes, $checkout, $environment);
     Native::require(is_resource($process), 'Cannot start selected command');
 
     return proc_close($process);
 }
 
-function runtimeStopGateway(array $selection, mixed $lock): int
+function runtimeStopGateway(array $selection, mixed $lock, string $service = 'https'): int
 {
     ['main' => $main, 'checkout' => $checkout, 'project' => $project] = $selection;
     $matches = [];
@@ -24,7 +28,7 @@ function runtimeStopGateway(array $selection, mixed $lock): int
         $labels = $container['Config']['Labels'] ?? [];
         if (
             $container['State']['Running'] && ($labels['com.docker.compose.project'] ?? null) === $project
-            && ($labels['com.docker.compose.service'] ?? null) === 'https'
+            && ($labels['com.docker.compose.service'] ?? null) === $service
         ) {
             Native::require(($labels['io.fight.checkout'] ?? null) === $checkout
                 && ($labels['com.docker.compose.project.working_dir'] ?? null) === $checkout
@@ -32,13 +36,21 @@ function runtimeStopGateway(array $selection, mixed $lock): int
             $matches[] = $container['Id'];
         }
     }
-    Native::require(count($matches) <= 1, 'Multiple running gateways for https; leave them running');
+    Native::require(count($matches) <= 1, 'Multiple running gateways for '.$service.'; leave them running');
 
     return $matches === [] ? 0 : runtimeForward(['docker', 'container', 'stop', $matches[0]], $checkout, $lock);
 }
 
-function runtimeUp(array $config, array $selection, array $command, array $environment, bool $buildOnly, mixed $lock, Closure $check): int
-{
+function runtimeUp(
+    array $config,
+    array $selection,
+    array $command,
+    array $environment,
+    bool $buildOnly,
+    mixed $lock,
+    Closure $check,
+    ?Closure $ready = null
+): int {
     ['checkout' => $checkout, 'project' => $project] = $selection;
     foreach ($config['directories'] ?? [] as $directory) {
         Native::mkdir(runtimeDirectory($checkout.'/'.$directory));
@@ -62,7 +74,7 @@ function runtimeUp(array $config, array $selection, array $command, array $envir
     }
     if (! $buildOnly) {
         $check();
-        $exit = runtimeStopGateway($selection, $lock);
+        $exit = $ready === null ? runtimeStopGateway($selection, $lock) : $ready();
         if ($exit !== 0) {
             return $exit;
         }
