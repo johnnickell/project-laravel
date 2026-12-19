@@ -291,6 +291,63 @@ up() {
     if [[ $tree == "$project" ]]; then "$project/bin/up" "$@"
     else "$project/bin/up" --worktree "$tree" --task TASK-00040 "$@"; fi
 }
+# The build wrapper writes as the runner; stock FPM and Horizon use the image's app account.
+app_paths() {
+    local tree=$1 token=$2 tag image user run output owner result path i before
+    local -a paths=(var/cache/laravel var/cache/laravel/data var/cache/laravel/views storage/framework/sessions storage/logs)
+    local -a report fix=()
+    tag=$(cd "$tree"; ./bin/runtime image-name api)
+    image=$(docker image inspect --format '{{.Id}} {{.Config.User}} {{index .Config.Labels "io.fight.checkout"}}' "$tag")
+    [[ $image =~ ^(sha256:[a-f0-9]{64})\ systemuser\  && ${image#* systemuser } == "$tree" ]] || hold "$token app image is not the exact stock checkout image"
+    image=${BASH_REMATCH[1]}
+    for before in before after; do
+        resolver_context && [[ $(docker info --format '{{.ID}}') == "$daemon" &&
+            $(git -C "$tree" rev-parse HEAD) == "$SUBJECT" && $(git -C "$tree" rev-parse --show-toplevel) == "$tree" ]] ||
+            hold "$token app preflight identity changed"
+        output="$fixture/$token-app-paths-$before.log"
+        run=0
+        (cd "$tree"; timeout 30s ./bin/runtime docker run --rm --network none --read-only \
+            --mount "type=bind,source=$tree,target=/app" --workdir /app "$image" sh -eu -c '
+                test "$(id -un)" = systemuser
+                printf "%s:%s\n" "$(id -u)" "$(id -g)"
+                php -r "require \"vendor/autoload.php\";" >&2
+                for path do
+                    test -d "$path" && test -r "$path" && test -x "$path" || exit 31
+                    if ! test -w "$path"; then printf "write-denied\n"; continue; fi
+                    probe=$(mktemp "$path/.fixture-app-write.XXXXXXXX")
+                    printf "%s\n" app-write-probe > "$probe"
+                    read -r value < "$probe"
+                    rm -- "$probe"
+                    test "$value" = app-write-probe
+                    printf "read-write\n"
+                done
+            ' sh "${paths[@]}") > "$output" 2> "$output.stderr" || run=$?
+        (( run == 0 )) || hold "$token app dependency/access preflight failed ($before, exit=$run)"
+        mapfile -t report < "$output"
+        user=${report[0]:-}
+        [[ $user =~ ^[1-9][0-9]*:[1-9][0-9]*$ && ${#report[@]} -eq $((${#paths[@]} + 1)) ]] || hold "$token invalid app preflight result"
+        note "$token app-paths image=$image user=$user stage=$before autoload=readable"
+        for i in "${!paths[@]}"; do
+            path="$tree/${paths[i]}"
+            [[ $(realpath -e -- "$path") == "$path" && -d $path ]] || hold "$token unexpected fixture path ${paths[i]}"
+            owner=$(stat -c '%u:%g' -- "$path")
+            result=${report[i+1]}
+            case $result in
+                read-write) ;;
+                write-denied)
+                    [[ $before == before && $owner == "$uid:$gid" && $user != "$owner" ]] ||
+                        hold "$token unexplained app write denial for ${paths[i]}"
+                    fix+=("$path")
+                    ;;
+                *) hold "$token unrecognized app path result" ;;
+            esac
+            note "$token app-paths ${paths[i]} owner=$owner access=$result"
+        done
+        if [[ $before == after || ${#fix[@]} -eq 0 ]]; then break; fi
+        # Handoff only fresh fixture directory entries to the service account, never the subtree or its files.
+        sudo -n chown --no-dereference -- "$user" "${fix[@]}"
+    done
+}
 prepare() {
     local tree=$1 token=$2
     owned+=("$tree")
@@ -303,7 +360,9 @@ prepare() {
     else
         cp -a "$selected/vendor" "$tree/vendor"
         cp -a "$selected/public/build" "$tree/public/build"
+        mkdir -p "$tree/var/cache/laravel/data" "$tree/var/cache/laravel/views"
     fi
+    app_paths "$tree" "$token"
     printf '%s\n' "$token-$SUBJECT" > "$tree/public/fixture-route.txt"
 }
 request() { curl --disable --noproxy '*' --proto '=https' --cacert "$CURL_CA_BUNDLE" --max-time 8 "$@"; }
@@ -350,6 +409,11 @@ start_categories() {
         /chown\("\/tmp\/client", 101\) failed/ { mark("preview-client-chown") }
         /nginx:.*open\(.*nginx\.conf.*Permission denied/ { mark("nginx-config-permission") }
         /nginx:.*(\[emerg\]|\[crit\])/ { mark("nginx-startup-error") }
+        /(bootstrap\/cache|var\/cache\/laravel|storage\/(framework|logs)).*(Permission denied|writable)/ { mark("laravel-path-access") }
+        /vendor\/autoload\.php.*(Permission denied|No such file)|Failed opening required.*vendor\/autoload\.php/ { mark("laravel-autoload") }
+        /RedisException|Predis.*ConnectionException/ { mark("laravel-redis-error") }
+        /PHP (Fatal error|Parse error)|Uncaught .*Exception/ { mark("php-startup-error") }
+        /(connect\(\) failed|upstream prematurely closed|upstream timed out).*upstream|\[error\].*FastCGI sent in stderr/ { mark("nginx-upstream-error") }
         /curl: \((6|7|28)\)/ { mark("route-connectivity") }
         /curl: \((35|51|60|77)\)/ { mark("route-tls") }
         /curl: \(22\)/ { mark("route-http-error") }
@@ -357,7 +421,7 @@ start_categories() {
     ' | tee -a "$evidence"
 }
 selected_start_state() {
-    local current service id state logs
+    local current service id state logs exit_state
     if ! resolver_context || ! current=$(timeout 4s docker info --format '{{.ID}}' 2>/dev/null) || [[ $current != "$daemon" ]]; then
         note 'selected-start selected project state=unavailable (resolver or daemon identity unverified)'
         return
@@ -376,7 +440,14 @@ selected_start_state() {
             state=unavailable
         fi
         note "selected-start $service state/health=$state"
-        if [[ $state == */* && ( $service == fight-https-preview || $service == fight-preview-relay ) ]]; then
+        if [[ $state == */* && ( $service == api || $service == server || $service == horizon ||
+            $service == fight-https-preview || $service == fight-preview-relay ) ]]; then
+            if exit_state=$(timeout 4s docker inspect --type container --format '{{.State.ExitCode}}/{{.RestartCount}}/{{.State.OOMKilled}}' "$id" 2>/dev/null) &&
+                [[ $exit_state =~ ^[0-9]{1,3}/[0-9]{1,10}/(true|false)$ ]]; then
+                note "selected-start $service exit/restarts/oom=$exit_state"
+            else
+                note "selected-start $service exit/restarts/oom=unavailable"
+            fi
             if logs=$(timeout 4s docker logs --tail 20 "$id" 2>&1); then
                 start_categories "$service" <<< "$logs"
             else

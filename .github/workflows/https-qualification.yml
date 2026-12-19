@@ -53,7 +53,9 @@ jobs:
           if-no-files-found: warn
 
   planning-pilot:
+    # Qualified on run 50547198382. Do not replay on later HTTPS-only heads.
     if: >-
+      github.event.pull_request.head.sha == 'cc7a07f7d272e9f2114f1962ea4285c43d683b90' &&
       github.repository == 'johnnickell/project-laravel' &&
       github.event.pull_request.number == 72 &&
       github.event.pull_request.draft &&
