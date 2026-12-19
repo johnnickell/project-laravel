@@ -79,6 +79,27 @@ function runtimeTooling(array $value): bool
         && array_all(TOOLING_DIGESTS, static fn (string $key): bool => runtimeDigest($value[$key]));
 }
 
+function runtimeUniqueJson(string $raw, bool $associative, string $message): mixed
+{
+    $record = json_decode($raw, $associative, flags: JSON_THROW_ON_ERROR);
+    Native::require(preg_match_all('~("(?:[^"\\\\]|\\\\.)*")\s*(:)?|[{}]~s', $raw, $tokens, PREG_SET_ORDER) !== false, $message);
+    $objects = [];
+    foreach ($tokens as $token) {
+        if ($token[0] === '{') {
+            $objects[] = [];
+        } elseif ($token[0] === '}') {
+            array_pop($objects);
+        } elseif (($token[2] ?? '') === ':') {
+            $key = json_decode($token[1], flags: JSON_THROW_ON_ERROR);
+            $object = array_key_last($objects);
+            Native::require(! isset($objects[$object][$key]), $message);
+            $objects[$object][$key] = true;
+        }
+    }
+
+    return $record;
+}
+
 function runtimeLocator(
     string $file,
     string $state,
@@ -95,22 +116,7 @@ function runtimeLocator(
         ($info['mode'] & 0170000) === 0100000 && ($final || $info['nlink'] === 1),
         'Refusing non-regular or aliased locator: '.$file
     );
-    $raw = Native::read($file);
-    $record = json_decode($raw, true, flags: JSON_THROW_ON_ERROR);
-    preg_match_all('~("(?:[^"\\\\]|\\\\.)*")\s*(:)?|[{}]~s', $raw, $tokens, PREG_SET_ORDER);
-    $objects = [];
-    foreach ($tokens as $token) {
-        if ($token[0] === '{') {
-            $objects[] = [];
-        } elseif ($token[0] === '}') {
-            array_pop($objects);
-        } elseif (($token[2] ?? '') === ':') {
-            $key = json_decode($token[1], flags: JSON_THROW_ON_ERROR);
-            $object = array_key_last($objects);
-            Native::require(! isset($objects[$object][$key]), 'Duplicate locator fields; retain locator and runtime');
-            $objects[$object][$key] = true;
-        }
-    }
+    $record = runtimeUniqueJson(Native::read($file), true, 'Duplicate locator fields; retain locator and runtime');
     Native::require(is_array($record) && ($record['path'] ?? null) === $checkout && ($record['project'] ?? null) === $project
         && is_string($record['branch'] ?? null), 'Locator identity mismatch');
     if ($record['branch'] !== '') {

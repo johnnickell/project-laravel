@@ -28,8 +28,6 @@ jobs:
           STARTER_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
         run: bash scripts/setup-ci-tooling
       - name: Run the Laravel gate
-        env:
-          FIGHT_MANAGED_BUILD: '1'
         run: |
           : "${FIGHT_TOOLING_LAUNCHER:?Verified launcher missing}" "${FIGHT_TOOLING_PAIR:?Verified pair missing}"
           ./bin/build

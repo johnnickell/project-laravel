@@ -1,7 +1,7 @@
 # Local Docker, worktrees and build evidence
 
 Use Git and the [verified Agent OS launcher](#shared-php-rollout-boundary) for planning, archive and runtime selection.
-The build and remaining legacy runtime paths require Python 3, Docker with native Compose v2 `!override` support, and normal
+Only the remaining legacy runtime paths require Python 3. The build and runtime use Docker with native Compose v2 `!override` support and normal
 dependency access. Worktrunk is needed only for guarded source removal and must support
 `remove --foreground --format=json --yes`.
 
@@ -492,19 +492,19 @@ different private store. These commands work offline without system PHP, Python 
 holds the command until the supplier launcher or exact pair is restored. Review a preview before any authorized
 `--apply`; qualification applies belong in disposable copies.
 
-For the local build pilot, run `FIGHT_MANAGED_BUILD=1 ./bin/build` from the selected checkout. It uses managed
-planning and the shared phase runner (API 1, `planning`, `build`, `build-workflow`). Laravel still owns the
-cache checks, Compose selection, dependency preparation and application gate. This pilot still needs Python
-for the Laravel cache and runtime adapters and Docker for application PHP. CI selects this build mode after
-verifying the supplier kit.
+Run `./bin/build` from the selected checkout. It uses the managed host PHP and shared phase runner (API 1,
+`planning`, `build`, `build-workflow`, `runtime`, `runtime-workflow`). No system PHP or Python is needed on the
+host; the preparation and application gate still use Docker and application PHP. CI runs the same command
+after verifying the supplier kit. The schema 9 cache checks and receipt locations are unchanged: compatible
+managed receipts are still eligible if every input, artifact and original evidence check matches.
 
 On a miss, the build records its checkout, branch, revision, Compose project and exact tooling pair before
-dependency or Docker effects. Preparation is limited to 1,800 seconds in both modes; a timeout fails the build
-without starting the application gate. If the build fails or is interrupted, rerun it from the same checkout with
-`FIGHT_MANAGED_BUILD=1`. It repeats the gate on the saved pair, without consulting the active default or reusing
-partial work. Restore a missing pair from the supplier's verified kit.
+dependency or Docker effects. Preparation stops after 1,800 seconds; a timeout does not start the application
+gate. If the build fails or is interrupted, rerun `./bin/build` from the same checkout. The build uses the
+recorded pair even if another pair is active or there is no default. Restore a missing pair from the supplier's
+verified kit. A conflicting build and runtime pin holds the build rather than changing either record.
 
-An unreadable or malformed build pointer stops both modes, even with `--force`: it may be the only reference
+An unreadable or malformed build pointer stops the command, even with `--force`: it may be the only reference
 to a pending build. A missing, unreadable or invalid pending receipt also stops the build. Keep the state and
 recover the original record or restore read access before retrying; don't delete the pointer or fall back to a
 different pair. A recognizable success pointer still falls back to a full gate when its application evidence no
@@ -531,7 +531,7 @@ active default allows resuming a verified pin or using an explicitly selected in
 Ordinary `down` uses the native inventory and exact container and network IDs, not the source Compose file.
 It does not remove volumes or images. A foreign or stopped consumer holds the affected operation, and a
 managed runtime that reappears after source removal holds for recovery. `up` with configured HTTPS discovery
-or browser tools, `finish` outside macOS, standalone ingress and the build cache still use Python. For managed
+or browser tools, `finish` outside macOS and standalone ingress still use Python. For managed
 ingress, Laravel checks `ingress,ingress-workflow` and the exact canonical supplier checkout. The supplier
 owns certificates and routes; Laravel keeps Compose, readiness and browser-tool checks. Application PHP remains
 in the container.
@@ -563,7 +563,7 @@ or original revision is held rather than adopted. After the
 runtime directory is gone, the guard checks that exact file again, not the shared runtime parent. The source
 hold includes unknown host readers and does not inspect processes inside peer containers.
 
-The build and runtime Python paths remain until their replacements meet the same recovery and safety checks.
+The remaining runtime Python paths stay in place until their replacements meet the same recovery and safety checks.
 Local switches for those pilots do not change a recorded pair.
 
 ### Hosted tooling setup

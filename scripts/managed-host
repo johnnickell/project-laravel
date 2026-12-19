@@ -1,13 +1,15 @@
 #!/bin/sh
 set -eu
 
+entry=$1
+shift
 launcher=${FIGHT_TOOLING_LAUNCHER:-${HOME:?Set HOME or FIGHT_TOOLING_LAUNCHER}/.fight-php-tooling/fight-tooling}
 case "$launcher" in
     /*) ;;
     *) launcher= ;;
 esac
 if [ ! -x "$launcher" ]; then
-    printf '%s\n' 'Managed runtime needs the installed Agent OS fight-tooling launcher. Restore the verified kit or set FIGHT_TOOLING_LAUNCHER to its installed launcher.' >&2
+    printf '%s\n' 'This command needs the installed Agent OS fight-tooling launcher. Restore the verified kit or set FIGHT_TOOLING_LAUNCHER to its installed launcher.' >&2
     exit 1
 fi
 
@@ -22,8 +24,8 @@ if [ -z "$pair" ]; then
         esac
     else
         phase=recovery-reader
-        # Bootstrap only the checkout/locator reader. With no default this
-        # cannot admit an unpinned operation, even if another pair is installed.
+        # Bootstrap only the recovery reader. The entry point still requires
+        # a recorded pair for effects when there is no active default.
         for candidate in "$store"/pairs/*; do
             if "$launcher" discover "${candidate##*/}" 1 - >/dev/null 2>&1; then
                 pair=${candidate##*/}
@@ -34,7 +36,7 @@ if [ -z "$pair" ]; then
 fi
 case "$pair" in ''|*[!0123456789abcdef]*) pair= ;; esac
 if [ "${#pair}" -ne 64 ]; then
-    printf '%s\n' 'Managed runtime cannot start the locator reader. Restore the recorded pair or install the verified Agent OS kit.' >&2
+    printf '%s\n' 'Cannot start the Fight tooling recovery reader. Restore the recorded pair or install the verified Agent OS kit.' >&2
     exit 1
 fi
-exec "$launcher" run "$pair" 1 - "$PWD/scripts/native-runtime.php" "$launcher" "$requested" "$phase" "$@"
+exec "$launcher" run "$pair" 1 - "$PWD/scripts/$entry" "$launcher" "$requested" "$phase" "$@"

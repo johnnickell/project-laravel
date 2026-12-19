@@ -1,4 +1,4 @@
 #!/usr/bin/env sh
 set -eu
 cd "$(dirname "$0")/.."
-exec sh scripts/managed-runtime "$@"
+exec sh scripts/managed-host native-runtime.php "$@"
