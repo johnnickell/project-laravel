@@ -12,6 +12,7 @@ try {
     require __DIR__.'/build-inputs.php';
     require __DIR__.'/build-phase.php';
     require __DIR__.'/build-policy.php';
+    require __DIR__.'/build-verification.php';
 
     [, $launcher, $requested, $phase] = $argv;
     exit(nativeBuild(dirname(__DIR__), $launcher, $requested, $phase, array_slice($argv, 4)));

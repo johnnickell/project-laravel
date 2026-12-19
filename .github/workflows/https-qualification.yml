@@ -1,0 +1,49 @@
+name: TASK-00040 hosted HTTPS qualification
+
+on:
+  pull_request:
+    branches: [develop]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  actions: read # Restore this run's own tooling selection on retry.
+
+jobs:
+  https-pilot:
+    # Temporary, not required. Remove this workflow and its fixture before implementation A.
+    if: >-
+      github.repository == 'johnnickell/project-laravel' &&
+      github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'feature/task-00040-shared-php-tooling'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SUBJECT: ${{ github.event.pull_request.head.sha }}
+      SUPPLIER_REVISION: b0894b3549a7ffb12238ecb785b5943ace813843
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ env.SUBJECT }}
+          persist-credentials: false
+      - uses: ./.github/actions/laravel-tooling
+        with:
+          kit: ${{ vars.FIGHT_TOOLING_KIT }}
+          github-token: ${{ github.token }}
+          subject: ${{ env.SUBJECT }}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: johnnickell/fight-agent-os
+          ref: ${{ env.SUPPLIER_REVISION }}
+          path: .runs/https-supplier
+          persist-credentials: false
+      - name: Exercise the stock enrolled wrapper
+        run: timeout --signal=TERM --kill-after=2m 35m bash scripts/qualify-hosted-https
+      - name: Save bounded fixture evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: laravel-https-pilot-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/laravel-https-evidence.txt
+          if-no-files-found: warn

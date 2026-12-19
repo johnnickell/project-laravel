@@ -46,8 +46,9 @@ private project context under the provider's `docs/engineering/PROJECT_CONTEXT.m
   any scoped persistence decision. Consume Fight Common and Fight AccessControl through published Composer
   contracts. Their Domain/Application code remains upstream; do not add a Fight Laravel package or adapter.
 - `./bin/build` is the canonical local and [hosted gate](../../.github/workflows/build.yml). Use normal cache
-  behavior and the detached pre-submit check in [AGENTS.md](../../AGENTS.md#pre-submit-gate). Keep fresh
-  planning validation distinct from any reused original application receipt. Use `./bin/phpunit`,
+  behavior, the [applicable comparison](../../docs/engineering/LOCAL_TOOLING.md#select-verification) and the
+  detached pre-submit check in [AGENTS.md](../../AGENTS.md#pre-submit-gate). Report planning-only selection,
+  fresh application checks and reused application evidence separately. Use `./bin/phpunit`,
   `./bin/composer`, `./bin/artisan` and `./bin/exec` for focused work. Follow [local tooling](../../docs/engineering/LOCAL_TOOLING.md)
   for `./bin/up`, `./bin/down`, exact registered worktree selection and `./bin/runtime finish`. Keep tool caches
   in `var/cache/`. Use offline `./bin/planning-check --write` and `./bin/planning-check` for authorized planning

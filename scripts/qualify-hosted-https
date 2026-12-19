@@ -1,0 +1,286 @@
+#!/usr/bin/env bash
+# Temporary TASK-00040 qualification. Run only in its dedicated GitHub-hosted VM.
+set -Eeuo pipefail
+umask 022
+project=$(pwd -P)
+supplier="$project/.runs/https-supplier"
+evidence="$RUNNER_TEMP/laravel-https-evidence.txt"
+: > "$evidence"
+note() { printf '%s\n' "$*" | tee -a "$evidence"; }
+hold() { note "HOLD: $*"; exit 1; }
+phase=preflight
+trap 'note "HOLD: $phase (exit $?)"' ERR
+note "subject=$SUBJECT supplier=$SUPPLIER_REVISION pair=${FIGHT_TOOLING_PAIR:?} runner=$ImageOS/$ImageVersion uid=$(id -u):$(id -g)"
+[[ ${GITHUB_ACTIONS:-} == true && $RUNNER_ENVIRONMENT == github-hosted && $GITHUB_EVENT_NAME == pull_request && $(id -u) != 0 ]] || hold 'requires the ordinary non-root hosted runner'
+[[ $(git rev-parse HEAD) == "$SUBJECT" && $(git -C "$supplier" rev-parse HEAD) == "$SUPPLIER_REVISION" ]] || hold 'unexpected Git revision'
+[[ -z $(git status --porcelain) && -z $(git -C "$supplier" status --porcelain) ]] || hold 'fixture inputs are not clean'
+unset DOCKER_CONTEXT
+export DOCKER_HOST=unix:///var/run/docker.sock
+[[ -S /var/run/docker.sock ]] || hold 'local Unix Docker socket unavailable'
+daemon=$(docker info --format '{{.ID}}')
+[[ -n $daemon ]] || hold 'Docker identity unavailable'
+# The supplier uses fixed names. Never try it on a shared engine or occupied listeners.
+containers=$(docker ps -aq)
+networks=$(docker network ls --format '{{.Name}}')
+volumes=$(docker volume ls -q)
+listeners=$(ss -H -ltn '( sport = :80 or sport = :443 )')
+[[ -z $containers && -z $volumes && -z $listeners && $(sort <<< "$networks") == $'bridge\nhost\nnone' ]] || hold 'Docker or loopback listeners not a fresh fixture'
+note "daemon=$daemon front-door=independent (loopback only)"
+phase='install fixture prerequisite tools'
+sudo apt-get update -qq > "$RUNNER_TEMP/https-apt.log" 2>&1
+sudo apt-get install -y --no-install-recommends mkcert libnss-wrapper >> "$RUNNER_TEMP/https-apt.log" 2>&1
+nss=$(dpkg -L libnss-wrapper | grep '/libnss_wrapper\.so$')
+[[ -f $nss && ! -L $nss ]] || hold 'fixture resolver library missing'
+for tool in curl jq openssl mkcert getent; do command -v "$tool" >/dev/null || hold "missing $tool"; done
+
+fixture=$(mktemp -d "$RUNNER_TEMP/laravel-https.XXXXXXXX")
+# Give stock containers ordinary runner checkout paths; never change generated permissions.
+selected="${project}-https-selected"
+peer="${project}-https-peer"
+git worktree add -b fixture/https-selected "$selected" "$SUBJECT"
+git worktree add -b fixture/https-peer "$peer" "$SUBJECT"
+for tree in "$selected" "$peer"; do
+    [[ $(git -C "$tree" rev-parse --show-toplevel) == "$tree" && $(git -C "$tree" rev-parse HEAD) == "$SUBJECT" ]]
+    [[ $(git -C "$tree" rev-parse --path-format=absolute --git-common-dir) == "$project/.git" ]]
+done
+export FIGHT_INGRESS_SUPPLIER="$supplier" CAROOT="$fixture/ca"
+export FIGHT_INGRESS_OPENSSL
+FIGHT_INGRESS_OPENSSL=$(command -v openssl)
+phase='prepare fixture-only CA and stock supplier CLI'
+mkdir "$CAROOT"
+mkcert -cert-file "$fixture/seed.pem" -key-file "$fixture/seed-key.pem" localhost > "$fixture/mkcert.log" 2>&1
+export CURL_CA_BUNDLE="$CAROOT/rootCA.pem"
+openssl x509 -in "$CURL_CA_BUNDLE" -noout -fingerprint -sha256 | tee -a "$evidence"
+(cd "$supplier"; sh scripts/runtime-php --version) > "$fixture/supplier-cli.log" 2>&1
+note "supplier-cli $(sed -n '1p' "$fixture/supplier-cli.log")"
+export FIGHT_RUNTIME_PHP_PREPARED_ONLY=1
+sd() { "$supplier/bin/local-domain" "$@"; }
+si() { "$supplier/bin/ingress" "$@"; }
+sd --help > "$fixture/domain-help"
+si --help > "$fixture/ingress-help"
+for capability in lookup retirement with-retirement; do grep -Fq "$capability" "$fixture/domain-help"; done
+grep -Fq -- --expect-binding "$fixture/ingress-help"
+
+# Only commands admitted by this clean fixture are eligible for ordinary stock cleanup.
+owned=()
+front_started=no
+cleanup() {
+    local status=$? failed=0 tree current
+    set +e
+    trap - ERR
+    current=$(docker info --format '{{.ID}}' 2>/dev/null)
+    if [[ $current != "$daemon" ]]; then
+        note 'Cleanup held: original Docker endpoint cannot be verified'
+        exit 1
+    fi
+    for tree in "${owned[@]}"; do
+        if [[ $(git -C "$tree" rev-parse HEAD 2>/dev/null) != "$SUBJECT" || $(git -C "$tree" rev-parse --show-toplevel 2>/dev/null) != "$tree" ]]; then
+            note 'Cleanup held: fixture checkout changed'; failed=1; continue
+        fi
+        if ! "$project/bin/down" --worktree "$tree" >> "$fixture/cleanup.log" 2>&1; then
+            note 'Cleanup held: stock Laravel down refused'; failed=1
+        fi
+    done
+    if [[ $front_started == yes ]] && ! si down >> "$fixture/cleanup.log" 2>&1; then
+        note 'Cleanup held: stock supplier down refused'; failed=1
+    fi
+    remaining=$(docker ps -aq 2>/dev/null) || failed=1
+    [[ -z $remaining ]] || { note 'Cleanup held: containers remain, no broad removal attempted'; failed=1; }
+    note "Stock cleanup status=$failed; data, fixture registry and CA left to private VM disposal"
+    if (( failed )); then exit 1; fi
+    exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 143' TERM HUP INT
+
+# Save only stage status and the two known failure signatures, never raw logs or keys.
+probe() {
+    local name=$1; shift
+    phase=$name
+    if "$@" > "$fixture/$name.log" 2>&1; then
+        note "PASS: $name"
+    else
+        note "HOLD: $name"
+        if grep -Fq 'nginx.conf' "$fixture/$name.log" && grep -Fq 'Permission denied' "$fixture/$name.log"; then
+            note 'Observed nginx.conf permission denial'
+        fi
+        if grep -Fq 'chown("/tmp/client", 101) failed' "$fixture/$name.log"; then
+            note 'Observed preview /tmp/client chown denial'
+        fi
+        return 1
+    fi
+}
+
+phase='enroll ordinary version 1 bindings'
+zone=local.laravel-pilot.example
+sd initialize > "$fixture/initialize.log"
+registry=$(sd status | jq -er 'select(.version == 1) | .registry_id')
+plan_apply() {
+    local path=$1 plan; shift
+    plan=$(sd plan --project-root "$project" "$@")
+    jq -e --arg path "$path" --arg zone "$zone" '.checkout == $path and (.next_host == $zone or (.next_host | endswith("." + $zone)))' <<< "$plan" >/dev/null
+    sd apply "$(jq -er .plan <<< "$plan")" > "$fixture/apply.log"
+}
+lookup() { sd lookup --project-root "$project" --expect-registry "$registry" "$@"; }
+plan_apply "$project" --primary --namespace "$zone"
+for tree in "$selected" "$peer"; do
+    lookup --worktree "$tree" | jq -e '.state == "unbound"' >/dev/null
+    plan_apply "$tree" --worktree "$tree" --task TASK-00040
+done
+plan_apply "$selected" --worktree "$selected" --task TASK-00040 --mailpit on
+plan_apply "$project" --primary --tool horizon --tool-state on
+selected_binding=$(lookup --worktree "$selected" | jq -ce 'select(.state == "bound") | .binding')
+peer_binding=$(lookup --worktree "$peer" | jq -ce 'select(.state == "bound") | .binding')
+main_binding=$(lookup | jq -ce 'select(.state == "bound") | .binding')
+selected_host=$(jq -er .host <<< "$selected_binding")
+peer_host=$(jq -er .host <<< "$peer_binding")
+main_host=$(jq -er .host <<< "$main_binding")
+mail_host=$(jq -er .mailpit <<< "$selected_binding")
+horizon_host=$(jq -er '.tools[] | select(.name == "horizon") | .host' <<< "$main_binding")
+unknown="unknown.$zone"
+[[ $selected_host != "$peer_host" && $main_host == "$zone" ]]
+note "registry=v1/$registry selected=$(jq -r .compose_project <<< "$selected_binding") peer=$(jq -r .compose_project <<< "$peer_binding")"
+
+# Restrict normal name resolution to these processes; do not edit /etc/hosts or system trust.
+cp /etc/hosts "$fixture/hosts"
+for host in "$selected_host" "$peer_host" "$main_host" "$mail_host" "$horizon_host" "$unknown"; do
+    [[ $host == "$zone" || $host =~ ^[a-z0-9-]+\.local\.laravel-pilot\.example$ ]]
+    printf '127.0.0.1 %s\n' "$host" >> "$fixture/hosts"
+done
+export NSS_WRAPPER_HOSTS="$fixture/hosts" LD_PRELOAD="$nss"
+for host in "$selected_host" "$peer_host" "$main_host" "$mail_host" "$horizon_host" "$unknown"; do
+    [[ $(getent ahostsv4 "$host" | awk '{print $1}' | sort -u) == 127.0.0.1 ]] || hold 'fixture resolution unavailable'
+done
+probe supplier-setup si setup --front-door independent
+probe certificate-setup "$project/bin/ingress" certificate --certificate-action setup
+front_started=yes
+if ! probe front-door si up --bind-ports; then
+    # The stock UID/modes and known error signature distinguish the prior non-root hold.
+    config="$supplier/var/local-ingress/nginx.conf"
+    [[ ! -f $config ]] || stat -c 'nginx.conf mode=%a owner=%u:%g' "$config" | tee -a "$evidence"
+    ids=$(docker ps -aq --filter label=com.docker.compose.project=fight-local-ingress --filter label=com.docker.compose.service=nginx)
+    if [[ $ids =~ ^[a-f0-9]{12,64}$ ]]; then
+        docker inspect --format 'front-door user={{.Config.User}} cap-drop={{.HostConfig.CapDrop}} cap-add={{.HostConfig.CapAdd}}' "$ids" | tee -a "$evidence"
+        if docker logs --tail 20 "$ids" 2>&1 | grep -F 'open() "/etc/nginx/nginx.conf" failed (13: Permission denied)' >/dev/null; then
+            note 'REPRODUCED: Work 18 non-root front-door nginx.conf denial; no Laravel startup attempted'
+        fi
+    fi
+    hold 'no stock front door; preview and route matrix untested'
+fi
+front_id=$(docker ps -q --filter label=com.docker.compose.project=fight-local-ingress --filter label=com.docker.compose.service=nginx)
+[[ $front_id =~ ^[a-f0-9]{12,64}$ ]] || hold 'front door is not a single owned container'
+docker inspect "$front_id" | jq -e --arg supplier "$supplier" '
+    length == 1 and .[0].Config.Labels["io.fight.ingress.owner"] == $supplier
+    and .[0].NetworkSettings.Ports == {"80/tcp":[{HostIp:"127.0.0.1",HostPort:"80"}],
+        "443/tcp":[{HostIp:"127.0.0.1",HostPort:"443"}]}' >/dev/null
+leaf="$supplier/var/local-ingress/certs/$zone/localhost.pem"
+for host in "$selected_host" "$peer_host" "$main_host" "$mail_host" "$horizon_host"; do
+    openssl verify -CAfile "$CURL_CA_BUNDLE" -verify_hostname "$host" "$leaf" >/dev/null
+done
+
+up() {
+    local tree=$1; shift
+    if [[ $tree == "$project" ]]; then "$project/bin/up" "$@"
+    else "$project/bin/up" --worktree "$tree" --task TASK-00040 "$@"; fi
+}
+prepare() {
+    local tree=$1 token=$2
+    owned+=("$tree")
+    probe "images-$token" up "$tree" --build-only
+    if [[ $tree == "$selected" ]]; then
+        (cd "$selected"; ./bin/composer install --no-interaction --prefer-dist --no-progress
+         ./bin/runtime docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp --volume "$PWD:/app" --workdir /app \
+             "$(./bin/runtime image-name build)" sh -ec 'npm ci --prefix client --no-audit --no-fund; cd client; node prepare-font-cache.mjs; npm run build') \
+            > "$fixture/app-dependencies.log" 2>&1
+    else
+        cp -a "$selected/vendor" "$tree/vendor"
+        cp -a "$selected/public/build" "$tree/public/build"
+    fi
+    printf '%s\n' "$token-$SUBJECT" > "$tree/public/fixture-route.txt"
+}
+request() { curl --disable --noproxy '*' --proto '=https' --cacert "$CURL_CA_BUNDLE" --max-time 8 "$@"; }
+witness() {
+    local host=$1 token=$2
+    [[ $(request --retry 4 --retry-all-errors --retry-max-time 20 --fail --silent --show-error "https://$host/fixture-route.txt") == "$token-$SUBJECT" ]]
+    request --fail --silent --show-error "https://$host/" >/dev/null
+}
+reject() {
+    local url=$1 code rc=0
+    code=$(request --silent --output /dev/null --write-out '%{http_code}' "$url") || rc=$?
+    # A failed lookup, timeout, refused socket, or invalid certificate is not route-withdrawal proof.
+    [[ ( $rc == 35 && $code == 000 ) || ( $rc == 0 && $code =~ ^(403|404|421|503)$ ) ]]
+    note "Route not offered: TLS/HTTP status $rc/$code"
+}
+
+phase='prepare selected Laravel app'
+prepare "$selected" selected
+if ! probe selected-start up "$selected"; then
+    ids=$(docker ps -aq --filter "label=com.docker.compose.project=$(jq -r .compose_project <<< "$selected_binding")" \
+        --filter label=com.docker.compose.service=fight-https-preview)
+    if [[ $ids =~ ^[a-f0-9]{12,64}$ ]]; then
+        docker inspect --format 'preview user={{.Config.User}} cap-drop={{.HostConfig.CapDrop}}' "$ids" | tee -a "$evidence"
+        if docker logs --tail 20 "$ids" 2>&1 | grep -F 'chown("/tmp/client", 101) failed' >/dev/null; then
+            note 'REPRODUCED: Work 17 preview /tmp/client chown denial'
+        fi
+    fi
+    hold 'no positive selected startup; peer and browser routes untested'
+fi
+phase='first trusted checkout witness'
+witness "$selected_host" selected
+note 'PASS: one positive trusted Laravel route'
+prepare "$peer" peer
+probe peer-start up "$peer"
+witness "$peer_host" peer
+reject "https://$unknown/"
+reject "https://$mail_host/readyz"
+
+phase='exact standalone preview and registration custody'
+preview() { "$project/bin/ingress" preview --worktree "$selected"; }
+probe standalone-preview preview
+wrong="$(jq -er .id <<< "$peer_binding"):$peer_host"
+if si preview --consumer-root "$project" --worktree "$selected" --expect-binding "$wrong" > "$fixture/wrong-binding.log" 2>&1; then
+    hold 'peer binding unexpectedly accepted for selected checkout'
+fi
+grep -Fq 'Enrolled preview binding mismatch' "$fixture/wrong-binding.log"
+[[ $(lookup --worktree "$peer" | jq -c .binding) == "$peer_binding" ]]
+if up "$selected" --horizon-ui "https://$horizon_host" > "$fixture/worktree-horizon.log" 2>&1; then hold 'worktree Horizon accepted'; fi
+grep -Fq 'Horizon HTTPS is for main only' "$fixture/worktree-horizon.log"
+if up "$selected" --mailpit-inbox "https://$peer_host" > "$fixture/wrong-mailpit.log" 2>&1; then hold 'ungranted Mailpit accepted'; fi
+grep -Fq 'Offer only the exact authorized mailpit URL' "$fixture/wrong-mailpit.log"
+probe selected-mailpit up "$selected" --mailpit-inbox "https://$mail_host"
+if preview > "$fixture/browser-gateway-conflict.log" 2>&1; then hold 'generic preview accepted beside selected browser gateway'; fi
+grep -Fq 'Browser-tool gateway is active' "$fixture/browser-gateway-conflict.log"
+request --fail --silent --show-error "https://$mail_host/readyz" >/dev/null
+witness "$selected_host" selected
+witness "$peer_host" peer
+probe selected-generic up "$selected"
+reject "https://$mail_host/readyz"
+
+phase='main-only Horizon'
+prepare "$project" main
+probe main-horizon "$project/bin/up" --horizon-ui "https://$horizon_host"
+witness "$main_host" main
+request --fail --silent --show-error "https://$horizon_host/horizon" >/dev/null
+reject "https://$main_host/horizon"
+
+phase='scoped shutdown and restart beside the same healthy peer'
+peer_project=$(jq -er .compose_project <<< "$peer_binding")
+peer_id=$(docker ps -q --filter "label=com.docker.compose.project=$peer_project" --filter label=com.docker.compose.service=redis)
+[[ $peer_id =~ ^[a-f0-9]{12,64}$ ]]
+peer_state() { docker inspect --format '{{.Id}} {{.State.Pid}} {{.State.StartedAt}} {{.State.Health.Status}}' "$peer_id"; }
+peer_before=$(peer_state)
+[[ $peer_before == *' healthy' ]]
+peer_redis() { (cd "$peer"; ./bin/runtime docker compose exec -T redis redis-cli "$@"); }
+[[ $(peer_redis SET laravel-https-fixture "$SUBJECT") == OK ]]
+probe selected-down "$project/bin/down" --worktree "$selected"
+reject "https://$selected_host/fixture-route.txt"
+witness "$peer_host" peer
+[[ $(peer_state) == "$peer_before" && $(lookup --worktree "$peer" | jq -c .binding) == "$peer_binding" ]]
+[[ $(peer_redis GET laravel-https-fixture) == "$SUBJECT" ]]
+probe selected-restart up "$selected"
+witness "$selected_host" selected
+witness "$peer_host" peer
+[[ $(peer_state) == "$peer_before" ]]
+[[ $(peer_redis GET laravel-https-fixture) == "$SUBJECT" ]]
+sd status --expect-registry "$registry" | jq -e '.version == 1' >/dev/null
+note 'PASS: scoped HTTPS probe including healthy peer identity and data; stock cleanup follows'

@@ -500,7 +500,34 @@ different private store. These commands work offline without system PHP, Python 
 holds the command until the supplier launcher or exact pair is restored. Review a preview before any authorized
 `--apply`; qualification applies belong in disposable copies.
 
-Run `./bin/build` from the selected checkout. It uses the managed host PHP and shared phase runner (API 1,
+### Select verification
+
+Run `./bin/build` from the selected checkout. With an API 1 kit that offers `verification-selection`, the
+command compares against `refs/remotes/origin/develop` by default, including staged, unstaged and untracked
+changes. For a different PR target, set `FIGHT_VERIFY_BASE` to its known target ref or exact commit. A
+confirmed planning-only change runs offline `./bin/planning-check` and Git whitespace checks without
+application setup. The logs say the application gate was unaffected, not that it passed. Policies, scripts,
+workflow configuration and other non-record inputs still select the application gate. An empty or uncertain
+comparison, missing capability, recorded runtime or build recovery uses the application path. The approved
+pilot kit lacks `verification-selection`; do not count its full fallback as planning-only qualification.
+
+`./bin/build --full` selects both planning and the application gate, preserving eligible cache reuse.
+`./bin/build --force` also bypasses reusable application evidence. CI checks out the exact PR head and compares
+it to the PR base with full history, not to the previous PR commit. For pushes it uses the recorded before/after
+range, or selects all checks if it cannot prove ancestry. An administrative B on an implementation PR still has
+the implementation diff against the target. Verify the required hosted gate separately on A and B.
+
+When an approved kit exposes the selector, qualify it in an unbound disposable checkout. Use a known
+comparison commit and change only an eligible TASK's priority, refreshing generated Markdown as needed.
+Run `FIGHT_VERIFY_BASE=<comparison> ./bin/build`; require planning and whitespace success, application
+reported unaffected, and no Docker, dependency, database or ingress effects. An invalid TASK edit and,
+separately, trailing whitespace must fail the selected gate. Restore the valid planning edit, then add a
+maintained source change and confirm the application gate is selected. Repeat with committed changes against
+the same comparison, including a planning-only last commit on an implementation branch.
+
+### Application gate and recovery
+
+The application gate uses managed host PHP and the shared phase runner (API 1,
 `planning`, `build`, `build-workflow`, `runtime`, `runtime-workflow`). No system PHP or Python is needed on the
 host; the preparation and application gate still use Docker and application PHP. CI runs the same command
 after verifying the supplier kit. The schema 9 cache checks and receipt locations are unchanged: compatible
@@ -581,12 +608,18 @@ published digest of `VERIFY-SHA256SUMS`). This is public configuration, not a se
 the supplier changes the approved kit; do not commit a Laravel release pin or use `latest`. Keep the same
 selection for both required hosted proofs for this TASK.
 
-The setup job checks the exact starter commit, requires Linux x86-64, verifies the immutable release and tag
-against the supplier repository, authenticates release assets and checks the published manifest before extraction.
-It installs the exact Linux pair in a private store, checks the capability and identity record, and runs the
-supplier's exact-file smoke. Only then does CI expose the launcher and pair to `./bin/build`. It never activates a
-default. Missing or mismatched inputs fail setup before the gate. The log records the runner image and architecture,
-run URL, starter revision and exact provider and CLI identities. Local container runs do not count as hosted proof.
+The [Build workflow](../../.github/workflows/build.yml) uses the pinned Agent OS `setup-fight-tooling` action.
+It verifies the exact checked-out commit, the immutable public kit and its Linux x86-64 pair, and exposes only
+the verified private launcher to the gate. It does not activate a default or persist checkout credentials.
+The first attempt saves `fight-tooling-selection-build` before installation. A retry restores this run's saved
+selection and never resolves the Actions variable again. If the original checkpoint is missing, the retry must
+hold; investigate before an operator authorizes a new run. The `fight-tooling-identity-build-<attempt>` artifact
+records the safe selection, exact subject, provider and CLI identities and capabilities, and runner image and
+architecture. A local container run is not hosted proof. Keep the required `build` job name unchanged.
+
+The temporary TASK-00040 hosted HTTPS workflow is separate and non-required. It runs only on the authorized
+same-repository draft branch to `develop`, checks out the event's exact head, and uses a private Ubuntu VM.
+Its evidence is not implementation A or administrative B proof. Remove the workflow and probe before A.
 
 `etc/local-tooling.json` binds local runtime setup, the gate and artifact paths. Update it whenever
 those contracts change. `scripts/local_tooling` owns this checkout's adapters. Guarded native removal modules

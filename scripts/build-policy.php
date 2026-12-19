@@ -296,9 +296,12 @@ function buildRun(
 function nativeBuild(string $root, string $launcher, string $requested, string $phase, array $arguments): int
 {
     $config = runtimeConfig($root);
+    $base = getenv('FIGHT_VERIFY_BASE');
+    $head = getenv('FIGHT_VERIFY_HEAD');
+    $full = in_array('--full', $arguments, true) || in_array('--force', $arguments, true);
     Native::require(
-        array_all($arguments, static fn ($arg): bool => in_array($arg, ['--force', ...($config['build_options'] ?? [])], true)),
-        'Usage: ./bin/build [--force]'
+        array_all($arguments, static fn ($arg): bool => in_array($arg, ['--full', '--force', ...($config['build_options'] ?? [])], true)),
+        'Usage: ./bin/build [--full | --force]'
     );
     $selection = runtimeSelection($root, null);
     Native::require(
@@ -312,6 +315,12 @@ function nativeBuild(string $root, string $launcher, string $requested, string $
     $control = $sibling ? $evidenceDir : runtimeDirectory($root.'/var');
     $production = runtimeDirectory($evidenceRoot.($sibling ? '/production' : '/.runs/production'));
     $cache = $control.'/build.json';
+    if (
+        ! $full && $selection['pin'] === null && $phase === 'bootstrap' && ! isset(buildPointer($cache)['managed_pending'])
+        && buildPlanningOnly($root, $base === false ? 'refs/remotes/origin/develop' : $base, $head === false ? null : $head)
+    ) {
+        return 0;
+    }
     if ($sibling && $selection['current'] === null) {
         runtimePin($selection, null);
     }

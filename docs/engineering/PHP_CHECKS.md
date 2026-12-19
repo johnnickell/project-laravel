@@ -1,7 +1,7 @@
 # Check maintained PHP
 
-Run `./bin/build` from the selected checkout for the required local gate. It prepares locked dependencies on a
-cache miss; see [local tooling](LOCAL_TOOLING.md). For a focused check before the gate on a clean checkout,
+Use `./bin/build` from the selected checkout for the [applicable local gate](LOCAL_TOOLING.md#select-verification).
+Maintained PHP changes select the application gate, which prepares locked dependencies on a cache miss. For a focused check before the gate on a clean checkout,
 first run `./bin/composer install --no-interaction --prefer-dist --no-progress`. With the checkout's build image
 and `vendor/` already prepared, run these from the same checkout; no running application stack is needed:
 
