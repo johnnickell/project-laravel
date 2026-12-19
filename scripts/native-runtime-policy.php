@@ -13,6 +13,9 @@ const RESOURCE_KINDS = ['containers', 'networks', 'volumes'];
 const RETIREMENT_KINDS = ['containers', 'networks', 'volumes', 'images'];
 const DATA_GUARD = 'postgres-data-guard';
 
+// Capture the caller's mask before the runtime entry point applies its private-state mask.
+define('RUNTIME_APP_UMASK', umask());
+
 function runtimeStat(string $path): ?array
 {
     clearstatcache(true, $path);
@@ -51,7 +54,12 @@ function runtimeAppDirectory(string $path): void
 {
     runtimeDirectory($path);
     // These checkout paths are mounted into the app, not private tooling state.
-    Native::require(is_dir($path) || @mkdir($path, 0755, true) || is_dir($path), 'Cannot create application directory '.$path);
+    $previous = umask(RUNTIME_APP_UMASK);
+    try {
+        Native::require(is_dir($path) || @mkdir($path, 0755, true) || is_dir($path), 'Cannot create application directory '.$path);
+    } finally {
+        umask($previous);
+    }
     runtimeDirectory($path);
 }
 

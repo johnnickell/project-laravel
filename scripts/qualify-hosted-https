@@ -292,6 +292,21 @@ up() {
     else "$project/bin/up" --worktree "$tree" --task TASK-00040 "$@"; fi
 }
 app_directories=(var/cache/laravel var/cache/laravel/data var/cache/laravel/views storage/framework/sessions storage/logs)
+app_path_modes() {
+    local tree=$1 token=$2 stage=$3 relative path state
+    for relative in var var/cache "${app_directories[@]}"; do
+        path="$tree/$relative"
+        if [[ -d $path && $(realpath -e -- "$path" 2>/dev/null) == "$path" ]] &&
+            state=$(stat -c '%a %u:%g' -- "$path" 2>/dev/null) && [[ $state =~ ^[0-7]{3,4}\ [0-9]+:[0-9]+$ ]]; then
+            :
+        elif [[ ! -L $path && ! -e $path && -x ${path%/*} ]]; then
+            state=absent
+        else
+            state=unavailable
+        fi
+        note "$token app-mode stage=$stage $relative $state"
+    done
+}
 # The build wrapper writes as the runner; stock FPM and Horizon use the image's app account.
 app_paths() {
     local tree=$1 token=$2 tag image user run output autoload owner result path i before blocked
@@ -379,18 +394,22 @@ prepare() {
             entries=$(find "$tree/$directory" -mindepth 1 -maxdepth 1 ! -name .gitignore -printf x -quit) &&
             [[ -z $entries ]] || hold "$token fixture $directory is not fresh"
     done
+    app_path_modes "$tree" "$token" before-images
     owned+=("$tree")
     probe "images-$token" up "$tree" --build-only
+    app_path_modes "$tree" "$token" after-images
     if [[ $tree == "$selected" ]]; then
-        (cd "$selected"; ./bin/composer install --no-interaction --prefer-dist --no-progress
-         ./bin/runtime docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp --volume "$PWD:/app" --workdir /app \
+        (cd "$selected"; ./bin/composer install --no-interaction --prefer-dist --no-progress) > "$fixture/app-composer.log" 2>&1
+        app_path_modes "$tree" "$token" after-composer
+        (cd "$selected"; ./bin/runtime docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp --volume "$PWD:/app" --workdir /app \
              "$(./bin/runtime image-name build)" sh -ec 'npm ci --prefix client --no-audit --no-fund; cd client; node prepare-font-cache.mjs; npm run build') \
-            > "$fixture/app-dependencies.log" 2>&1
+            > "$fixture/app-client.log" 2>&1
     else
         cp -a "$selected/vendor" "$tree/vendor"
         cp -a "$selected/public/build" "$tree/public/build"
         mkdir -p "$tree/var/cache/laravel/data" "$tree/var/cache/laravel/views"
     fi
+    app_path_modes "$tree" "$token" after-dependencies
     app_paths "$tree" "$token"
     printf '%s\n' "$token-$SUBJECT" > "$tree/public/fixture-route.txt"
 }

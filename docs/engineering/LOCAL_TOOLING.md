@@ -45,10 +45,11 @@ From the selected isolated checkout prepare dependencies/runtime with:
 ./bin/runtime inspect
 ```
 
-On a fresh checkout, Laravel creates its app cache directories with traversable modes, subject to the
-host umask. `up`, `exec` and the build do not change existing modes or owners. If a previous run left a
-cache path inaccessible to the app account, check the exact path on the host before changing anything.
-Tooling state beneath `var/worktrees/` remains private.
+On a fresh checkout, Laravel creates its app cache directories with mode `0755` filtered by the caller's
+umask, not the private mask used for runtime state. `up`, `exec` and the build do not change existing
+modes or owners. If a previous run or a restrictive umask left a cache path inaccessible to the app account,
+check the exact path and its parents on the host before changing anything. Tooling state beneath
+`var/worktrees/` remains private.
 
 After a PHP pin changes, run the same sequence. The Dockerfile change invalidates the old build receipt;
 use `./bin/build --force` when you deliberately need a fresh application gate for unchanged inputs. The two
