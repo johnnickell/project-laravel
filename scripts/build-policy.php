@@ -324,7 +324,11 @@ function nativeBuild(string $root, string $launcher, string $requested, string $
     if ($sibling && $selection['current'] === null) {
         runtimePin($selection, null);
     }
-    Native::mkdir($control);
+    if ($sibling) {
+        Native::mkdir($control);
+    } else {
+        runtimeAppDirectory($control);
+    }
     $lock = buildLock($control.'/build.lock');
     try {
         $pointer = buildPointer($cache);

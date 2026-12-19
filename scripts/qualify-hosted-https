@@ -291,10 +291,10 @@ up() {
     if [[ $tree == "$project" ]]; then "$project/bin/up" "$@"
     else "$project/bin/up" --worktree "$tree" --task TASK-00040 "$@"; fi
 }
+app_directories=(var/cache/laravel var/cache/laravel/data var/cache/laravel/views storage/framework/sessions storage/logs)
 # The build wrapper writes as the runner; stock FPM and Horizon use the image's app account.
 app_paths() {
-    local tree=$1 token=$2 tag image user run output owner result path i before
-    local -a paths=(var/cache/laravel var/cache/laravel/data var/cache/laravel/views storage/framework/sessions storage/logs)
+    local tree=$1 token=$2 tag image user run output autoload owner result path i before blocked
     local -a report fix=()
     tag=$(cd "$tree"; ./bin/runtime image-name api)
     image=$(docker image inspect --format '{{.Id}} {{.Config.User}} {{index .Config.Labels "io.fight.checkout"}}' "$tag")
@@ -310,46 +310,75 @@ app_paths() {
             --mount "type=bind,source=$tree,target=/app" --workdir /app "$image" sh -eu -c '
                 test "$(id -un)" = systemuser
                 printf "%s:%s\n" "$(id -u)" "$(id -g)"
-                php -r "require \"vendor/autoload.php\";" >&2
+                if php -r "require \"vendor/autoload.php\";" >&2; then printf "readable\n"; else printf "failed\n"; fi
+                # Check parent search permission before deciding that a child is missing.
+                searchable() {
+                    case $1 in */*) searchable "${1%/*}" || return "$?" ;; esac
+                    test -e "$1" || return 1
+                    test -d "$1" && test -x "$1" || return 2
+                }
                 for path do
-                    test -d "$path" && test -r "$path" && test -x "$path" || exit 31
-                    if ! test -w "$path"; then printf "write-denied\n"; continue; fi
-                    probe=$(mktemp "$path/.fixture-app-write.XXXXXXXX")
-                    printf "%s\n" app-write-probe > "$probe"
-                    read -r value < "$probe"
-                    rm -- "$probe"
-                    test "$value" = app-write-probe
-                    printf "read-write\n"
+                    if searchable "$path"; then
+                        if ! test -r "$path"; then printf "unreadable\n"
+                        elif ! test -w "$path"; then printf "write-denied\n"
+                        elif (
+                            probe=$(mktemp "$path/.fixture-app-write.XXXXXXXX") || exit 1
+                            trap "rm -f -- \"\$probe\"" EXIT
+                            printf "%s\n" app-write-probe > "$probe" && read -r value < "$probe" &&
+                                test "$value" = app-write-probe && rm -- "$probe"
+                        ); then printf "read-write\n"
+                        else printf "write-failed\n"; fi
+                    elif test "$?" -eq 1; then printf "missing\n"
+                    else printf "untraversable\n"; fi
                 done
-            ' sh "${paths[@]}") > "$output" 2> "$output.stderr" || run=$?
-        (( run == 0 )) || hold "$token app dependency/access preflight failed ($before, exit=$run)"
+            ' sh "${app_directories[@]}") > "$output" 2> "$output.stderr" || run=$?
+        (( run == 0 )) || hold "$token app access probe failed ($before, exit=$run)"
         mapfile -t report < "$output"
-        user=${report[0]:-}
-        [[ $user =~ ^[1-9][0-9]*:[1-9][0-9]*$ && ${#report[@]} -eq $((${#paths[@]} + 1)) ]] || hold "$token invalid app preflight result"
-        note "$token app-paths image=$image user=$user stage=$before autoload=readable"
-        for i in "${!paths[@]}"; do
-            path="$tree/${paths[i]}"
-            [[ $(realpath -e -- "$path") == "$path" && -d $path ]] || hold "$token unexpected fixture path ${paths[i]}"
-            owner=$(stat -c '%u:%g' -- "$path")
-            result=${report[i+1]}
+        user=${report[0]:-} autoload=${report[1]:-}
+        [[ $user =~ ^[1-9][0-9]*:[1-9][0-9]*$ && $autoload =~ ^(readable|failed)$ &&
+            ${#report[@]} -eq $((${#app_directories[@]} + 2)) ]] || hold "$token invalid app preflight result"
+        note "$token app-paths image=$image user=$user stage=$before autoload=$autoload"
+        blocked=no
+        for i in "${!app_directories[@]}"; do
+            path="$tree/${app_directories[i]}"
+            result=${report[i+2]}
+            owner=unavailable
+            if [[ -d $path && $(realpath -e -- "$path" 2>/dev/null) == "$path" ]] &&
+                owner=$(stat -c '%u:%g' -- "$path" 2>/dev/null) && [[ $owner =~ ^[0-9]+:[0-9]+$ ]]; then
+                :
+            else
+                owner=unavailable
+                blocked=yes
+            fi
             case $result in
                 read-write) ;;
                 write-denied)
-                    [[ $before == before && $owner == "$uid:$gid" && $user != "$owner" ]] ||
-                        hold "$token unexplained app write denial for ${paths[i]}"
-                    fix+=("$path")
+                    if [[ $before == before && $owner == "$uid:$gid" && $user != "$owner" ]]; then
+                        fix+=("$path")
+                    else blocked=yes; fi
                     ;;
+                missing|unreadable|untraversable|write-failed) blocked=yes ;;
                 *) hold "$token unrecognized app path result" ;;
             esac
-            note "$token app-paths ${paths[i]} owner=$owner access=$result"
+            note "$token app-paths ${app_directories[i]} owner=$owner access=$result"
         done
-        if [[ $before == after || ${#fix[@]} -eq 0 ]]; then break; fi
+        [[ $autoload == readable && $blocked == no ]] || hold "$token app dependency/access preflight failed ($before)"
+        if [[ ${#fix[@]} -eq 0 ]]; then break; fi
         # Handoff only fresh fixture directory entries to the service account, never the subtree or its files.
         sudo -n chown --no-dereference -- "$user" "${fix[@]}"
     done
 }
 prepare() {
-    local tree=$1 token=$2
+    local tree=$1 token=$2 directory entries
+    # Linked runtimes may have created the primary's var/worktrees, but not its app cache.
+    [[ ! -L $tree/var && ! -e $tree/var/cache && ! -L $tree/var/cache &&
+        -z $(git -C "$tree" status --porcelain) ]] || hold "$token fixture app cache is not fresh"
+    for directory in storage/framework/sessions storage/logs; do
+        [[ $(realpath -e -- "$tree/$directory") == "$tree/$directory" &&
+            -f $tree/$directory/.gitignore && ! -L $tree/$directory/.gitignore ]] &&
+            entries=$(find "$tree/$directory" -mindepth 1 -maxdepth 1 ! -name .gitignore -printf x -quit) &&
+            [[ -z $entries ]] || hold "$token fixture $directory is not fresh"
+    done
     owned+=("$tree")
     probe "images-$token" up "$tree" --build-only
     if [[ $tree == "$selected" ]]; then

@@ -47,6 +47,14 @@ function runtimeDirectory(string $path): string
     return $path;
 }
 
+function runtimeAppDirectory(string $path): void
+{
+    runtimeDirectory($path);
+    // These checkout paths are mounted into the app, not private tooling state.
+    Native::require(is_dir($path) || @mkdir($path, 0755, true) || is_dir($path), 'Cannot create application directory '.$path);
+    runtimeDirectory($path);
+}
+
 function runtimeGit(string $root, string $option): string
 {
     return Native::text(['git', 'rev-parse', '--path-format=absolute', $option], $root);
@@ -604,6 +612,10 @@ function runtimePin(array $selection, ?array $tooling, ?string $retirement = nul
         'Unpinned runtime locator branch does not match Git'
     );
     Native::require($current !== null || ! runtimeNonempty($state), 'Existing runtime has no ownership locator; retain it');
+    if ($state === $main.'/var/worktrees/'.$project) {
+        // Only var is shared with the app. Keep worktrees and its runtime state private.
+        runtimeAppDirectory($main.'/var');
+    }
     Native::mkdir($state);
     runtimeDirectory($state);
     $physical = runtimeStat($state);
@@ -824,7 +836,7 @@ HELP;
             }
             if ($action === 'exec') {
                 foreach (['var/cache/laravel', 'var/cache/phpunit'] as $directory) {
-                    Native::mkdir(runtimeDirectory($checkout.'/'.$directory));
+                    runtimeAppDirectory($checkout.'/'.$directory);
                 }
 
                 return runtimeForward([...$command, 'run', '--rm', '-T', 'api', ...$forward], $checkout, $lock, $environment);

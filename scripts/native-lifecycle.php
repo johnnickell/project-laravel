@@ -53,7 +53,7 @@ function runtimeUp(
 ): int {
     ['checkout' => $checkout, 'project' => $project] = $selection;
     foreach ($config['directories'] ?? [] as $directory) {
-        Native::mkdir(runtimeDirectory($checkout.'/'.$directory));
+        runtimeAppDirectory($checkout.'/'.$directory);
     }
     $phases = [
         [$config['startup'] ?? [], $environment],
