@@ -283,10 +283,17 @@ or stop a peer to clear a hold.
 
 ### Finish and resume
 
-On macOS, stock `bin/runtime finish` uses managed PHP from Docker retirement through removal of the last recovery
-file. It verifies the exact registration, ref, revision and publication before retiring Docker and rechecks local
-identity before the effects. A repeat after verified absence does not reprove publication. On other hosts,
-`finish` still uses the managed Python remover during rollout.
+On macOS and Linux, stock `bin/runtime finish` uses managed PHP from Docker retirement through removal of the
+last recovery file. It verifies the exact registration, ref, revision and publication before retiring Docker and
+rechecks local identity before the effects. A repeat after verified absence does not reprove publication. On
+other hosts, `finish` still uses the managed Python remover during rollout.
+
+On Linux, host removal needs GNU `find` and `mv` (with `--no-copy`), `getfacl` (`acl`), `lsattr` (`e2fsprogs`),
+and `lsof`. Use a host context that can inspect live processes through procfs and a filesystem
+that reports ACLs and flags. Nested mounts, including same-device binds, and any active or unqualified host
+reader hold removal. If a check is unavailable, keep source, Git and the remaining configuration and recovery
+file. Restore the missing tool or qualified visibility, then retry the same finish. Do not bypass the check or
+change the recorded pair. Separately eligible Docker retirement can already have completed.
 
 If a stock `down --retire` is pending, complete that Docker-only command before running `finish`. If `finish`
 was interrupted during Docker removal, rerun the original `finish` command on the same Docker endpoint instead.
@@ -531,7 +538,7 @@ active default allows resuming a verified pin or using an explicitly selected in
 Ordinary `down` uses the native inventory and exact container and network IDs, not the source Compose file.
 It does not remove volumes or images. A foreign or stopped consumer holds the affected operation, and a
 managed runtime that reappears after source removal holds for recovery. `up` with configured HTTPS discovery
-or browser tools, `finish` outside macOS and standalone ingress still use Python. For managed
+or browser tools, `finish` outside macOS and Linux, and standalone ingress still use Python. For managed
 ingress, Laravel checks `ingress,ingress-workflow` and the exact canonical supplier checkout. The supplier
 owns certificates and routes; Laravel keeps Compose, readiness and browser-tool checks. Application PHP remains
 in the container.

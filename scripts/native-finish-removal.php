@@ -12,20 +12,150 @@ function runtimeFinishProtect(string $main, string $path): void
 {
     $parent = runtimeStat(dirname($path));
     $uid = Native::text(['id', '-u'], $main);
-    [$exit, $inventory, $errors] = Native::process(['find', '-x', $path, '-print0'], $main, capture: true, timeout: 120);
+    $linux = PHP_OS_FAMILY === 'Linux';
+    if ($linux) {
+        runtimeFinishLinuxMounts($path);
+    }
+    $find = $linux ? ['find', $path, '-xdev'] : ['find', '-x', $path];
+    [$exit, $inventory, $errors] = Native::process([...$find, '-print0'], $main, capture: true, timeout: 120);
     Native::require($parent !== null && $exit === 0 && $errors === '' && str_ends_with($inventory, "\0"), 'Cannot inspect filesystem protections');
-    [$exit, $acls, $errors] = Native::process(['find', '-x', $path, '-acl', '-print0'], $main, capture: true, timeout: 120);
-    Native::require($exit === 0 && $acls === '' && $errors === '', 'Filesystem ACL protection or unreadable path; retain it');
+    $aclCommand = $linux ? ['getfacl', '-RPsp', '--', $path] : [...$find, '-acl', '-print0'];
+    [$exit, $acls, $errors] = Native::process($aclCommand, $main, capture: true, timeout: 120);
+    $aclFailure = 'Filesystem ACL protection or unreadable path; retain it';
+    if ($linux) {
+        $aclFailure .= ' (Linux requires getfacl from acl)';
+    }
+    Native::require($exit === 0 && $acls === '' && $errors === '', $aclFailure);
     $entries = explode("\0", substr($inventory, 0, -1));
+    $linuxEntries = [];
     foreach ($entries as $entry) {
         $stat = runtimeStat($entry);
+        $kind = ($stat['mode'] ?? 0) & 0170000;
         Native::require($stat !== null && $stat['dev'] === $parent['dev'] && (string) $stat['uid'] === $uid
-            && ($stat['mode'] & 0170000) !== 0140000, 'Nested filesystem, socket or foreign file owner; retain source and recovery state');
+            && $kind !== 0140000, 'Nested filesystem, socket or foreign file owner; retain source and recovery state');
         Native::require(basename($entry) !== '.git' || $entry === $path.'/.git', 'Nested Git checkout retained');
+        if ($linux) {
+            Native::require(in_array($kind, [0040000, 0100000, 0120000], true), 'Special filesystem entry; retain source and recovery state');
+            if ($kind !== 0120000) {
+                $linuxEntries[] = $entry;
+            }
+        }
+    }
+    if ($linux) {
+        runtimeFinishLinuxFlags($main, $linuxEntries);
+        runtimeFinishLinuxMounts($path);
+
+        return;
     }
     foreach (array_chunk($entries, 64) as $batch) {
         $flags = Native::lines(Native::text(['stat', '-f', '%f', ...$batch], $main));
         Native::require($flags === array_fill(0, count($batch), '0'), 'Filesystem flags or unknown file protection; retain source and recovery state');
+    }
+}
+
+function runtimeFinishLinuxMounts(string $path): void
+{
+    $lines = Native::lines(rtrim(Native::read('/proc/self/mountinfo'), "\n"));
+    Native::require($lines !== [], 'Linux mount visibility unavailable; retain source and recovery state');
+    foreach ($lines as $line) {
+        $encoded = explode(' ', $line)[4] ?? '';
+        $mount = preg_replace_callback('/\\\\([0-7]{3})/', static fn (array $octal): string => chr(octdec($octal[1])), $encoded);
+        Native::require(is_string($mount) && str_starts_with($mount, '/'), 'Unrecognized Linux mount table');
+        Native::require(! Native::beneath($mount, $path), 'Nested mount retained, including same-device binds');
+    }
+}
+
+function runtimeFinishLinuxFlags(string $main, array $entries): void
+{
+    foreach (array_chunk($entries, 64) as $batch) {
+        [$exit, $output, $errors] = Native::process(['lsattr', '-d', '--', ...$batch], $main, capture: true, timeout: 120);
+        $rows = Native::lines(substr($output, 0, -1));
+        Native::require(
+            $exit === 0 && $errors === '' && str_ends_with($output, "\n") && count($rows) === count($batch),
+            'Linux filesystem flags unavailable; verify lsattr from e2fsprogs and filesystem support'
+        );
+        foreach ($batch as $index => $entry) {
+            // Extents, indexed directories, inline data and no-COW describe storage, not removal protection.
+            Native::require(
+                preg_match('~\\A[-eINC]+ '.preg_quote($entry, '~').'\\z~D', $rows[$index]) === 1,
+                'Linux filesystem flags or unknown file protection; retain source and recovery state'
+            );
+        }
+    }
+}
+
+function runtimeFinishLinuxReaders(string $main, string $path): void
+{
+    $message = 'Linux host reader visibility unavailable; inspect from a host context with full procfs visibility';
+    [$exit, $inventory, $errors] = Native::process(
+        ['find', $path, '-xdev', '-printf', '%D:%i\0'],
+        $main,
+        capture: true,
+        timeout: 120
+    );
+    Native::require($exit === 0 && $errors === '' && str_ends_with($inventory, "\0"), $message);
+    $protected = array_fill_keys(explode("\0", substr($inventory, 0, -1)), true);
+    $handle = static function (string $link) use ($protected): bool {
+        clearstatcache(true, $link);
+        $info = @stat($link);
+        if ($info === false) {
+            return false;
+        }
+        Native::require(! isset($protected[$info['dev'].':'.$info['ino']]), 'Active or unknown Linux host reader; retain source and recovery state');
+
+        return true;
+    };
+    $mounts = Native::lines(trim(Native::read('/proc/self/mountinfo')));
+    $proc = array_values(array_filter($mounts, static fn (string $line): bool => (explode(' ', $line)[4] ?? '') === '/proc'));
+    Native::require(
+        count($proc) === 1 && preg_match(
+            '~^\\S+ \\S+ \\S+ / /proc \\S+(?: \\S+)* - proc \\S+ (?![^ ]*(?:hidepid|subset)=)\\S+$~D',
+            $proc[0]
+        ) === 1,
+        $message
+    );
+    $processes = glob('/proc/[0-9]*', GLOB_ONLYDIR | GLOB_ERR);
+    Native::require(is_array($processes) && in_array('/proc/1', $processes, true), $message);
+    $deadline = hrtime(true) + 60_000_000_000;
+    foreach ($processes as $process) {
+        if ($process === '/proc/'.getmypid()) {
+            continue;
+        }
+        $tasks = @scandir($process.'/task');
+        Native::require($tasks !== false || runtimeStat($process) === null, $message);
+        foreach ($tasks ?: [] as $tid) {
+            if (! ctype_digit($tid)) {
+                continue;
+            }
+            Native::require(hrtime(true) < $deadline, $message);
+            $task = $process.'/task/'.$tid;
+            $status = @file_get_contents($task.'/stat');
+            if ($status === false && runtimeStat($task) === null) {
+                continue;
+            }
+            Native::require(is_string($status) && ($end = strrpos($status, ') ')) !== false, $message);
+            $fields = explode(' ', substr($status, $end + 2));
+            Native::require(isset($fields[6]) && ctype_digit($fields[6]), $message);
+            if (in_array($fields[0], ['Z', 'X'], true) || ((int) $fields[6] & 0x00200000) !== 0) {
+                continue;
+            }
+            // lsof may silently omit a live process whose cwd, descriptors or mappings it cannot inspect.
+            $maps = @fopen($task.'/maps', 'rb');
+            $visible = is_resource($maps) && @fread($maps, 1) !== false && $handle($task.'/cwd')
+                && $handle($task.'/root') && $handle($task.'/exe') && ($fds = @scandir($task.'/fd')) !== false;
+            if ($visible) {
+                foreach ($fds as $fd) {
+                    if (ctype_digit($fd)) {
+                        $link = $task.'/fd/'.$fd;
+                        $visible = $visible && ($handle($link) || runtimeStat($link) === null);
+                    }
+                }
+            }
+            if (is_resource($maps)) {
+                fclose($maps);
+            }
+            Native::require($visible || runtimeStat($task) === null, $message);
+        }
     }
 }
 
@@ -168,6 +298,12 @@ function runtimeFinishRemove(string $root, array $selection, array $tooling, str
         }
         // Older installed pairs may still finish selected Docker effects, but not host removal.
         Provider::require(1, FINISH_CAPABILITIES);
+        if (! $resumeFinal && PHP_OS_FAMILY === 'Linux') {
+            Native::require(
+                str_contains(Native::text(['mv', '--help'], $main), '--no-copy'),
+                'Linux finish needs GNU mv with --no-copy; retain source and recovery state'
+            );
+        }
         $fileLock = runtimeFinishLock($file);
         $locatorIdentity = runtimeFinishIdentity($file, $fileLock);
         $record = $selection['locator'];
@@ -263,7 +399,8 @@ function runtimeFinishRemove(string $root, array $selection, array $tooling, str
                 runtimeFinishClear($state, $info['dev'], keepLocator: true);
                 $post();
                 Native::require(runtimeStat($final) === null, 'Final recovery file already exists; retain both paths');
-                Native::run(['mv', '-n', $file, $final], $main, capture: true);
+                $move = PHP_OS_FAMILY === 'Linux' ? ['mv', '-nT', '--no-copy'] : ['mv', '-n'];
+                Native::run([...$move, $file, $final], $main, capture: true);
                 Native::require(
                     runtimeStat($file) === null && runtimeFinishIdentity($final, $fileLock) === $locatorIdentity,
                     'Final recovery move incomplete; inspect both paths'

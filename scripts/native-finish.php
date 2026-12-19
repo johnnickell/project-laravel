@@ -50,6 +50,10 @@ function runtimeFinishPublication(string $main, string $branch, string $oid, str
 
 function runtimeFinishReaders(string $main, string $path, int $uid): void
 {
+    $linux = PHP_OS_FAMILY === 'Linux';
+    if ($linux) {
+        runtimeFinishLinuxReaders($main, $path);
+    }
     // Exclude this process's read-only locator lock, not other host readers.
     [$exit, $output, $errors] = Native::process(
         ['lsof', '-nP', '-Fpuaftn', '-a', '-p', '^'.getmypid(), ...(is_dir($path) ? ['+D', $path] : ['--', $path])],
@@ -61,6 +65,7 @@ function runtimeFinishReaders(string $main, string $path, int $uid): void
     if (trim($output) === '') {
         return;
     }
+    Native::require(! $linux, 'Active or unknown Linux host reader; retain source and recovery state');
     $process = [];
     $records = [];
     $index = null;
@@ -144,8 +149,8 @@ function runtimeFinish(string $root, string $launcher, string $requested, string
     );
     $branchEffect = null;
     $started = $locator !== null || $selection['live'];
-    if ($started && PHP_OS_FAMILY !== 'Darwin') {
-        Native::require($selection['pending'] === null, 'Resume this native finish on its original macOS Docker endpoint');
+    if ($started && ! in_array(PHP_OS_FAMILY, ['Darwin', 'Linux'], true)) {
+        Native::require($selection['pending'] === null, 'Resume this native finish on its original Docker endpoint');
 
         return runtimeLegacy($root, $requested, $arguments, managedFinish: true);
     }
