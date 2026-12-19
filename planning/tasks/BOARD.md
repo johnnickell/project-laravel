@@ -46,6 +46,7 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 | Needs Info | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | needs-info | — |
 | Needs Info | [TASK-00035](00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | needs-info | — |
 | Needs Info | [TASK-00042](00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | needs-info | TASK-00040 |
+| Needs Info | [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | needs-info | — |
 | Ready Frontier | [TASK-00040](00040-TASK.md) | Fix Laravel bind retirement with the shared PHP tools | ready-for-agent | — |
 <!-- /planning:next -->
 
@@ -86,6 +87,7 @@ No TASKs.
 | 15 | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | [TICKET-00011](../tickets/00011-TICKET.md) | needs-info | [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
 | — | [TASK-00035](00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | — | needs-info | [TASK-00033](00033-TASK.md) | — |
 | — | [TASK-00042](00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | — | needs-info | [TASK-00040](00040-TASK.md); TASK-00040 | — |
+| — | [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | [TICKET-00015](../tickets/00015-TICKET.md) | needs-info | — | — |
 
 ## Human Action
 
