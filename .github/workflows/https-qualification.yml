@@ -1,4 +1,4 @@
-name: TASK-00040 hosted HTTPS qualification
+name: TASK-00040 hosted qualification
 
 on:
   pull_request:
@@ -9,19 +9,23 @@ permissions:
   contents: read
   actions: read # Restore this run's own tooling selection on retry.
 
+# Temporary, not required. Remove this workflow and both fixtures before implementation A.
+env:
+  SUBJECT: ${{ github.event.pull_request.head.sha }}
+  QUALIFICATION_KIT: '{"tag":"tooling-pilot-0a78c36","commit":"0a78c365db470680716159f25593467c8f371110","manifest_sha256":"6ae95a47eca8b21f71d01bc9884d261e887672124f7e98df7c5c5b0f8a25e74e"}'
+
 jobs:
   https-pilot:
-    # Temporary, not required. Remove this workflow and its fixture before implementation A.
     if: >-
       github.repository == 'johnnickell/project-laravel' &&
+      github.event.pull_request.number == 72 &&
       github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.head.ref == 'feature/task-00040-shared-php-tooling'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      SUBJECT: ${{ github.event.pull_request.head.sha }}
-      SUPPLIER_REVISION: b0894b3549a7ffb12238ecb785b5943ace813843
+      SUPPLIER_REVISION: 10ede6027cb8bc6f8816d93cf6d2260b0e846b46
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -29,7 +33,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/laravel-tooling
         with:
-          kit: ${{ vars.FIGHT_TOOLING_KIT }}
+          kit: ${{ env.QUALIFICATION_KIT }}
           github-token: ${{ github.token }}
           subject: ${{ env.SUBJECT }}
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -46,4 +50,39 @@ jobs:
         with:
           name: laravel-https-pilot-${{ github.run_attempt }}
           path: ${{ runner.temp }}/laravel-https-evidence.txt
+          if-no-files-found: warn
+
+  planning-pilot:
+    if: >-
+      github.repository == 'johnnickell/project-laravel' &&
+      github.event.pull_request.number == 72 &&
+      github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'feature/task-00040-shared-php-tooling'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ env.SUBJECT }}
+          persist-credentials: false
+      - uses: ./.github/actions/laravel-tooling
+        with:
+          kit: ${{ env.QUALIFICATION_KIT }}
+          github-token: ${{ github.token }}
+          subject: ${{ env.SUBJECT }}
+      - name: Exercise stock planning-only selection in a separate Git checkout
+        run: |
+          jq -e --arg subject "$SUBJECT" --argjson kit "$QUALIFICATION_KIT" --arg pair "$FIGHT_TOOLING_PAIR" '
+            .subject == $subject and .selection.kit == $kit and .pair == $pair
+            and .identity.pair == $pair and .identity.platform == "linux-x86_64" and .identity.api == 1
+            and (.identity.capabilities | index("verification-selection") != null)
+          ' "$RUNNER_TEMP/fight-tooling-identity.json" >/dev/null
+          bash scripts/qualify-hosted-planning
+      - name: Save bounded planning evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: laravel-planning-pilot-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/laravel-planning-evidence.txt
           if-no-files-found: warn

@@ -99,6 +99,11 @@ openssl x509 -in "$CURL_CA_BUNDLE" -noout -fingerprint -sha256 | tee -a "$eviden
 (cd "$supplier"; sh scripts/runtime-php --version) > "$fixture/supplier-cli.log" 2>&1
 note "supplier-cli $(sed -n '1p' "$fixture/supplier-cli.log")"
 export FIGHT_RUNTIME_PHP_PREPARED_ONLY=1
+supplier_cli=$(cd "$supplier"; sh scripts/runtime-php -r 'echo PHP_BINARY;')
+supplier_git=$(git -C "$supplier" rev-parse --path-format=absolute --git-common-dir)
+[[ $supplier_cli == "$supplier_git"/fight-runtime-php/* && -x $supplier_cli && ! -L $supplier_cli ]]
+cli_checksum=$(sha256sum < "$supplier_cli")
+note "supplier prepared CLI binary SHA-256=${cli_checksum%% *} (separate supplier Git cache)"
 sd() { "$supplier/bin/local-domain" "$@"; }
 si() { "$supplier/bin/ingress" "$@"; }
 sd --help > "$fixture/domain-help"
@@ -110,7 +115,7 @@ grep -Fq -- --expect-binding "$fixture/ingress-help"
 owned=()
 front_started=no
 cleanup() {
-    local status=$? failed=0 tree current
+    local status=$? failed=0 tree current remaining
     set +e
     trap - ERR
     if ! resolver_context; then
@@ -234,8 +239,18 @@ for i in "${!hosts[@]}"; do
         *) hold "managed PHP $role ($host) resolver command exited $rc" ;;
     esac
 done
+container_identity() {
+    local id=$1 service=$2
+    docker inspect --format "$service id={{.Id}} user={{.Config.User}} running={{.State.Running}} cap-drop={{.HostConfig.CapDrop}} cap-add={{.HostConfig.CapAdd}} groups={{.HostConfig.GroupAdd}}" "$id" | tee -a "$evidence"
+}
+owned_service() {
+    local scope=$1 service=$2 flag=${3:--q} id
+    id=$(docker ps "$flag" --filter "label=com.docker.compose.project=$scope" --filter "label=com.docker.compose.service=$service") || return 1
+    [[ $id =~ ^[a-f0-9]{12,64}$ ]] || return 1
+    printf '%s\n' "$id"
+}
 probe supplier-setup si setup --front-door independent
-probe certificate-setup "$project/bin/ingress" certificate --certificate-action setup
+probe certificate-setup si certificate --certificate-action setup --consumer-root "$project"
 front_started=yes
 if ! probe front-door si up --bind-ports; then
     # The stock UID/modes and known error signature distinguish the prior non-root hold.
@@ -243,20 +258,30 @@ if ! probe front-door si up --bind-ports; then
     [[ ! -f $config ]] || stat -c 'nginx.conf mode=%a owner=%u:%g' "$config" | tee -a "$evidence"
     ids=$(docker ps -aq --filter label=com.docker.compose.project=fight-local-ingress --filter label=com.docker.compose.service=nginx)
     if [[ $ids =~ ^[a-f0-9]{12,64}$ ]]; then
-        docker inspect --format 'front-door user={{.Config.User}} cap-drop={{.HostConfig.CapDrop}} cap-add={{.HostConfig.CapAdd}}' "$ids" | tee -a "$evidence"
+        container_identity "$ids" front-door
         if docker logs --tail 20 "$ids" 2>&1 | grep -F 'open() "/etc/nginx/nginx.conf" failed (13: Permission denied)' >/dev/null; then
             note 'REPRODUCED: Work 18 non-root front-door nginx.conf denial; no Laravel startup attempted'
         fi
     fi
     hold 'no stock front door; preview and route matrix untested'
 fi
-front_id=$(docker ps -q --filter label=com.docker.compose.project=fight-local-ingress --filter label=com.docker.compose.service=nginx)
-[[ $front_id =~ ^[a-f0-9]{12,64}$ ]] || hold 'front door is not a single owned container'
-docker inspect "$front_id" | jq -e --arg supplier "$supplier" '
-    length == 1 and .[0].Config.Labels["io.fight.ingress.owner"] == $supplier
+phase='verify stock supplier container identities'
+front_id=$(owned_service fight-local-ingress nginx)
+gen_id=$(owned_service fight-local-ingress docker-gen)
+container_identity "$front_id" front-door
+container_identity "$gen_id" route-generator
+docker inspect "$front_id" "$gen_id" | jq -e --arg supplier "$supplier" --arg user "$uid:$gid" '
+    length == 2 and all(.[]; .Config.Labels["io.fight.ingress.owner"] == $supplier
+        and .State.Running and .Config.User == $user and .HostConfig.CapDrop == ["ALL"]
+        and (.HostConfig.CapAdd // []) == [])
+    and all(.[0].Mounts[]; .Source != "/var/run/docker.sock")
+    and any(.[1].Mounts[]; .Source == "/var/run/docker.sock" and .RW == false)
     and .[0].NetworkSettings.Ports == {"80/tcp":[{HostIp:"127.0.0.1",HostPort:"80"}],
         "443/tcp":[{HostIp:"127.0.0.1",HostPort:"443"}]}' >/dev/null
 leaf="$supplier/var/local-ingress/certs/$zone/localhost.pem"
+leaf_key="${leaf%.pem}-key.pem"
+[[ -f $leaf && ! -L $leaf && -f $leaf_key && ! -L $leaf_key ]]
+leaf_sha=$(sha256sum "$leaf")
 for host in "$selected_host" "$peer_host" "$main_host" "$mail_host" "$horizon_host"; do
     openssl verify -CAfile "$CURL_CA_BUNDLE" -verify_hostname "$host" "$leaf" >/dev/null
 done
@@ -295,13 +320,25 @@ reject() {
     note "Route not offered: TLS/HTTP status $rc/$code"
 }
 
+registry_file="$supplier/var/local-ingress/hosts.json"
+registry_digest() { sha256sum "$registry_file"; }
+check_preview_container() {
+    local tree=$1 scope=$2 id
+    id=$(owned_service "$scope" fight-https-preview)
+    container_identity "$id" preview
+    docker inspect "$id" | jq -e --arg user "$uid:$gid" --arg tree "$tree" '
+        .[0] | .State.Running and .Config.User == $user
+        and .Config.Labels["io.fight.checkout"] == $tree and .HostConfig.CapDrop == ["ALL"]
+        and (.HostConfig.CapAdd // []) == []' >/dev/null
+}
+selected_project=$(jq -er .compose_project <<< "$selected_binding")
 phase='prepare selected Laravel app'
 prepare "$selected" selected
 if ! probe selected-start up "$selected"; then
     ids=$(docker ps -aq --filter "label=com.docker.compose.project=$(jq -r .compose_project <<< "$selected_binding")" \
         --filter label=com.docker.compose.service=fight-https-preview)
     if [[ $ids =~ ^[a-f0-9]{12,64}$ ]]; then
-        docker inspect --format 'preview user={{.Config.User}} cap-drop={{.HostConfig.CapDrop}}' "$ids" | tee -a "$evidence"
+        container_identity "$ids" preview
         if docker logs --tail 20 "$ids" 2>&1 | grep -F 'chown("/tmp/client", 101) failed' >/dev/null; then
             note 'REPRODUCED: Work 17 preview /tmp/client chown denial'
         fi
@@ -310,7 +347,8 @@ if ! probe selected-start up "$selected"; then
 fi
 phase='first trusted checkout witness'
 witness "$selected_host" selected
-note 'PASS: one positive trusted Laravel route'
+note 'PASS: selected stock Laravel startup and positive verified TLS route'
+check_preview_container "$selected" "$selected_project"
 prepare "$peer" peer
 probe peer-start up "$peer"
 witness "$peer_host" peer
@@ -319,13 +357,21 @@ reject "https://$mail_host/readyz"
 
 phase='exact standalone preview and registration custody'
 preview() { "$project/bin/ingress" preview --worktree "$selected"; }
+registry_before=$(registry_digest)
 probe standalone-preview preview
+exact="$(jq -er .id <<< "$selected_binding"):$selected_host"
+probe supplier-pinned-preview si preview --consumer-root "$project" --worktree "$selected" --expect-binding "$exact"
+witness "$selected_host" selected
+witness "$peer_host" peer
 wrong="$(jq -er .id <<< "$peer_binding"):$peer_host"
 if si preview --consumer-root "$project" --worktree "$selected" --expect-binding "$wrong" > "$fixture/wrong-binding.log" 2>&1; then
     hold 'peer binding unexpectedly accepted for selected checkout'
 fi
 grep -Fq 'Enrolled preview binding mismatch' "$fixture/wrong-binding.log"
-[[ $(lookup --worktree "$peer" | jq -c .binding) == "$peer_binding" ]]
+[[ $(lookup --worktree "$selected" | jq -c .binding) == "$selected_binding" &&
+    $(lookup --worktree "$peer" | jq -c .binding) == "$peer_binding" &&
+    $(registry_digest) == "$registry_before" ]]
+note 'PASS: exact pinned preview; wrong binding refused; registry and peer binding unchanged'
 if up "$selected" --horizon-ui "https://$horizon_host" > "$fixture/worktree-horizon.log" 2>&1; then hold 'worktree Horizon accepted'; fi
 grep -Fq 'Horizon HTTPS is for main only' "$fixture/worktree-horizon.log"
 if up "$selected" --mailpit-inbox "https://$peer_host" > "$fixture/wrong-mailpit.log" 2>&1; then hold 'ungranted Mailpit accepted'; fi
@@ -366,4 +412,56 @@ witness "$peer_host" peer
 [[ $(peer_state) == "$peer_before" ]]
 [[ $(peer_redis GET laravel-https-fixture) == "$SUBJECT" ]]
 sd status --expect-registry "$registry" | jq -e '.version == 1' >/dev/null
-note 'PASS: scoped HTTPS probe including healthy peer identity and data; stock cleanup follows'
+note "PASS: selected down/restart; exact peer identity, binding and Redis data unchanged ($peer_before)"
+
+# Retire through the same v1 supplier while the exact Git registrations still exist.
+# A failure leaves the saved plan/proof in this VM; EXIT does only scoped ordinary down.
+retire_binding() {
+    local tree=$1 token=$2 binding=$3 scope remaining plan proof
+    scope=$(jq -er .compose_project <<< "$binding")
+    [[ $(git -C "$tree" rev-parse HEAD) == "$SUBJECT" && $(git -C "$tree" rev-parse --show-toplevel) == "$tree" &&
+        $(lookup --worktree "$tree" | jq -c .binding) == "$binding" ]]
+    remaining=$(docker ps -aq --filter "label=com.docker.compose.project=$scope")
+    [[ -z $remaining ]]
+    plan=$(sd plan --remove --project-root "$project" --worktree "$tree")
+    proof=$(jq -cer --arg tree "$tree" --argjson binding "$binding" '
+        select(.checkout == $tree and .previous_host == $binding.host
+          and .previous_named_app_host == ($binding.named_app.host // null)
+          and .mailpit_previously_enabled == ($binding.mailpit != null) and .mailpit_enabled == false
+          and ($binding.mailpit == null or .mailpit_url == ("https://" + $binding.mailpit))
+          and .previous_tool_urls == [$binding.tools[] | "https://" + .host]
+          and .next_host == null and .next_named_app_host == null and .next_tool_urls == [])
+        | .retirement | select(type == "object")' <<< "$plan")
+    (umask 077; printf '%s\n' "$proof" > "$fixture/$token-retirement.json")
+    sd apply "$(jq -er .plan <<< "$plan")" > "$fixture/$token-retirement-apply.log" 2>&1
+    sd retirement "$proof" | jq -e '.state == "retired" and .cleanup == "registered"' >/dev/null
+    lookup --worktree "$tree" | jq -e '.state == "unbound"' >/dev/null
+    note "PASS: $token exact v1 retirement; Git registration preserved"
+}
+phase='retire selected binding beside healthy peer'
+probe selected-final-down "$project/bin/down" --worktree "$selected"
+reject "https://$selected_host/fixture-route.txt"
+retire_binding "$selected" selected "$selected_binding"
+witness "$peer_host" peer
+[[ $(peer_state) == "$peer_before" && $(lookup --worktree "$peer" | jq -c .binding) == "$peer_binding" &&
+    $(peer_redis GET laravel-https-fixture) == "$SUBJECT" && $(sha256sum "$leaf") == "$leaf_sha" ]]
+phase='retire peer binding and unload fixture leaf consumers'
+probe peer-final-down "$project/bin/down" --worktree "$peer"
+reject "https://$peer_host/fixture-route.txt"
+retire_binding "$peer" peer "$peer_binding"
+probe main-final-down "$project/bin/down"
+reject "https://$main_host/fixture-route.txt"
+reject "https://$horizon_host/horizon"
+main_project=$(jq -er .compose_project <<< "$main_binding")
+remaining=$(docker ps -aq --filter "label=com.docker.compose.project=$main_project")
+[[ -z $remaining ]]
+probe supplier-final-down si down
+front_started=no
+remaining=$(docker ps -aq)
+listeners=$(ss -H -ltn '( sport = :80 or sport = :443 )')
+[[ -z $remaining && -z $listeners &&
+    $(sha256sum "$leaf") == "$leaf_sha" && $(lookup | jq -c .binding) == "$main_binding" ]]
+probe certificate-remove si certificate --certificate-action remove --consumer-root "$project"
+[[ ! -e $leaf && ! -L $leaf && ! -e $leaf_key && ! -L $leaf_key && -s $CURL_CA_BUNDLE ]]
+owned=()
+note 'PASS: scoped HTTPS teardown and exact shared leaf removal; primary enrollment, CA and durable data retained'
