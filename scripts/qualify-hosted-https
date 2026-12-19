@@ -5,15 +5,67 @@ umask 022
 project=$(pwd -P)
 supplier="$project/.runs/https-supplier"
 evidence="$RUNNER_TEMP/laravel-https-evidence.txt"
-: > "$evidence"
 note() { printf '%s\n' "$*" | tee -a "$evidence"; }
 hold() { note "HOLD: $*"; exit 1; }
 phase=preflight
 trap 'note "HOLD: $phase (exit $?)"' ERR
-note "subject=$SUBJECT supplier=$SUPPLIER_REVISION pair=${FIGHT_TOOLING_PAIR:?} runner=$ImageOS/$ImageVersion uid=$(id -u):$(id -g)"
 [[ ${GITHUB_ACTIONS:-} == true && $RUNNER_ENVIRONMENT == github-hosted && $GITHUB_EVENT_NAME == pull_request && $(id -u) != 0 ]] || hold 'requires the ordinary non-root hosted runner'
 [[ $(git rev-parse HEAD) == "$SUBJECT" && $(git -C "$supplier" rev-parse HEAD) == "$SUPPLIER_REVISION" ]] || hold 'unexpected Git revision'
 [[ -z $(git status --porcelain) && -z $(git -C "$supplier" status --porcelain) ]] || hold 'fixture inputs are not clean'
+supplementary_groups() { awk '/^Groups:/ { for (i=2; i<=NF; i++) printf "%s%s", (i==2 ? "" : ","), $i }' /proc/self/status; }
+if [[ $# == 0 ]]; then
+    : > "$evidence"
+    uid=$(id -u) gid=$(id -g) groups=$(supplementary_groups)
+    outer_mount=$(readlink /proc/self/ns/mnt) outer_net=$(readlink /proc/self/ns/net)
+    outer_hosts=$(stat -Lc '%d:%i' /etc/hosts; sha256sum /etc/hosts)
+    note "subject=$SUBJECT supplier=$SUPPLIER_REVISION pair=${FIGHT_TOOLING_PAIR:?} runner=$ImageOS/$ImageVersion uid=$uid:$gid"
+    phase='install fixture prerequisite tools'
+    sudo -n apt-get update -qq > "$RUNNER_TEMP/https-apt.log" 2>&1
+    sudo -n apt-get install -y --no-install-recommends mkcert >> "$RUNNER_TEMP/https-apt.log" 2>&1
+    fixture=$(mktemp -d "$RUNNER_TEMP/laravel-https.XXXXXXXX")
+    cp /etc/hosts "$fixture/hosts"
+    phase='enter private resolver mount namespace'
+    # Mount only. The stock commands start after privilege is dropped, on the original network.
+    rc=0
+    sudo -n --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_EVENT_NAME,CI,RUNNER_TEMP,ImageOS,ImageVersion,SUBJECT,SUPPLIER_REVISION,FIGHT_TOOLING_LAUNCHER,FIGHT_TOOLING_PAIR \
+        /usr/bin/unshare --mount --propagation private /bin/bash -ceu '
+            fixture=$1 uid=$2 gid=$3 groups=$4 runner_home=$5 runner_path=$6 runner_user=$7 script=$8
+            shift 8
+            /usr/bin/mount -n --bind "$fixture/hosts" /etc/hosts || exit 71
+            /usr/bin/mount -n -o remount,bind,ro /etc/hosts || exit 72
+            group_args=(--clear-groups)
+            if [[ -n $groups ]]; then group_args=(--groups "$groups"); fi
+            exec /usr/bin/setpriv --reuid "$uid" --regid "$gid" "${group_args[@]}" \
+                /usr/bin/env HOME="$runner_home" PATH="$runner_path" USER="$runner_user" LOGNAME="$runner_user" \
+                /bin/bash "$script" --private-resolver "$fixture" "$uid" "$gid" "$groups" "$@"
+        ' resolver "$fixture" "$uid" "$gid" "$groups" "$HOME" "$PATH" "$(id -un)" "$project/scripts/qualify-hosted-https" \
+        "$outer_mount" "$outer_net" > "$fixture/namespace.log" 2>&1 || rc=$?
+    [[ $(readlink /proc/self/ns/mnt) == "$outer_mount" && $(readlink /proc/self/ns/net) == "$outer_net" &&
+        $(stat -Lc '%d:%i' /etc/hosts; sha256sum /etc/hosts) == "$outer_hosts" ]] || hold 'outer resolver or namespace changed'
+    note "Outer mount/network and /etc/hosts identity/content unchanged (child exit=$rc)"
+    case $rc in
+        0) exit 0 ;;
+        71) hold 'could not bind fixture hosts inside private mount namespace' ;;
+        72) hold 'could not make the private hosts mount read-only' ;;
+        *)
+            if grep -q '^unshare:' "$fixture/namespace.log"; then hold "unshare could not establish the private resolver (exit $rc)"; fi
+            if grep -q '^setpriv:' "$fixture/namespace.log"; then hold "setpriv could not restore runner credentials (exit $rc)"; fi
+            if grep -q '^sudo:' "$fixture/namespace.log"; then hold "sudo could not start private resolver setup (exit $rc)"; fi
+            hold "private resolver probe exited $rc; see preceding stage evidence"
+            ;;
+    esac
+fi
+
+[[ $# == 7 && $1 == --private-resolver ]] || hold 'invalid private resolver invocation'
+fixture=$2 uid=$3 gid=$4 groups=$5 outer_mount=$6 outer_net=$7
+resolver_context() {
+    [[ $(id -u) == "$uid" && $(id -g) == "$gid" && $(supplementary_groups) == "$groups" &&
+        $(readlink /proc/self/ns/mnt) != "$outer_mount" && $(readlink /proc/self/ns/net) == "$outer_net" &&
+        /etc/hosts -ef "$fixture/hosts" && ,$(findmnt -n -o OPTIONS --mountpoint /etc/hosts), == *,ro,* ]]
+}
+resolver_context || hold 'expected private read-only hosts mount on original network with original UID/GID/groups'
+note "Private hosts mount on original network with original UID/GID/groups; libc=$(getconf GNU_LIBC_VERSION)"
+for tool in curl jq openssl mkcert getent; do command -v "$tool" >/dev/null || hold "missing $tool"; done
 unset DOCKER_CONTEXT
 export DOCKER_HOST=unix:///var/run/docker.sock
 [[ -S /var/run/docker.sock ]] || hold 'local Unix Docker socket unavailable'
@@ -26,14 +78,7 @@ volumes=$(docker volume ls -q)
 listeners=$(ss -H -ltn '( sport = :80 or sport = :443 )')
 [[ -z $containers && -z $volumes && -z $listeners && $(sort <<< "$networks") == $'bridge\nhost\nnone' ]] || hold 'Docker or loopback listeners not a fresh fixture'
 note "daemon=$daemon front-door=independent (loopback only)"
-phase='install fixture prerequisite tools'
-sudo apt-get update -qq > "$RUNNER_TEMP/https-apt.log" 2>&1
-sudo apt-get install -y --no-install-recommends mkcert libnss-wrapper >> "$RUNNER_TEMP/https-apt.log" 2>&1
-nss=$(dpkg -L libnss-wrapper | grep '/libnss_wrapper\.so$')
-[[ -f $nss && ! -L $nss ]] || hold 'fixture resolver library missing'
-for tool in curl jq openssl mkcert getent; do command -v "$tool" >/dev/null || hold "missing $tool"; done
 
-fixture=$(mktemp -d "$RUNNER_TEMP/laravel-https.XXXXXXXX")
 # Give stock containers ordinary runner checkout paths; never change generated permissions.
 selected="${project}-https-selected"
 peer="${project}-https-peer"
@@ -68,6 +113,10 @@ cleanup() {
     local status=$? failed=0 tree current
     set +e
     trap - ERR
+    if ! resolver_context; then
+        note 'Cleanup held: private resolver, network or runner identity changed'
+        exit 1
+    fi
     current=$(docker info --format '{{.ID}}' 2>/dev/null)
     if [[ $current != "$daemon" ]]; then
         note 'Cleanup held: original Docker endpoint cannot be verified'
@@ -141,15 +190,49 @@ unknown="unknown.$zone"
 [[ $selected_host != "$peer_host" && $main_host == "$zone" ]]
 note "registry=v1/$registry selected=$(jq -r .compose_project <<< "$selected_binding") peer=$(jq -r .compose_project <<< "$peer_binding")"
 
-# Restrict normal name resolution to these processes; do not edit /etc/hosts or system trust.
-cp /etc/hosts "$fixture/hosts"
-for host in "$selected_host" "$peer_host" "$main_host" "$mail_host" "$horizon_host" "$unknown"; do
-    [[ $host == "$zone" || $host =~ ^[a-z0-9-]+\.local\.laravel-pilot\.example$ ]]
+phase='verify stock resolvers for all fixture names'
+roles=(selected peer main mailpit horizon unknown)
+hosts=("$selected_host" "$peer_host" "$main_host" "$mail_host" "$horizon_host" "$unknown")
+[[ $(printf '%s\n' "${hosts[@]}" | sort -u | wc -l) -eq ${#hosts[@]} ]] || hold 'fixture names are not distinct'
+# Write via the private backing file; /etc/hosts itself is mounted read-only for these processes.
+printf '\n' >> "$fixture/hosts"
+for i in "${!hosts[@]}"; do
+    host=${hosts[i]} role=${roles[i]}
+    [[ $host == "$zone" || $host =~ ^[a-z0-9-]+\.local\.laravel-pilot\.example$ ]] || hold "invalid $role fixture name"
     printf '127.0.0.1 %s\n' "$host" >> "$fixture/hosts"
 done
-export NSS_WRAPPER_HOSTS="$fixture/hosts" LD_PRELOAD="$nss"
-for host in "$selected_host" "$peer_host" "$main_host" "$mail_host" "$horizon_host" "$unknown"; do
-    [[ $(getent ahostsv4 "$host" | awk '{print $1}' | sort -u) == 127.0.0.1 ]] || hold 'fixture resolution unavailable'
+# Use the same native PHP binary and address-family-neutral lookup as Laravel's browser-tool wrapper.
+cat > "$fixture/check-addresses.php" <<'PHP'
+<?php
+if (!function_exists('socket_addrinfo_lookup')) {
+    exit(3);
+}
+$results = @socket_addrinfo_lookup($argv[1], '443', ['ai_socktype' => SOCK_STREAM]);
+if (!$results) {
+    exit(4);
+}
+foreach ($results as $result) {
+    if ((socket_addrinfo_explain($result)['ai_addr']['sin_addr'] ?? null) !== '127.0.0.1') {
+        exit(5);
+    }
+}
+PHP
+for i in "${!hosts[@]}"; do
+    host=${hosts[i]} role=${roles[i]}
+    rc=0
+    output=$(getent ahostsv4 "$host" 2> "$fixture/getent.log") || rc=$?
+    (( rc == 0 )) || hold "getent ahostsv4 $role ($host) exited $rc"
+    [[ $(awk '{print $1}' <<< "$output" | sort -u) == 127.0.0.1 ]] || hold "getent ahostsv4 $role ($host) did not return only 127.0.0.1"
+    rc=0
+    "$FIGHT_TOOLING_LAUNCHER" run "$FIGHT_TOOLING_PAIR" 1 runtime "$fixture/check-addresses.php" "$host" \
+        > "$fixture/php-resolver.log" 2>&1 || rc=$?
+    case $rc in
+        0) note "PASS: $role ($host) resolves only to 127.0.0.1 via getent and managed PHP" ;;
+        3) hold "managed PHP $role ($host) lacks socket_addrinfo_lookup" ;;
+        4) hold "managed PHP $role ($host) lookup returned no addresses" ;;
+        5) hold "managed PHP $role ($host) returned an address other than 127.0.0.1" ;;
+        *) hold "managed PHP $role ($host) resolver command exited $rc" ;;
+    esac
 done
 probe supplier-setup si setup --front-door independent
 probe certificate-setup "$project/bin/ingress" certificate --certificate-action setup
