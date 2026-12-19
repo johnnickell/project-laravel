@@ -53,4 +53,5 @@ execution or select an implementation worktree.
 | [TASK-00040](00040-TASK.md) | Fix Laravel bind retirement with the shared PHP tools | ready-for-agent | — | — |
 | [TASK-00041](00041-TASK.md) | Replace outdated Laravel CLI and FPM images with PHP 8.5.14 | done | — | — |
 | [TASK-00042](00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | needs-info | — | [TASK-00040](00040-TASK.md) |
+| [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | needs-info | [TICKET-00015](../tickets/00015-TICKET.md) | — |
 <!-- /planning:index -->
