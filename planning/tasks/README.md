@@ -31,11 +31,11 @@ execution or select an implementation worktree.
 | [TASK-00017](00017-TASK.md) | Deliver the Protected Admin Session API | done | [TICKET-00010](../tickets/00010-TICKET.md) | [TASK-00016](00016-TASK.md) |
 | [TASK-00018](00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | done | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00017](00017-TASK.md) |
 | [TASK-00019](00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | done | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00018](00018-TASK.md), [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) |
-| [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | ready-for-agent | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00019](00019-TASK.md) |
+| [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | needs-info | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00019](00019-TASK.md), [TASK-00043](00043-TASK.md) |
 | [TASK-00021](00021-TASK.md) | Provide Private API Documentation in the Workspace | ready-for-agent | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00020](00020-TASK.md) |
-| [TASK-00022](00022-TASK.md) | Administer Custom Roles and Inspect Permissions | ready-for-agent | [TICKET-00016](../tickets/00016-TICKET.md) | [TASK-00021](00021-TASK.md) |
-| [TASK-00023](00023-TASK.md) | Administer Users, Role Assignments, and Sessions | ready-for-agent | [TICKET-00016](../tickets/00016-TICKET.md) | [TASK-00022](00022-TASK.md) |
-| [TASK-00024](00024-TASK.md) | Issue and Recover Ordinary and Elevated Invitations | ready-for-agent | [TICKET-00016](../tickets/00016-TICKET.md) | [TASK-00023](00023-TASK.md) |
+| [TASK-00022](00022-TASK.md) | Administer Custom Roles and Inspect Permissions | needs-info | [TICKET-00016](../tickets/00016-TICKET.md) | [TASK-00021](00021-TASK.md) |
+| [TASK-00023](00023-TASK.md) | Administer Users, Role Assignments, and Sessions | needs-info | [TICKET-00016](../tickets/00016-TICKET.md) | [TASK-00022](00022-TASK.md) |
+| [TASK-00024](00024-TASK.md) | Issue and Recover Ordinary and Elevated Invitations | needs-info | [TICKET-00016](../tickets/00016-TICKET.md) | [TASK-00023](00023-TASK.md) |
 | [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | ready-for-agent | — | [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) |
 | [TASK-00026](00026-TASK.md) | Repair Laravel formatting and architecture checks for owned PHP | done | — | — |
 | [TASK-00027](00027-TASK.md) | Align Laravel Adapter namespaces with their framework roles | done | — | [TASK-00017](00017-TASK.md) |
