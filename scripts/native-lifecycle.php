@@ -113,6 +113,10 @@ function runtimeSetRetirement(string $root, array $selection, ?array $pending): 
     );
     if ($pending === null) {
         unset($record['docker_retirement']);
+        if ($selection['retiring'] === null && isset($record['identity'])) {
+            // A verified Docker-only resume may have restored the transaction's original HEAD.
+            $record['checkout_binding'] = runtimeCheckoutBinding($selection);
+        }
     } else {
         $record['docker_retirement'] = $pending;
     }

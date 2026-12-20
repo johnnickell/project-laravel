@@ -29,8 +29,8 @@ choose a target; the wrapper selects files, project and environment explicitly.
 ```
 
 Git registrations resolve paths, branches and unambiguous short names. Ambiguity fails before effects. Each
-worktree's project hashes the canonical repository and exact checkout path, so branches may change without
-renaming its resources. Worktree ports bind dynamically on loopback; inspect the actual published port with
+worktree's project hashes the canonical repository and exact checkout path. A different branch at that
+path does not acquire ownership of an existing runtime. Worktree ports bind dynamically on loopback; inspect the actual published port with
 `./bin/runtime docker compose ps`. Compose health is not proof of an application/browser journey. No shared
 ingress enrollment, custom DNS, certificate enrollment, database migrations or imported main data is implicit.
 Already-enrolled local projects maintain their host binding and HTTPS preview during startup as described below.
@@ -331,9 +331,11 @@ without suppressing Docker down. Per-invocation consent never persists trust or 
 
 **During rollout, verify the tooling in canonical main before running `finish`.** Check that its actual
 `bin/runtime` and guarded remover support both layouts, pin and verify the original retirement revision,
-and use non-force Worktrunk removal. Check that the canonical `bin/down` reached by the hook supports the selected layout. The task checkout's version does not
-change the code run from canonical main. If canonical tooling is old or cannot be verified, hold source, the
-local ref and generated state until the canonical checkout adopts the supported tooling through normal delivery.
+and use non-force Worktrunk removal. Both canonical `bin/runtime finish` and the canonical `bin/down`
+that the hook calls must support the selected layout and the `checkout_binding` locator field. Support
+for both layouts alone is not enough. Updating the task checkout does not update the wrappers in canonical
+main. If canonical tooling is old or cannot be verified, hold source, the local ref and generated state
+until the canonical checkout adopts the supported tooling through normal delivery.
 Under existing retirement authority and proof, run `./bin/down --worktree "$PWD" --retire` **from the updated
 registered task checkout** for Docker-only teardown. This does not authorize a subsequent old `finish`.
 Do not patch or restart active main to clear the hold.
@@ -346,8 +348,9 @@ A verified merged PR can qualify under the existing cleanup-only rules.
 Finish removes the checkout with Worktrunk's ordinary clean-source check. It deletes an eligible local ref
 or reports `retained_unmerged` for the unchanged local ref; it never force-deletes the branch or changes the
 remote PR branch. Verify source, registration, local ref outcome, Docker resources and generated state separately.
-Finish records the qualified commit in the locator before removing Git source or its ref. If interrupted after
-Git removal, use the original absolute path and surviving locator to resume.
+Finish records the exact qualified commit in the locator, separately from the live runtime's original
+revision, before Docker retirement or Git removal. If interrupted after Git removal, use the original
+absolute path and surviving locator to resume.
 
 ```text
 Pin commit  ->  remove Git source  ->  clear generated files  ->  move locator next to runtime directory
@@ -533,11 +536,14 @@ host; the preparation and application gate still use Docker and application PHP.
 after verifying the supplier kit. The schema 9 cache checks and receipt locations are unchanged: compatible
 managed receipts are still eligible if every input, artifact and original evidence check matches.
 
-On a miss, the build records its checkout, branch, revision, Compose project and exact tooling pair before
+On a miss, the build records its physical checkout and registration, branch, revision, Compose project
+and exact tooling pair before
 dependency or Docker effects. Preparation stops after 1,800 seconds; a timeout does not start the application
 gate. If the build fails or is interrupted, rerun `./bin/build` from the same checkout. The build uses the
 recorded pair even if another pair is active or there is no default. Restore a missing pair from the supplier's
-verified kit. A conflicting build and runtime pin holds the build rather than changing either record.
+verified kit. A conflicting build and runtime pin holds the build rather than changing either record. An interrupted
+build is still tied to its exact recorded HEAD, even if the live runtime admits a later commit. Resume the
+build before starting retirement.
 
 An unreadable or malformed build pointer stops the command, even with `--force`: it may be the only reference
 to a pending build. A missing, unreadable or invalid pending receipt also stops the build. Keep the state and
@@ -558,10 +564,15 @@ creating a locator. For a fresh isolated registration:
 ```
 
 Run these from that registration. Laravel checks API 1 `runtime,runtime-workflow`, verifies Git and Docker
-ownership, and keeps the original locator format. Startup, inspection and one-off execution can record the
-provider, CLI, branch and revision for a new isolated runtime. Existing unpinned stacks and main keep their
-unpinned records; ordinary build and `docker compose` forwarding do not create a fixed-revision pin. A missing
-active default allows resuming a verified pin or using an explicitly selected installed pair.
+ownership, and reads compatible older locators without edits or repinning. New isolated locators and
+eligible finish operations can add `checkout_binding` to record the physical checkout and Git registration.
+Docker-only retirement can also add or refresh this field as described below. Older wrappers may reject
+locators containing it. Startup, first inspection and one-off execution can record the provider, CLI, branch
+and revision for a new isolated runtime. Ordinary inspection does not
+pin an already-owned unpinned locator, even if the checkout has no Docker resources. Existing unpinned
+stacks and main keep their unpinned records; ordinary build and `docker compose` forwarding do not create
+a fixed-revision pin. A missing active default allows resuming a verified pin or using an explicitly selected
+installed pair.
 
 Ordinary `down` uses the native inventory and exact container and network IDs, not the source Compose file.
 It does not remove volumes or images. A foreign or stopped consumer holds the affected operation, and a
@@ -570,10 +581,22 @@ managed runtime that reappears after source removal holds for recovery. For ingr
 supplier checkout. The supplier owns certificates and routes; Laravel keeps Compose, readiness and browser-tool
 checks. Application PHP remains in the container.
 
-After the initial pin, these commands automatically use the recorded pair even without an active default. Run retries against the original branch, revision and checkout. Restore the recorded pair
-with the supplier's verified kit if it is unavailable. Do not edit the locator, change branches or revisions,
-or mix old wrapper code with the pilot on that registration. Unknown runtime state or a changed locator holds
-writes. Ordinary `down` keeps named data.
+After the initial pin, these commands use the recorded pair even without an active default. You can make
+ordinary commits, merge the delivery base, and commit planning closeout on the same branch without
+rewriting the locator or recreating resources. The wrapper verifies the physical checkout, Git registration,
+and forward history. For older locators it verifies that the checkout and registration predate the locator.
+The file-backed Git logs for the registered worktree's HEAD and the recorded branch must reach the time
+recorded in `checkout_binding` (or locator creation for older locators without a binding) without gaps.
+The branch log distinguishes advances on that branch from temporary checkouts.
+Commands refuse access on a different branch; switching back to the original branch and its unchanged or
+forward tip restores access when the logs prove that history. A replacement checkout, a rewind or divergence
+of the recorded branch, or missing evidence still holds the runtime. Leave the runtime in place when Git
+cannot prove ownership. Do not edit the locator or expire either log to clear a hold.
+
+For an interrupted build or retirement, restore the operation's original branch, exact revision and
+checkout, not just a descendant. Restore the recorded tooling pair with the supplier's verified kit if it
+is unavailable, and use the original command. Do not mix old wrappers with this runtime. Ordinary `down`
+keeps named data.
 
 With explicit retirement authority, run `./bin/down --worktree /absolute/registered/path --retire`. It removes
 only qualified project containers, networks, local named volumes and checkout-labeled image tags. It leaves
@@ -584,9 +607,13 @@ proof of ownership. Do not race this operation with direct Docker or filesystem 
 Before removing anything, the command records the exact tooling pair, checkout identity, Docker daemon and
 admitted resources in the existing locator. If interrupted, run the same explicit retirement against the same
 checkout and Docker endpoint. It reconciles resources that are already gone, refuses new or changed targets,
-and clears the pending record only after verified absence. A successful retirement preserves the original
-locator and any earlier tooling pin. Do not edit the locator, use ordinary down to resume, or use older wrapper
-code to complete a pending operation.
+and clears the pending record only after verified absence. When Docker-only retirement clears that record
+from a locator with runtime ownership (`identity`), it adds or refreshes `checkout_binding` with the physical
+checkout and Git registration, the retirement commit and the completion time. Future live history checks use
+that commit and time as their new starting point. The locator stays in place and any existing tooling pin,
+including its recorded pair and revision, stays unchanged. If project resources are already absent and no
+retirement is pending, the command reports `Runtime already absent` and leaves the locator untouched.
+Do not edit the locator, use ordinary down to resume, or use older wrapper code to complete a pending operation.
 
 Managed `runtime finish` also requires `retirement,consumer-recheck,configured-mounts,protected-files` on the
 recorded pair. A missing capability holds source and generated state after any separately safe Docker effects;

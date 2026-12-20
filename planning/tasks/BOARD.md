@@ -50,7 +50,7 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 | Needs Info | [TASK-00045](00045-TASK.md) | Shorten Laravel Entry Guidance and Correct Current Facts | needs-info | TICKET-00017 (needs-info) |
 | Needs Info | [TASK-00046](00046-TASK.md) | Consolidate Laravel Engineering and Operator Runbooks | needs-info | TICKET-00017 (needs-info) |
 | Needs Info | [TASK-00047](00047-TASK.md) | Simplify Planning Templates and Label Historical Guidance | needs-info | TICKET-00017 (needs-info) |
-| Ready Frontier | [TASK-00044](00044-TASK.md) | Keep Laravel runtime cleanup working after new commits | ready-for-agent | — |
+| Ready Frontier | [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Wayfinder Review
@@ -68,7 +68,6 @@ No TASKs.
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [TASK-00044](00044-TASK.md) | Keep Laravel runtime cleanup working after new commits | — | ready-for-agent | [TASK-00040](00040-TASK.md) | — |
 | 10 | [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — |
 | — | [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | — | ready-for-agent | [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
 | — | [TASK-00036](00036-TASK.md) | Preserve Laravel receipt links during historical run cleanup | — | ready-for-agent | [TASK-00034](00034-TASK.md) | — |
@@ -120,6 +119,7 @@ No TASKs.
 | 1 | [TASK-00037](00037-TASK.md) | Prevent uncertain bind resolution from authorizing Laravel cleanup | — | wontfix | — | — |
 | 1 | [TASK-00040](00040-TASK.md) | Fix Laravel bind retirement with the shared PHP tools | — | done | — | https://github.com/johnnickell/project-laravel/pull/72 |
 | 1 | [TASK-00041](00041-TASK.md) | Replace outdated Laravel CLI and FPM images with PHP 8.5.14 | — | done | — | https://github.com/johnnickell/project-laravel/pull/66 |
+| 1 | [TASK-00044](00044-TASK.md) | Keep Laravel runtime cleanup working after new commits | — | done | [TASK-00040](00040-TASK.md) | https://github.com/johnnickell/project-laravel/pull/75 |
 | 2 | [TASK-00010](00010-TASK.md) | Bind Laravel Workflows and Canonical Evidence | [TICKET-00013](../tickets/00013-TICKET.md) | done | [TASK-00009](00009-TASK.md) | https://github.com/johnnickell/project-laravel/pull/35 |
 | 2 | [TASK-00038](00038-TASK.md) | Assign Laravel backlog testing and evidence collection to the QA agent | — | done | — | https://github.com/johnnickell/project-laravel/pull/60 |
 | 3 | [TASK-00011](00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | [TICKET-00014](../tickets/00014-TICKET.md) | done | — | https://github.com/johnnickell/project-laravel/pull/36 |

@@ -138,8 +138,46 @@ function buildSubject(array $selection): stdClass
         'checkout' => $selection['checkout'],
         'project'  => $selection['project'],
         'branch'   => $selection['entry']['branch'],
-        'revision' => $selection['revision']
+        'revision' => $selection['revision'],
+        'paths'    => $selection['checkoutIdentity']
     ];
+}
+
+function buildDirectories(array $selection): array
+{
+    $sibling = $selection['isolated'] && $selection['scratch'] === null;
+    $evidenceRoot = $sibling ? $selection['state'] : $selection['checkout'];
+    $evidenceDir = runtimeDirectory($evidenceRoot.($sibling ? '/build' : '/.runs/build'));
+    $control = $sibling ? $evidenceDir : runtimeDirectory($evidenceRoot.'/var');
+
+    return [$evidenceRoot, $evidenceDir, $control, $sibling];
+}
+
+function buildMatchesPendingSubject(mixed $original, stdClass $subject, string $pointer): bool
+{
+    if (buildSame($original, $subject)) {
+        return true;
+    }
+    $legacy = clone $subject;
+    unset($legacy->paths);
+    if (! buildSame($original, $legacy)) {
+        return false;
+    }
+    $checkout = $subject->checkout;
+    $birth = runtimeLegacyBirth($checkout, $pointer);
+
+    return runtimeLegacyBirth($checkout, $checkout) < $birth
+        && runtimeLegacyBirth($checkout, runtimeGit($checkout, '--git-dir')) < $birth;
+}
+
+function buildRequirePending(array $pointer, string $evidenceRoot, string $evidenceDir, string $control, stdClass $subject): void
+{
+    $original = buildRecord(buildOriginal($pointer, $evidenceRoot, $evidenceDir));
+    Native::require(
+        buildMatchesPendingSubject($pointer['subject'], $subject, $control.'/build.json') && ($original['schema'] ?? null) === BUILD_SCHEMA
+        && buildSame($original['tooling'] ?? null, $pointer['managed_pending']) && buildSame($original['subject'] ?? null, $pointer['subject']),
+        'Interrupted managed build identity or receipt changed; retain the build evidence'
+    );
 }
 
 function buildRunPhase(string $name, string $log, array $command, $lock, int $timeout = 0): int
@@ -163,8 +201,10 @@ function buildRun(
     array $pointer,
     stdClass $tooling,
     stdClass $subject,
+    Closure $checkSubject,
     bool $force
 ): int {
+    $checkSubject();
     if ($force && ! isset($pointer['managed_pending'])) {
         buildClearPointer($cache);
     }
@@ -182,6 +222,7 @@ function buildRun(
     if ($pointer !== [] && ! $force && $inputs !== null) {
         try {
             $original = buildReuse($pointer, $evidenceRoot, $evidenceDir, $tooling, $inputs, $root, $config, $planning);
+            $checkSubject();
             echo 'Planning validated freshly. Application gate reused: '.$original."\n";
 
             return 0;
@@ -189,11 +230,7 @@ function buildRun(
             $reason = $error->getMessage();
         }
     }
-    $before = runtimeSelection($root, null);
-    Native::require(
-        buildSame($subject, buildSubject($before)) && $before['pending'] === null && $before['retiring'] === null,
-        'Git or runtime identity changed before preparation; retain the build evidence'
-    );
+    $checkSubject();
     echo 'Build cache miss: '.$reason."\n";
     $run = $evidenceDir.'/'.gmdate('Ymd\THis\Z').'-'.getmypid();
     Native::mkdir($evidenceDir);
@@ -239,12 +276,14 @@ function buildRun(
             // The stable inputs are still checked after the gate.
         }
     }
+    $checkSubject();
     $status = buildRunPhase('Laravel application gate', $run.'/build.log', $config['gate'], $lock);
     $record['exit'] = $status;
     $record['finished'] = microtime(true);
     $cacheable = false;
     if ($status === 0) {
         try {
+            $checkSubject();
             Native::require(
                 $source !== null && $source === buildSource($root, $config),
                 'Build source changed or could not be verified; no cache published'
@@ -309,10 +348,7 @@ function nativeBuild(string $root, string $launcher, string $requested, string $
         'Build needs the exact live checkout with no pending retirement'
     );
     $subject = buildSubject($selection);
-    $sibling = $selection['isolated'] && $selection['scratch'] === null;
-    $evidenceRoot = $sibling ? $selection['state'] : $root;
-    $evidenceDir = runtimeDirectory($evidenceRoot.($sibling ? '/build' : '/.runs/build'));
-    $control = $sibling ? $evidenceDir : runtimeDirectory($root.'/var');
+    [$evidenceRoot, $evidenceDir, $control, $sibling] = buildDirectories($selection);
     $production = runtimeDirectory($evidenceRoot.($sibling ? '/production' : '/.runs/production'));
     $cache = $control.'/build.json';
     $pointer = buildPointer($cache);
@@ -378,13 +414,16 @@ function nativeBuild(string $root, string $launcher, string $requested, string $
             'Runtime or build evidence changed during admission; retry from the exact checkout'
         );
         if ($pending !== null) {
-            $original = buildRecord(buildOriginal($pointer, $evidenceRoot, $evidenceDir));
-            Native::require(
-                buildSame($pointer['subject'], $subject) && ($original['schema'] ?? null) === BUILD_SCHEMA
-                && buildSame($original['tooling'] ?? null, $pending) && buildSame($original['subject'] ?? null, $subject),
-                'Interrupted managed build identity or receipt changed; retain the build evidence'
-            );
+            buildRequirePending($pointer, $evidenceRoot, $evidenceDir, $control, $subject);
         }
+        $checkSubject = static function () use ($root, $subject, $current): void {
+            $actual = runtimeSelection($root, null);
+            Native::require(
+                buildSame($subject, buildSubject($actual)) && $actual['pin'] === $current['pin']
+                && $actual['pending'] === null && $actual['retiring'] === null,
+                'Git or runtime identity changed during the build; retain the build evidence'
+            );
+        };
         putenv('FIGHT_GATE_PRODUCTION='.$production);
 
         return buildRun(
@@ -397,6 +436,7 @@ function nativeBuild(string $root, string $launcher, string $requested, string $
             $pointer,
             (object) $tooling,
             $subject,
+            $checkSubject,
             in_array('--force', $arguments, true)
         );
     } finally {

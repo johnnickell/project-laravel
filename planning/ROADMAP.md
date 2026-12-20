@@ -12,7 +12,7 @@
 | Needs Info | [TASK-00045](tasks/00045-TASK.md) | Shorten Laravel Entry Guidance and Correct Current Facts | needs-info | TICKET-00017 (needs-info) |
 | Needs Info | [TASK-00046](tasks/00046-TASK.md) | Consolidate Laravel Engineering and Operator Runbooks | needs-info | TICKET-00017 (needs-info) |
 | Needs Info | [TASK-00047](tasks/00047-TASK.md) | Simplify Planning Templates and Label Historical Guidance | needs-info | TICKET-00017 (needs-info) |
-| Ready Frontier | [TASK-00044](tasks/00044-TASK.md) | Keep Laravel runtime cleanup working after new commits | ready-for-agent | — |
+| Ready Frontier | [TASK-00020](tasks/00020-TASK.md) | Recover a Password and Manage Personal Sessions | ready-for-agent | — |
 <!-- /planning:execution -->
 
 The [TASK Board](tasks/BOARD.md) owns execution order; validate routing with offline `./bin/planning-check`.
