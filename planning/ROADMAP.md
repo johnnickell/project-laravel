@@ -9,6 +9,9 @@
 | Needs Info | [TASK-00028](tasks/00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | needs-info | — |
 | Needs Info | [TASK-00035](tasks/00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | needs-info | — |
 | Needs Info | [TASK-00042](tasks/00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | needs-info | — |
+| Needs Info | [TASK-00045](tasks/00045-TASK.md) | Shorten Laravel Entry Guidance and Correct Current Facts | needs-info | TICKET-00017 (needs-info) |
+| Needs Info | [TASK-00046](tasks/00046-TASK.md) | Consolidate Laravel Engineering and Operator Runbooks | needs-info | TICKET-00017 (needs-info) |
+| Needs Info | [TASK-00047](tasks/00047-TASK.md) | Simplify Planning Templates and Label Historical Guidance | needs-info | TICKET-00017 (needs-info) |
 | Ready Frontier | [TASK-00044](tasks/00044-TASK.md) | Keep Laravel runtime cleanup working after new commits | ready-for-agent | — |
 <!-- /planning:execution -->
 

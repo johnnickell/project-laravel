@@ -27,4 +27,5 @@ Use [_TICKET_TEMPLATE.md](_TICKET_TEMPLATE.md).
 | [TICKET-00014](00014-TICKET.md) | Define Prospective Acceptance and Administrative Closeout | done | [EPIC-00001](../epics/00001-EPIC.md) | — |
 | [TICKET-00015](00015-TICKET.md) | Sign In, Recover an Account, and Manage Personal Sessions | ready-for-agent | [EPIC-00001](../epics/00001-EPIC.md) | [TICKET-00010](00010-TICKET.md) |
 | [TICKET-00016](00016-TICKET.md) | Administer Users, Roles, and Permissions in the React Workspace | ready-for-agent | [EPIC-00001](../epics/00001-EPIC.md) | [TICKET-00015](00015-TICKET.md) |
+| [TICKET-00017](00017-TICKET.md) | Make Laravel Starter Guidance Shorter and Easier to Apply | needs-info | [EPIC-00001](../epics/00001-EPIC.md) | — |
 <!-- /planning:index -->
