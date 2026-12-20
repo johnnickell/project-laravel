@@ -277,7 +277,10 @@ function runtimeForwardHistory(string $checkout, string $anchor, int $since, str
     Native::require($status === 0, 'Cannot verify runtime revision ancestry; retain the locator');
 
     // Ancestry from the original pin alone would admit a rewind to an intermediate descendant.
-    $log = Native::lines(Native::text([...$git, 'reflog', 'show', '--format=%H%x09%gD', '--date=unix', 'HEAD'], $checkout));
+    $log = Native::lines(Native::text(
+        [...$git, 'reflog', 'show', '--no-show-signature', '--format=%H%x09%gD', '--date=unix', 'HEAD'],
+        $checkout
+    ));
     $heads = [$revision => true];
     $found = false;
     foreach ($log as $index => $row) {

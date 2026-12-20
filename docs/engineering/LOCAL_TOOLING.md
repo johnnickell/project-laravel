@@ -331,9 +331,11 @@ without suppressing Docker down. Per-invocation consent never persists trust or 
 
 **During rollout, verify the tooling in canonical main before running `finish`.** Check that its actual
 `bin/runtime` and guarded remover support both layouts, pin and verify the original retirement revision,
-and use non-force Worktrunk removal. Check that the canonical `bin/down` reached by the hook supports the selected layout. The task checkout's version does not
-change the code run from canonical main. If canonical tooling is old or cannot be verified, hold source, the
-local ref and generated state until the canonical checkout adopts the supported tooling through normal delivery.
+and use non-force Worktrunk removal. Both canonical `bin/runtime finish` and the canonical `bin/down`
+that the hook calls must support the selected layout and the `checkout_binding` locator field. Support
+for both layouts alone is not enough. Updating the task checkout does not update the wrappers in canonical
+main. If canonical tooling is old or cannot be verified, hold source, the local ref and generated state
+until the canonical checkout adopts the supported tooling through normal delivery.
 Under existing retirement authority and proof, run `./bin/down --worktree "$PWD" --retire` **from the updated
 registered task checkout** for Docker-only teardown. This does not authorize a subsequent old `finish`.
 Do not patch or restart active main to clear the hold.
@@ -562,10 +564,12 @@ creating a locator. For a fresh isolated registration:
 ```
 
 Run these from that registration. Laravel checks API 1 `runtime,runtime-workflow`, verifies Git and Docker
-ownership, and keeps the original locator format. Startup, inspection and one-off execution can record the
-provider, CLI, branch and revision for a new isolated runtime. Existing unpinned stacks and main keep their
-unpinned records; ordinary build and `docker compose` forwarding do not create a fixed-revision pin. A missing
-active default allows resuming a verified pin or using an explicitly selected installed pair.
+ownership, and reads compatible older locators without edits or repinning. New isolated locators and
+eligible finish operations can add `checkout_binding` to record the physical checkout and Git registration.
+Older wrappers may reject locators containing that field. Startup, inspection and one-off execution can
+record the provider, CLI, branch and revision for a new isolated runtime. Existing unpinned stacks and
+main keep their unpinned records; ordinary build and `docker compose` forwarding do not create a fixed-revision
+pin. A missing active default allows resuming a verified pin or using an explicitly selected installed pair.
 
 Ordinary `down` uses the native inventory and exact container and network IDs, not the source Compose file.
 It does not remove volumes or images. A foreign or stopped consumer holds the affected operation, and a
