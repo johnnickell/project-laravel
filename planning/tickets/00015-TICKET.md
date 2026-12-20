@@ -12,7 +12,7 @@ blocked_by: TICKET-00010
 
 An operator can invite the first administrator. That person can activate, sign in, resume a session, recover or
 change a password, manage their own sessions, and sign out in the production-ready Laravel account workspace.
-This is the first browser slice of [Agent OS TASK-00601](https://github.com/johnnickell/fight-agent-os/blob/develop/planning/tasks/00601-TASK.md),
+This is the first browser slice of [Agent OS TASK-00601](https://github.com/johnnickell/fight-agent-os/blob/a03dcfd71e1f6de6a3ed815c2d93b0e048eaccda/planning/tasks/00601-TASK.md),
 not completion of the skeleton adoption.
 
 ## Scope
@@ -69,6 +69,11 @@ Follows [TICKET-00010](00010-TICKET.md) and reuses its policy, PostgreSQL, and H
 and [WF-008](../wayfinder/tickets/WF-008-portable-react-spa.md). Recheck provisional Composer versions and actual
 Laravel middleware compatibility before execution. Symfony's earlier pack is behavior evidence, not target acceptance.
 
+Keep this requirement accepted so [TASK-00043](../tasks/00043-TASK.md) can be the first product cutover once
+its tooling, Symfony evidence and exact package pin requirements are met. The accepted workspace and staged
+operator procedure remain in use until independently verified Artisan parity. The pause applies to the
+remaining overlapping work, not to the whole parent or to delivered acceptance.
+
 ## TASKs
 
 <!-- planning:children -->
@@ -76,7 +81,7 @@ Laravel middleware compatibility before execution. Symfony's earlier pack is beh
 | --- | --- | --- | --- | --- |
 | [TASK-00018](../tasks/00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | done | [TICKET-00015](00015-TICKET.md) | [TASK-00017](../tasks/00017-TASK.md) |
 | [TASK-00019](../tasks/00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | done | [TICKET-00015](00015-TICKET.md) | [TASK-00018](../tasks/00018-TASK.md), [TASK-00030](../tasks/00030-TASK.md), [TASK-00032](../tasks/00032-TASK.md) |
-| [TASK-00020](../tasks/00020-TASK.md) | Recover a Password and Manage Personal Sessions | ready-for-agent | [TICKET-00015](00015-TICKET.md) | [TASK-00019](../tasks/00019-TASK.md) |
+| [TASK-00020](../tasks/00020-TASK.md) | Recover a Password and Manage Personal Sessions | needs-info | [TICKET-00015](00015-TICKET.md) | [TASK-00019](../tasks/00019-TASK.md), [TASK-00043](../tasks/00043-TASK.md) |
 | [TASK-00021](../tasks/00021-TASK.md) | Provide Private API Documentation in the Workspace | ready-for-agent | [TICKET-00015](00015-TICKET.md) | [TASK-00020](../tasks/00020-TASK.md) |
 | [TASK-00043](../tasks/00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | needs-info | [TICKET-00015](00015-TICKET.md) | — |
 <!-- /planning:children -->
@@ -85,6 +90,7 @@ Laravel middleware compatibility before execution. Symfony's earlier pack is beh
 
 [TASK-00018](../tasks/00018-TASK.md) covers the independently accepted operator bootstrap, durable invitation
 and recovery, and private HTTPS tools. [TASK-00019](../tasks/00019-TASK.md) covers the independently accepted
-branded activation, sign-in, session restoration and logout slice. This TICKET remains open for
-[TASK-00020](../tasks/00020-TASK.md) (personal account security) and [TASK-00021](../tasks/00021-TASK.md)
-(private API documentation).
+branded activation, sign-in, session restoration and logout slice. This TICKET remains open for atomic bootstrap
+and for [TASK-00020](../tasks/00020-TASK.md), which waits for Artisan parity and the paired Access Control
+password and own-session evidence. [TASK-00021](../tasks/00021-TASK.md) remains a distinct Laravel docs and
+Swagger UI slice; it still needs the delivered TASK-00020 routes for its initial contract.

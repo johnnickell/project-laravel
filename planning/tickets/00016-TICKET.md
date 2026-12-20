@@ -2,7 +2,7 @@
 id: TICKET-00016
 epic: EPIC-00001
 title: Administer Users, Roles, and Permissions in the React Workspace
-status: ready-for-agent
+status: needs-info
 blocked_by: TICKET-00015
 ---
 
@@ -67,20 +67,30 @@ Follows [TICKET-00015](00015-TICKET.md) and reuses the first protected API proof
 Follow [WF-002](../wayfinder/tickets/WF-002-access-control-capability-inventory.md),
 [WF-005](../wayfinder/tickets/WF-005-http-and-security-conventions.md), and [WF-006](../wayfinder/tickets/WF-006-queues-scheduling-and-mail.md).
 This requirement completes the bounded adoption with its predecessor; it does not turn wider map decisions into
-implementation scope. [Agent OS TASK-00601](https://github.com/johnnickell/fight-agent-os/blob/develop/planning/tasks/00601-TASK.md)
+implementation scope. [Agent OS TASK-00601](https://github.com/johnnickell/fight-agent-os/blob/a03dcfd71e1f6de6a3ed815c2d93b0e048eaccda/planning/tasks/00601-TASK.md)
 tracks the outcome, while Laravel owns implementation and acceptance.
+
+Keep the dependency on [TICKET-00015](00015-TICKET.md). It still protects delivery of the predecessor workspace,
+account routes and private docs before admin expansion. It cannot delay the bootstrap-first cutover: Artisan
+bootstrap is [TASK-00043](../tasks/00043-TASK.md) under that predecessor and does not depend on this TICKET.
+Neither the distinct private docs/Swagger UI nor the admin workspace, URL behavior and Users-response type trial
+are replaced by supplier qualification.
 
 ## TASKs
 
 <!-- planning:children -->
 | ID | Title | Status | Parent | Blocked by |
 | --- | --- | --- | --- | --- |
-| [TASK-00022](../tasks/00022-TASK.md) | Administer Custom Roles and Inspect Permissions | ready-for-agent | [TICKET-00016](00016-TICKET.md) | [TASK-00021](../tasks/00021-TASK.md) |
-| [TASK-00023](../tasks/00023-TASK.md) | Administer Users, Role Assignments, and Sessions | ready-for-agent | [TICKET-00016](00016-TICKET.md) | [TASK-00022](../tasks/00022-TASK.md) |
-| [TASK-00024](../tasks/00024-TASK.md) | Issue and Recover Ordinary and Elevated Invitations | ready-for-agent | [TICKET-00016](00016-TICKET.md) | [TASK-00023](../tasks/00023-TASK.md) |
+| [TASK-00022](../tasks/00022-TASK.md) | Administer Custom Roles and Inspect Permissions | needs-info | [TICKET-00016](00016-TICKET.md) | [TASK-00021](../tasks/00021-TASK.md) |
+| [TASK-00023](../tasks/00023-TASK.md) | Administer Users, Role Assignments, and Sessions | needs-info | [TICKET-00016](00016-TICKET.md) | [TASK-00022](../tasks/00022-TASK.md) |
+| [TASK-00024](../tasks/00024-TASK.md) | Issue and Recover Ordinary and Elevated Invitations | needs-info | [TICKET-00016](00016-TICKET.md) | [TASK-00023](../tasks/00023-TASK.md) |
 <!-- /planning:children -->
 
 ## Progress
 
-The maintainer approved TASK-00022 through TASK-00024: Roles/Permissions, Users/assignments/sessions and invitation
-administration. The bounded account adoption is decomposed, not implemented or independently accepted.
+The maintainer approved the original split; its scope and local dependencies remain. Pause
+[TASK-00022](../tasks/00022-TASK.md), [TASK-00023](../tasks/00023-TASK.md) and [TASK-00024](../tasks/00024-TASK.md)
+until the Access Control owner supplies the use-case evidence and installable package references named in each
+TASK. That includes an explicit decision on elevated invitation issuance, not covered by the ordinary invitation
+or active-User appointment contracts. The Laravel planning owner must map each result to existing host evidence
+and remaining host work before resuming. Do not cancel a slice until a concrete replacement owns its full scope.
