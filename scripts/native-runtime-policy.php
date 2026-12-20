@@ -961,7 +961,8 @@ HELP;
         if ($live && $retiring === null && $selection['pending'] === null) {
             $hasRuntime = array_filter($resources) !== [];
             $managed = $pin !== null || getenv('FIGHT_MANAGED_RUNTIME') === '1'
-                || ($selection['isolated'] && ! $hasRuntime && $action !== 'docker');
+                || ($selection['isolated'] && ! $hasRuntime && $action !== 'docker'
+                    && ($action !== 'inspect' || $locator === null));
             Native::require(! $hasRuntime || $locator !== null, 'Native runtime remains without an exact locator; retain it');
             if ($subcommand === 'run') {
                 $command = ['docker', 'run', '--label', 'com.docker.compose.project='.$project, '--label', 'io.fight.checkout='.$checkout];

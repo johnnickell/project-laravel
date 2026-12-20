@@ -566,10 +566,12 @@ creating a locator. For a fresh isolated registration:
 Run these from that registration. Laravel checks API 1 `runtime,runtime-workflow`, verifies Git and Docker
 ownership, and reads compatible older locators without edits or repinning. New isolated locators and
 eligible finish operations can add `checkout_binding` to record the physical checkout and Git registration.
-Older wrappers may reject locators containing that field. Startup, inspection and one-off execution can
-record the provider, CLI, branch and revision for a new isolated runtime. Existing unpinned stacks and
-main keep their unpinned records; ordinary build and `docker compose` forwarding do not create a fixed-revision
-pin. A missing active default allows resuming a verified pin or using an explicitly selected installed pair.
+Older wrappers may reject locators containing that field. Startup, first inspection and one-off execution
+can record the provider, CLI, branch and revision for a new isolated runtime. Ordinary inspection does not
+pin an already-owned unpinned locator, even if the checkout has no Docker resources. Existing unpinned
+stacks and main keep their unpinned records; ordinary build and `docker compose` forwarding do not create
+a fixed-revision pin. A missing active default allows resuming a verified pin or using an explicitly selected
+installed pair.
 
 Ordinary `down` uses the native inventory and exact container and network IDs, not the source Compose file.
 It does not remove volumes or images. A foreign or stopped consumer holds the affected operation, and a
