@@ -5,13 +5,16 @@ a release, Packagist publication, template enablement, or create-project distrib
 
 ## Local development
 
-Prerequisites: Docker with Compose, Git, and host Python 3 for planning validation. The current gate prepares
-its own PHP 8.5/Node build images and installs the committed Composer/npm locks; host PHP and Node are not
-required for that gate. Image-building commands explicitly pull base images and require registry access even
-with a warm cache; a failed pull stops the command.
+Prerequisites: Git, a [verified Agent OS tooling installation](docs/engineering/LOCAL_TOOLING.md#shared-php-rollout-boundary),
+and Docker with Compose for application work. The Laravel wrappers need neither system PHP nor Python.
+Guarded source removal requires macOS or Linux.
+Planning and archive commands need only Git and the managed tooling. For application setup, explicitly select
+application verification. On a cache miss it prepares PHP 8.5/Node build images, installs the locked Composer
+and npm dependencies, and builds frontend assets. System PHP and Node are not required. Image-building
+commands explicitly pull base images and need registry access even with a warm cache; a failed pull stops the command.
 
 ```sh
-./bin/build                 # Locked setup plus canonical verification, including frontend assets
+./bin/build --full         # Select application setup and verification; reuse qualifying evidence
 ./bin/up                    # Build and start or refresh the local application
 ./bin/artisan about
 ./bin/phpunit               # Focused application test run through Pest
@@ -24,14 +27,17 @@ Use `./bin/composer install` to restore the committed PHP lock; dependency updat
 not normal setup. Optional frontend development uses host Node and `npm --prefix client ci` followed by
 `npm --prefix client run dev`.
 
-`./bin/build` is the canonical noninteractive gate used by CI. It still builds images and installs dependencies;
-the running-stack replacement belongs to TICKET-00007 and is not implemented by the package-adoption change.
+`./bin/build` is the canonical noninteractive gate. CI runs it at the exact starter revision after
+[verifying and installing the selected supplier kit](docs/engineering/LOCAL_TOOLING.md#hosted-tooling-setup).
+[Planning-only verification](docs/engineering/LOCAL_TOOLING.md#select-verification) can skip application work
+when the installed kit supports the selector. A planning-only pass does not prepare the application.
+Use `./bin/build --force` when you need a fresh application run rather than reuse.
 
 ### Container security and worktree isolation
 
 Pinned baselines are PHP **8.5.14** (CLI and FPM), Node **24.22.1** (build tooling), and NGINX **1.30.6**.
 Dockerfiles pin patch versions; `--pull` refreshes those tags but does not advance to future patch versions.
-After pulling an updated pin into your checkout, run `./bin/build` to refresh CLI tooling and install the locks,
+After pulling an updated pin into your checkout, run `./bin/build --full` to refresh CLI tooling and install the locks,
 then run `./bin/up` (with the worktree selector below if applicable) to rebuild and replace affected services.
 A passing build alone does not replace running FPM workers. This local workflow does not deploy or restart production.
 

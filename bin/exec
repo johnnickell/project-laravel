@@ -1,5 +1,4 @@
 #!/usr/bin/env sh
 set -eu
 cd "$(dirname "$0")/.."
-mkdir -p var/cache/laravel var/cache/phpunit
-exec ./bin/runtime docker compose run --rm -T api "$@"
+exec ./bin/runtime exec "$@"

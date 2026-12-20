@@ -363,8 +363,10 @@ Before a commit or PR:
 4. Update `ROADMAP.md` strategy and affected README/context/current record handoffs when the milestone changed;
    remove obsolete current actions while preserving historical checkpoints. Refresh generated views with
    `--write`, then run the read-only planning check. Generated consistency is not a prose audit.
-5. Run the complete repository-owned `./bin/build` using the prescribed detached execution/exit-artifact check.
-   Focused checks are iteration evidence, not a substitute for the pre-submit gate.
+5. Run the repository-owned `./bin/build` with the [applicable comparison](../docs/engineering/LOCAL_TOOLING.md#select-verification).
+   Only a verified planning-only selection may skip the application gate. Use the detached execution/exit-artifact
+   check for long builds. Focused checks do not replace the selected gate. For implementation A and administrative B,
+   keep the whole implementation comparison and the required hosted gate at each exact head.
 
 ### Delivery pre-submit and final handoff
 

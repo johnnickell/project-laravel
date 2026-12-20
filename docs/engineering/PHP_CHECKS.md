@@ -1,7 +1,7 @@
 # Check maintained PHP
 
-Run `./bin/build` from the selected checkout for the required local gate. It prepares locked dependencies on a
-cache miss; see [local tooling](LOCAL_TOOLING.md). For a focused check before the gate on a clean checkout,
+Use `./bin/build` from the selected checkout for the [applicable local gate](LOCAL_TOOLING.md#select-verification).
+Maintained PHP changes select the application gate, which prepares locked dependencies on a cache miss. For a focused check before the gate on a clean checkout,
 first run `./bin/composer install --no-interaction --prefer-dist --no-progress`. With the checkout's build image
 and `vendor/` already prepared, run these from the same checkout; no running application stack is needed:
 
@@ -116,7 +116,7 @@ clean tool run.
 | Permission, dispatch, and typed create ID | Keep separate list and revoke grants. Prove admission precedes dispatch and consumes one scope. For ordinary creates, generate the typed ID at entry. The first-admin CLI uses an explicit trusted operator and eligibility check, not an existing administrator grant. |
 | HTTP route, permission, input and response | **Scoped exception:** `routes/web.php` registers the public Blade homepage, not a CQRS API Action. **Aligned** for the two [TASK-00017](../../planning/tasks/00017-TASK.md) routes and their named responders. For API changes, inspect OpenAPI operation metadata, adapter validation, the actual route `[Action::class, 'handle']` and named Responder `respond()`. Check `RequiresPermission`, live route admission before protected binding/validation, and denial/dispatch behavior in real Kernel requests. On the selected prepared runtime, `./bin/artisan route:list --path=api/v1 -vv` should show each `Action@handle` and its middleware; it is not a substitute for request tests. |
 | Unit-only lines and suite balance | **Gap:** the canonical gate does not enforce a separate Unit-only result. Measure Unit alone using all `app/` source, including unexecuted files. Use the [test quality guidance](../../planning/agents/domain.md#test-quality-and-suite-balance) for classification and suite balance. |
-| PHP for scripts | **Aligned** for `scripts/artisan` and `scripts/production-autoload-check.php`. **Gap:** `scripts/build.py` and `scripts/local_tooling/` still own Python lifecycle code. The successor gate has its own [requirements](../../planning/tickets/00007-TICKET.md); do not replace the scripts or alter runtime selection in a formatting repair. |
+| PHP for scripts | **Aligned** for `scripts/artisan`, `scripts/production-autoload-check.php` and the managed planning, build and runtime adapters. The successor gate has its own [requirements](../../planning/tickets/00007-TICKET.md); do not alter runtime selection in a formatting repair. |
 
 For separate PCOV Unit evidence, run `./bin/coverage --testsuite=Unit --coverage-clover var/cache/phpunit/unit.xml`.
 Use its Clover report for covered/total executable statements per class and overall; a nonzero exit with less

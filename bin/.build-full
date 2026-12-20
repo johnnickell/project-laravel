@@ -7,9 +7,6 @@ build_image=$("$root/bin/runtime" image-name build)
 cd "$root"
 export APP_NAME='Fight Laravel Starter'
 
-# Planning remains at the host boundary so git ignore checks work in ordinary and linked worktrees.
-./bin/planning-check
-
 mkdir -p \
     var/cache/composer \
     var/cache/laravel/data \

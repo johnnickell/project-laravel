@@ -1,8 +1,9 @@
 # Local Docker, worktrees and build evidence
 
-Use these commands when preparing, validating or retiring this repository. Python 3, Git, Docker with native
-Compose v2 `!override` support, and the target's normal dependency access are prerequisites. Worktrunk is needed
-only for guarded source removal and must support `remove --foreground --format=json --yes`.
+Use Git and the [verified Agent OS launcher](#shared-php-rollout-boundary) for planning, archive, build and runtime.
+Laravel's wrappers do not need system PHP or Python. The application gate and runtime use Docker with native
+Compose v2 `!override` support and normal dependency access. Worktrunk is needed only for guarded source removal and must support
+`remove --foreground --format=json --yes`.
 
 ## Planned AccessControl rollout
 
@@ -37,12 +38,18 @@ Already-enrolled local projects maintain their host binding and HTTPS preview du
 From the selected isolated checkout prepare dependencies/runtime with:
 
 ```sh
-./bin/build
+./bin/build --full
 ./bin/up --worktree "$PWD"
 ./bin/runtime docker run --rm "$(./bin/runtime image-name build)" php --version
 ./bin/runtime docker compose exec -T api php-fpm --version
 ./bin/runtime inspect
 ```
+
+On a fresh checkout, Laravel creates its app cache directories with mode `0755` filtered by the caller's
+umask, not the private mask used for runtime state. `up`, `exec` and the build do not change existing
+modes or owners. If a previous run or a restrictive umask left a cache path inaccessible to the app account,
+check the exact path and its parents on the host before changing anything. Tooling state beneath
+`var/worktrees/` remains private.
 
 After a PHP pin changes, run the same sequence. The Dockerfile change invalidates the old build receipt;
 use `./bin/build --force` when you deliberately need a fresh application gate for unchanged inputs. The two
@@ -261,10 +268,46 @@ including gate logs before pruning their disposable output. Keep unique data and
 
 ## Retire Docker before source
 
-The single `bin/runtime finish` command below uses the same Docker teardown as `bin/down --worktree PATH --retire`.
-It verifies the exact registration, ref, revision and publication before retiring Docker, and rechecks local identity
-at the Docker effect. Repeating it uses native Docker inventories; unavailable inventory is an error.
-Preserve the locator until source retirement.
+### Trusted local mount checks
+
+For the [shared tooling rollout](../../planning/tasks/00040-TASK.md), use Docker's configured bind sources and
+host-backed volume devices and their current physical filesystem relationships. This rule is for trusted local
+workstations only. Docker inspection cannot show that a running container still has the original file or directory
+open after its mount source was moved or replaced. Stop affected containers before moving their mounted paths.
+
+The shared guard must inspect both running and stopped containers and recheck at the removal boundary. An overlap
+(including a detectable alias or a parent mount), unreadable path, unresolved running source or unknown storage
+must retain source, generated configuration and the Git registration. A stopped missing source is eligible only
+if its resolved ancestry proves separation from all protected paths. Use the same checks for a local volume's
+configured host device. Do not execute commands inside a peer to decide whether it is safe to remove a path.
+A source hold must not block independently eligible Docker teardown for the exact selected checkout.
+
+Stock `finish` uses the shared guard, including for the exact surviving locator file. Do not use older
+unmanaged wrappers: their guard can miss a hard-link alias. If the original receipt lacks the managed identity,
+keep the source and locator. Use independently authorized Docker-only teardown where eligible. Never use force
+or stop a peer to clear a hold.
+
+### Finish and resume
+
+On macOS and Linux, stock `bin/runtime finish` uses managed PHP from Docker retirement through removal of the
+last recovery file. It verifies the exact registration, ref, revision and publication before retiring Docker and
+rechecks local identity before the effects. A repeat after verified absence does not reprove publication.
+On other hosts, guarded host removal is unsupported: `finish` can complete independently eligible selected
+Docker teardown but holds source, Git, generated state and the original recovery record. Do not move a
+pending checkout or its recovery state to another host or replace its recorded pair to clear a hold.
+
+On Linux, host removal needs GNU `find` and `mv` (with `--no-copy`), `getfacl` (`acl`), `lsattr` (`e2fsprogs`),
+and `lsof`. Use a host context that can inspect live processes through procfs and a filesystem
+that reports ACLs and flags. Nested mounts, including same-device binds, and any active or unqualified host
+reader hold removal. If a check is unavailable, keep source, Git and the remaining configuration and recovery
+file. Restore the missing tool or qualified visibility, then retry the same finish. Do not bypass the check or
+change the recorded pair. Separately eligible Docker retirement can already have completed.
+
+If a stock `down --retire` is pending, complete that Docker-only command before running `finish`. If `finish`
+was interrupted during Docker removal, rerun the original `finish` command on the same Docker endpoint instead.
+It checks the original publication again and resumes only the exact remaining Docker resources. Do not switch
+commands, edit the receipt or repin the runtime. Both commands use complete native Docker inventories;
+unavailable inventory is an error. Preserve the locator until source retirement.
 Do not delete source with raw Git/rm, force Worktrunk or bypass its hooks.
 
 After required independent acceptance, exact publication verification and durable outcome recording, run from
@@ -276,9 +319,9 @@ the canonical safe checkout:
 
 The outcome must survive outside disposable source and runtime. A stale finish cannot retire a changed checkout.
 Separately authorized Docker-only down is still available. Once the finish subject qualifies, Docker retirement
-can proceed even if dirty source, an active reader or filesystem protections hold source removal. It inventories Docker mounts before looking at processes. Disjoint mounts need no
-process probe; exact or nested binds hold even if stopped, and parent binds need positive live consumer proof.
-Host checks still apply. It rechecks generated paths after Git removal before deleting them.
+can proceed even if dirty source, an active reader or filesystem protections hold source removal.
+Keep the Docker and host checks separate. Recheck generated paths after Git removal and before deleting them,
+including the exact surviving locator. Do not treat its shared parent as disposable.
 All ignored files inside the delivered task checkout are disposable, including dependency installs and
 build output. Save anything needed for delivery in the PR or surviving outcome outside both source and runtime before
 running finish. It rechecks effective pre/post-remove hooks in both canonical and target contexts. The exact
@@ -319,16 +362,6 @@ callback must also reprove that the original commit is in canonical history. If 
 resources reappear after source removal, finish holds them for separate teardown qualification. After retirement,
 repeating the exact path, including a non-default path, only checks for absence when no locator remains. Existing unregistered source, unexplained
 state or native resources hold; an already-absent result does not verify a ref or a publication.
-
-## Runtime-free qualification fixtures
-
-An owning qualification caller can pass `runtime_free_fixture=True` to
-`scripts/local_tooling/worktrunk.py`'s guarded `remove` with the fixture's canonical primary, exact linked
-checkout and expected commit. This is for generated local Git fixtures. The caller must establish ownership.
-The guard requires absent remotes, application declarations, runtime settings and project Docker resources,
-successful native inventories and absent effective removal hooks. The existing source, ancestry, consumer
-and protection checks still apply. Retry only with the original absolute path. Published delivery and
-application or QA environments use the Docker-first path above.
 
 ## Local QA and shared HTTPS
 
@@ -416,8 +449,9 @@ flowchart LR
     PHP -->|Gateway admission then Horizon| Redis[Checkout Redis]
 ```
 
-[`browser_tools.py`](../../scripts/local_tooling/browser_tools.py) checks the supplier binding and Compose
-project, renders only the offered names and mounts the existing leaf/key on `https`. The supplier admits each
+The [managed browser-tool adapter](../../scripts/native-browser-tools.php) uses the supplier's exact-checkout
+lookup to check the binding and granted names. It renders only the offered names and mounts the existing
+leaf/key on `https`. The supplier admits each
 tool using both the saved choice and running offer. Only `https` joins both networks. The
 [gateway configuration](../../etc/docker/https/nginx.conf) rejects unknown TLS names and checks raw Host, SNI
 and origin-form at each [exact virtual server](../../etc/docker/https/server.conf.tmpl). Tool requests with a
@@ -430,13 +464,163 @@ No app-host, production, default or peer fallback grants access. The gateway doe
 
 ## Maintainer ownership
 
-`etc/local-tooling.json` binds local runtime setup, the gate and artifact paths. Update it whenever
-those contracts change. `scripts/local_tooling` owns this checkout's adapters. Guarded native removal modules
-(`resources.py`, `source.py`, `publication.py`, `worktrunk.py`) were adopted verbatim from Fight Agent OS
-`scripts/resource_lifecycle` at `cbdf91562b2a5a8afb1c67cb83f24891f52015c5` (2026-11-02). Runtime selection and
-build evidence are local adaptations, not copied provider application services. Changes require explicit
-comparison and qualification; no private-path dependency, symlink or automatic synchronization is installed.
-Validate these tools directly with native Compose/Worktrunk and normal gates, outside product test suites.
+### Shared PHP rollout boundary
+
+[Agent OS TASK-00772](https://github.com/johnnickell/fight-agent-os/blob/develop/planning/tasks/00772-TASK.md)
+owns the managed host launcher, private host PHP, release selection and immutable CI setup. Laravel continues to
+own the decisions below. Keep the existing wrapper arguments and exit behavior.
+
+| Wrappers | Laravel keeps |
+| --- | --- |
+| `bin/runtime`, `bin/up`, `bin/down`, `bin/exec` | Compose configuration, ownership labels, readiness, protected paths, data retention and exact publication and hook checks. |
+| `bin/ingress` | Laravel's allowed routes and tool offers, with explicit certificate and route changes. |
+| `bin/build` | Ordered Laravel checks, application PHP, client build, build inputs and reuse rules. |
+| `bin/planning-check`, `bin/archive-planning` | Offline read-only checks, explicit view refresh, archive preview and exact record selection. |
+
+The maintainer approved the shared [pilot candidate](../../planning/tasks/00040-TASK.md#decisions-and-coordination)
+for local qualification. Follow the supplier's verified kit instructions; Laravel does not install or pin host PHP
+locally. Check the exact installed pair and capabilities before taking effects. Report the supplier's restore or
+setup action if a required capability is missing. For interrupted retirement, keep the original absolute checkout,
+revision, locator and recorded provider and CLI identities. Restore the recorded pair to resume; do not change
+its identity to the active default. Application PHP stays separate.
+
+After installing the approved kit, use the normal planning commands:
+
+```sh
+./bin/planning-check
+./bin/archive-planning tasks TASK-00037  # Preview only
+```
+
+The launcher checks API 1 and `planning` (plus `archive` for the archive command), resolves the active pair
+once and runs that exact pair. To exercise an already selected pair, set `FIGHT_TOOLING_PAIR` to the digest
+from `fight-tooling discover`. Set `FIGHT_TOOLING_LAUNCHER` only if the approved launcher is installed in a
+different private store. These commands work offline without system PHP, Python or Docker. Missing tooling
+holds the command until the supplier launcher or exact pair is restored. Review a preview before any authorized
+`--apply`; qualification applies belong in disposable copies.
+
+### Select verification
+
+Run `./bin/build` from the selected checkout. With an API 1 kit that offers `verification-selection`, the
+command compares against `refs/remotes/origin/develop` by default, including staged, unstaged and untracked
+changes. For a different PR target, set `FIGHT_VERIFY_BASE` to its known target ref or exact commit. A
+confirmed planning-only change runs offline `./bin/planning-check` and Git whitespace checks without
+application setup. The logs say the application gate was unaffected, not that it passed. Policies, scripts,
+workflow configuration and other non-record inputs still select the application gate. An ordinary runtime
+pin selects the exact recorded tooling pair; planning stays lean if that pair supports the selector and the
+comparison qualifies. An empty or uncertain comparison, a missing selector capability or an interrupted
+application build uses the application path. Pending retirement or unverified recovery state holds the build.
+An older kit without `verification-selection` cannot qualify a planning-only run.
+
+`./bin/build --full` selects both planning and the application gate, preserving eligible cache reuse.
+`./bin/build --force` also bypasses reusable application evidence. CI checks out the exact PR head and compares
+it to the PR base with full history, not to the previous PR commit. For pushes it uses the recorded before/after
+range, or selects all checks if it cannot prove ancestry. An administrative B on an implementation PR still has
+the implementation diff against the target. Verify the required hosted gate separately on A and B.
+
+When an approved kit exposes the selector, qualify it in an unbound disposable checkout. Use a known
+comparison commit and change only an eligible TASK's priority, refreshing generated Markdown as needed.
+Run `FIGHT_VERIFY_BASE=<comparison> ./bin/build`; require planning and whitespace success, application
+reported unaffected, and no Docker, dependency, database or ingress effects. An invalid TASK edit and,
+separately, trailing whitespace must fail the selected gate. Restore the valid planning edit, then add a
+maintained source change and confirm the application gate is selected. Repeat with committed changes against
+the same comparison, including a planning-only last commit on an implementation branch.
+
+### Application gate and recovery
+
+The application gate uses managed host PHP and the shared phase runner (API 1,
+`planning`, `build`, `build-workflow`, `runtime`, `runtime-workflow`). No system PHP or Python is needed on the
+host; the preparation and application gate still use Docker and application PHP. CI runs the same command
+after verifying the supplier kit. The schema 9 cache checks and receipt locations are unchanged: compatible
+managed receipts are still eligible if every input, artifact and original evidence check matches.
+
+On a miss, the build records its checkout, branch, revision, Compose project and exact tooling pair before
+dependency or Docker effects. Preparation stops after 1,800 seconds; a timeout does not start the application
+gate. If the build fails or is interrupted, rerun `./bin/build` from the same checkout. The build uses the
+recorded pair even if another pair is active or there is no default. Restore a missing pair from the supplier's
+verified kit. A conflicting build and runtime pin holds the build rather than changing either record.
+
+An unreadable or malformed build pointer stops the command, even with `--force`: it may be the only reference
+to a pending build. A missing, unreadable or invalid pending receipt also stops the build. Keep the state and
+recover the original record or restore read access before retrying; don't delete the pointer or fall back to a
+different pair. A recognizable success pointer still falls back to a full gate when its application evidence no
+longer qualifies. A cache hit runs planning freshly and reuses only a qualifying application receipt from the
+same tooling identity.
+
+Use the managed host CLI for image naming, Docker forwarding, inspection, one-off execution, startup,
+standalone ingress, ordinary shutdown and explicit Docker-only retirement. Image naming and `docker ps` check the selection without
+creating a locator. For a fresh isolated registration:
+
+```sh
+./bin/runtime inspect --worktree "$PWD"
+./bin/up --worktree "$PWD"
+./bin/exec php --version
+./bin/down --worktree "$PWD"
+```
+
+Run these from that registration. Laravel checks API 1 `runtime,runtime-workflow`, verifies Git and Docker
+ownership, and keeps the original locator format. Startup, inspection and one-off execution can record the
+provider, CLI, branch and revision for a new isolated runtime. Existing unpinned stacks and main keep their
+unpinned records; ordinary build and `docker compose` forwarding do not create a fixed-revision pin. A missing
+active default allows resuming a verified pin or using an explicitly selected installed pair.
+
+Ordinary `down` uses the native inventory and exact container and network IDs, not the source Compose file.
+It does not remove volumes or images. A foreign or stopped consumer holds the affected operation, and a
+managed runtime that reappears after source removal holds for recovery. For ingress, Laravel checks
+`ingress,ingress-workflow` and the exact canonical
+supplier checkout. The supplier owns certificates and routes; Laravel keeps Compose, readiness and browser-tool
+checks. Application PHP remains in the container.
+
+After the initial pin, these commands automatically use the recorded pair even without an active default. Run retries against the original branch, revision and checkout. Restore the recorded pair
+with the supplier's verified kit if it is unavailable. Do not edit the locator, change branches or revisions,
+or mix old wrapper code with the pilot on that registration. Unknown runtime state or a changed locator holds
+writes. Ordinary `down` keeps named data.
+
+With explicit retirement authority, run `./bin/down --worktree /absolute/registered/path --retire`. It removes
+only qualified project containers, networks, local named volumes and checkout-labeled image tags. It leaves
+source, Git registration, generated configuration, anonymous volumes and custom volume devices alone. A custom
+device, an unknown project volume or a foreign consumer (even stopped) holds retirement. A name alone is not
+proof of ownership. Do not race this operation with direct Docker or filesystem changes to its targets.
+
+Before removing anything, the command records the exact tooling pair, checkout identity, Docker daemon and
+admitted resources in the existing locator. If interrupted, run the same explicit retirement against the same
+checkout and Docker endpoint. It reconciles resources that are already gone, refuses new or changed targets,
+and clears the pending record only after verified absence. A successful retirement preserves the original
+locator and any earlier tooling pin. Do not edit the locator, use ordinary down to resume, or use older wrapper
+code to complete a pending operation.
+
+Managed `runtime finish` also requires `retirement,consumer-recheck,configured-mounts,protected-files` on the
+recorded pair. A missing capability holds source and generated state after any separately safe Docker effects;
+install a compatible supplier pair for new operations, never rewrite an existing pin. Stock `finish` uses the
+managed guard even on a never-started checkout. Once pinned, resume with the original absolute path, revision
+and outcome, even if only `<project>.retiring.json` remains. An older finish receipt without its managed pair
+or original revision is held rather than adopted. After the
+runtime directory is gone, the guard checks that exact file again, not the shared runtime parent. The source
+hold includes unknown host readers and does not inspect processes inside peer containers.
+
+### Hosted tooling setup
+
+CI reads the operator-managed Actions variable `FIGHT_TOOLING_KIT`. Set it from the single approved Agent OS
+release selection used by the starters: a JSON object with `tag`, full `commit` and `manifest_sha256` (the
+published digest of `VERIFY-SHA256SUMS`). This is public configuration, not a secret. Update the variable when
+the supplier changes the approved kit; do not commit a Laravel release pin or use `latest`. Keep the same
+selection for both required hosted proofs for this TASK.
+
+The [Build workflow](../../.github/workflows/build.yml) uses the pinned Agent OS `setup-fight-tooling` action.
+It verifies the exact checked-out commit, the immutable public kit and its Linux x86-64 pair, and exposes only
+the verified private launcher to the gate. It does not activate a default or persist checkout credentials.
+The first attempt saves `fight-tooling-selection-build` before installation. A retry restores this run's saved
+selection and never resolves the Actions variable again. If the original checkpoint is missing, the retry must
+hold; investigate before an operator authorizes a new run. The `fight-tooling-identity-build-<attempt>` artifact
+records the safe selection, exact subject, provider and CLI identities and capabilities, and runner image and
+architecture. A local container run is not hosted proof. Keep the required `build` job name unchanged.
+
+`etc/local-tooling.json` binds local runtime setup, the gate and artifact paths. Update it whenever those
+contracts change. The managed PHP adapters in `scripts/` own Laravel policy and call the installed shared
+provider. The [pre-cutover Python adapters](https://github.com/johnnickell/project-laravel/tree/acd061547c63c8c43d3941a5bdef7132b086ae93/scripts/local_tooling)
+are historical. Their guarded native removal modules were originally adopted from
+[Agent OS at `cbdf915`](https://github.com/johnnickell/fight-agent-os/tree/cbdf91562b2a5a8afb1c67cb83f24891f52015c5/scripts/resource_lifecycle).
+Their removal does not change supported locator or receipt formats. Validate these tools directly with native
+Compose/Worktrunk and normal gates, outside product test suites.
 
 The production-runtime probe uses a separate project-scoped `runtime` image; it does not retag the running Compose `api` image.
 
@@ -466,9 +650,12 @@ preparation remain separate explicit operator operations.
 Once enrolled, `bin/up --worktree /exact/path --task TASK-NNNNN` updates the shared
 local registry, including build-only preparation. Existing bindings remain stable;
 new worktrees may infer a TASK only from `feature/task-NNNNN-*` and its actual record.
-Normal startup then connects the running app through its exact HTTPS preview.
-Main uses its explicitly assigned base name. Missing configured supplier, certificate
-or routing prerequisites fail clearly. No fallback origin, silent CA enrollment,
+Normal startup passes the registered binding to the supplier's `preview --expect-binding`. Main uses its
+explicitly assigned base name. Optional browser tools need `local-domain lookup` for the exact registered
+checkout; Laravel does not read the registry or infer tool names. Use a maintained supplier that supports
+the registry already in use and these commands. Prepare its CLI explicitly (`sh scripts/runtime-php --version`
+from that checkout); Laravel runs it in prepared-only mode. Missing supplier, certificate, grant or route
+prerequisites fail clearly. No fallback origin, silent CA enrollment,
 shared service restart or database import occurs.
 
 `bin/ingress` can use the same discovery pointer when `--supplier` is omitted.

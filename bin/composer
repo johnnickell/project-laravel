@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")/.."
 mkdir -p var/cache/composer var/cache/laravel/data var/cache/laravel/views var/cache/phpunit
 image=$(./bin/runtime image-name build)
-docker build --pull --provenance=false --file etc/docker/build/Dockerfile --tag "$image" .
+docker build --pull --provenance=false --label "io.fight.checkout=$(pwd -P)" --file etc/docker/build/Dockerfile --tag "$image" .
 
 composer_auth=${COMPOSER_AUTH:-}
 github_token=${GITHUB_TOKEN:-${GH_TOKEN:-}}

@@ -34,12 +34,14 @@ are retired. Product tests cover the homepage, application credential selection 
 the SQLite test connection, and the shared HTTP and non-HTTP session boundary. Exact coverage still includes all of `app/`;
 combined coverage is not Unit-only, PostgreSQL, or durable-delivery evidence.
 
-`./bin/build` remains the existing self-provisioning local/hosted gate, minus certification. It still builds
-images, installs locked dependencies, runs quality tools/application tests, compiles the frontend, and verifies
-production boot. [TASK-00028](planning/tasks/00028-TASK.md) is the approved plan for the shared PHP gate and
-its direct hosted invocation. [TASK-00029](planning/tasks/00029-TASK.md) is the approved follow-on plan for the
-thin running-Compose wrapper and lifecycle. Neither planning decision changes the existing gate. Receipts and prior success claims in
-migrated TASK records are historical only.
+`./bin/build` is the local and hosted gate, without certification. A verified planning-only comparison can
+run just offline planning and whitespace checks. Use `./bin/build --full` when you want application setup and
+verification regardless of the comparison. On a cache miss, it builds images, installs locked dependencies,
+runs quality tools and application tests, compiles the frontend, and verifies production boot. Use `--force`
+to run those checks fresh. [TASK-00028](planning/tasks/00028-TASK.md) is the approved plan for the shared PHP
+gate and its direct hosted invocation. [TASK-00029](planning/tasks/00029-TASK.md) is the approved follow-on
+plan for the thin running-Compose wrapper and lifecycle. Neither planning decision changes the existing gate.
+Receipts and prior success claims in migrated TASK records are historical only.
 All live planning now uses EPIC → TICKET → TASK; `planning/MIGRATION.md` traces the converted identities.
 
 EPIC-00001's 2026-10-24 amendment approves broad Agent OS adoption with narrow Laravel exceptions. TASK-00006's

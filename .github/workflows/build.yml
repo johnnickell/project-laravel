@@ -11,9 +11,33 @@ on:
       - main
       - 'release/**'
 
+permissions:
+  contents: read
+  actions: read # Restore this run's saved selection on retry.
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      FIGHT_VERIFY_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      FIGHT_VERIFY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
-      - uses: actions/checkout@v4
-      - run: ./bin/build
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ env.FIGHT_VERIFY_HEAD }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/laravel-tooling
+        with:
+          kit: ${{ vars.FIGHT_TOOLING_KIT }}
+          github-token: ${{ github.token }}
+          subject: ${{ env.FIGHT_VERIFY_HEAD }}
+      - name: Run the Laravel gate
+        run: |
+          : "${FIGHT_TOOLING_LAUNCHER:?Verified launcher missing}" "${FIGHT_TOOLING_PAIR:?Verified pair missing}"
+          # For an unprovable push range (for example a force update), verify everything.
+          if [[ $GITHUB_EVENT_NAME == push ]] && ! git merge-base --is-ancestor "$FIGHT_VERIFY_BASE" "$FIGHT_VERIFY_HEAD"; then
+            ./bin/build --full
+          else
+            ./bin/build
+          fi

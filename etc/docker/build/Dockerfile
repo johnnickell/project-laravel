@@ -26,7 +26,6 @@ RUN apt-get update \
     && apt-get install --no-install-recommends --yes \
         $PHPIZE_DEPS \
         ca-certificates curl libexpat1 libpcre2-8-0 libpq5 libpq-dev openssh-client perl zlib1g \
-        python3 \
         rsync \
         sqlite3 \
         unzip \

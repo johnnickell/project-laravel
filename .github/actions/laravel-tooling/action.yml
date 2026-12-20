@@ -1,0 +1,98 @@
+name: Prepare Laravel's hosted Fight tooling
+description: Record the selected kit and restore it for this exact hosted subject
+inputs:
+  kit:
+    description: Exact operator-approved kit override
+    required: true
+  subject:
+    description: Exact checked-out revision
+    required: true
+  github-token:
+    description: Read-only token for the supplier and same-run artifact lookups
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Require the approved pilot override
+      if: github.run_attempt == 1
+      shell: bash
+      env:
+        KIT: ${{ inputs.kit }}
+      run: test -n "$KIT" || { echo 'Set the approved FIGHT_TOOLING_KIT Actions variable.' >&2; exit 1; }
+    - name: Resolve the approved kit
+      if: github.run_attempt == 1
+      id: resolve
+      uses: johnnickell/fight-agent-os/.github/actions/setup-fight-tooling@1ac1171a617b5685f516752f91184d9f4c890813
+      with:
+        mode: resolve
+        kit: ${{ inputs.kit }}
+        github-token: ${{ inputs.github-token }}
+        subject: ${{ inputs.subject }}
+    - name: Record the exact selection before installation
+      if: github.run_attempt == 1
+      shell: bash
+      env:
+        SUBJECT: ${{ inputs.subject }}
+        SELECTION: ${{ steps.resolve.outputs.selection }}
+      run: |
+        jq -en --arg subject "$SUBJECT" --arg run "$GITHUB_RUN_ID" --arg job "$GITHUB_JOB" \
+          --argjson selection "$SELECTION" '{subject: $subject, run: $run, job: $job, selection: $selection}' \
+          > "$RUNNER_TEMP/fight-tooling-selection.json"
+    - name: Save selection for retries
+      if: github.run_attempt == 1
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: fight-tooling-selection-${{ github.job }}
+        path: ${{ runner.temp }}/fight-tooling-selection.json
+        if-no-files-found: error
+    - name: Recover the original selection on retry
+      if: github.run_attempt != 1
+      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      with:
+        name: fight-tooling-selection-${{ github.job }}
+        github-token: ${{ inputs.github-token }}
+        run-id: ${{ github.run_id }}
+        path: ${{ runner.temp }}
+    - name: Read the exact selection for this run and job
+      id: saved
+      shell: bash
+      env:
+        SUBJECT: ${{ inputs.subject }}
+      run: |
+        selection=$(jq -cer --arg subject "$SUBJECT" --arg run "$GITHUB_RUN_ID" --arg job "$GITHUB_JOB" \
+          'select(.subject == $subject and .run == $run and .job == $job) | .selection | select(type == "object")' \
+          "$RUNNER_TEMP/fight-tooling-selection.json")
+        printf 'selection=%s\n' "$selection" >> "$GITHUB_OUTPUT"
+    - name: Verify and install the exact Agent OS kit
+      id: installed
+      uses: johnnickell/fight-agent-os/.github/actions/setup-fight-tooling@1ac1171a617b5685f516752f91184d9f4c890813
+      with:
+        mode: restore
+        saved-selection: ${{ steps.saved.outputs.selection }}
+        github-token: ${{ inputs.github-token }}
+        subject: ${{ inputs.subject }}
+        capabilities: planning,build,build-workflow,runtime,runtime-workflow
+    - name: Record the hosted tooling identity
+      shell: bash
+      env:
+        SUBJECT: ${{ inputs.subject }}
+        SELECTION: ${{ steps.installed.outputs.selection }}
+        PAIR: ${{ steps.installed.outputs.pair }}
+        IDENTITY: ${{ steps.installed.outputs.identity }}
+      run: |
+        test "$RUNNER_ENVIRONMENT:$RUNNER_ARCH:$(uname -s):$(uname -m)" = github-hosted:X64:Linux:x86_64
+        test "$PAIR" = "$FIGHT_TOOLING_PAIR"
+        test -x "$FIGHT_TOOLING_LAUNCHER"
+        jq -en --arg subject "$SUBJECT" --arg repository "$GITHUB_REPOSITORY" --arg run "$GITHUB_RUN_ID" \
+          --arg attempt "$GITHUB_RUN_ATTEMPT" --arg job "$GITHUB_JOB" --arg image "$ImageOS" \
+          --arg image_version "$ImageVersion" --arg arch "$RUNNER_ARCH" --arg pair "$PAIR" \
+          --argjson selection "$SELECTION" --argjson identity "$IDENTITY" \
+          '{subject: $subject, repository: $repository, run: $run, attempt: $attempt, job: $job,
+            runner: {image: $image, version: $image_version, arch: $arch},
+            selection: $selection, pair: $pair, identity: $identity}' > "$RUNNER_TEMP/fight-tooling-identity.json"
+    - name: Save hosted tooling evidence
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: fight-tooling-identity-${{ github.job }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/fight-tooling-identity.json
+        if-no-files-found: error
