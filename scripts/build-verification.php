@@ -59,7 +59,6 @@ function buildPlanningOnly(string $root, string $base, ?string $head): bool
         $planning === buildTree($root.'/planning') && VerificationSelection::commit('HEAD') === $candidate,
         'Planning or candidate changed during validation'
     );
-    echo "Planning and whitespace passed. Application gate unaffected (not run).\n";
 
     return true;
 }

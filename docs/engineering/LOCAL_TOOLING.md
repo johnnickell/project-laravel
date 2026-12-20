@@ -38,7 +38,7 @@ Already-enrolled local projects maintain their host binding and HTTPS preview du
 From the selected isolated checkout prepare dependencies/runtime with:
 
 ```sh
-./bin/build
+./bin/build --full
 ./bin/up --worktree "$PWD"
 ./bin/runtime docker run --rm "$(./bin/runtime image-name build)" php --version
 ./bin/runtime docker compose exec -T api php-fpm --version
@@ -505,9 +505,11 @@ command compares against `refs/remotes/origin/develop` by default, including sta
 changes. For a different PR target, set `FIGHT_VERIFY_BASE` to its known target ref or exact commit. A
 confirmed planning-only change runs offline `./bin/planning-check` and Git whitespace checks without
 application setup. The logs say the application gate was unaffected, not that it passed. Policies, scripts,
-workflow configuration and other non-record inputs still select the application gate. An empty or uncertain
-comparison, missing capability, recorded runtime or build recovery uses the application path. The approved
-pilot kit lacks `verification-selection`; do not count its full fallback as planning-only qualification.
+workflow configuration and other non-record inputs still select the application gate. An ordinary runtime
+pin selects the exact recorded tooling pair; planning stays lean if that pair supports the selector and the
+comparison qualifies. An empty or uncertain comparison, a missing selector capability or an interrupted
+application build uses the application path. Pending retirement or unverified recovery state holds the build.
+An older kit without `verification-selection` cannot qualify a planning-only run.
 
 `./bin/build --full` selects both planning and the application gate, preserving eligible cache reuse.
 `./bin/build --force` also bypasses reusable application evidence. CI checks out the exact PR head and compares

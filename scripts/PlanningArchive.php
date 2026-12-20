@@ -8,14 +8,23 @@ use Fight\Runtime\Native;
 use Fight\Tooling\PlanningCommand;
 use InvalidArgumentException;
 
+/**
+ * Archives selected planning records and rewrites their links
+ */
 final readonly class PlanningArchive
 {
     private const string LINK = '~(!?\[[^\]]*\]\()([^\s)]+)(\))~u';
 
+    /**
+     * Constructs PlanningArchive
+     */
     public function __construct(private string $root, private PlanningPortfolio $portfolio)
     {
     }
 
+    /**
+     * Previews or applies a selected archive and refreshes the planning views after an apply
+     */
     public function run(string $kind, array $identifiers, bool $apply): int
     {
         $moves = match (true) {

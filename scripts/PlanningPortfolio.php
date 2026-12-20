@@ -10,6 +10,9 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
 
+/**
+ * Validates Laravel planning records and maintains their generated Markdown views
+ */
 final readonly class PlanningPortfolio
 {
     public const array KINDS = ['epics' => 'EPIC', 'tickets' => 'TICKET', 'tasks' => 'TASK', 'specs' => 'PRD'];
@@ -25,11 +28,18 @@ final readonly class PlanningPortfolio
         'wontfix'         => 'Recently Done'
     ];
 
+    /**
+     * Constructs PlanningPortfolio
+     */
     public function __construct(private string $root)
     {
     }
 
-    /** @return list<string> */
+    /**
+     * Lists Markdown paths in stable order beneath a directory
+     *
+     * @return list<string>
+     */
     public static function markdown(string $directory): array
     {
         $paths = [];
@@ -44,11 +54,17 @@ final readonly class PlanningPortfolio
         return $paths;
     }
 
+    /**
+     * Reads Markdown with normalized line endings
+     */
     public static function read(string $path): string
     {
         return str_replace(["\r\n", "\r"], "\n", Native::read($path));
     }
 
+    /**
+     * Resolves a link target relative to its containing directory
+     */
     public static function relative(string $path, string $directory): string
     {
         $target = explode('/', trim($path, '/'));
@@ -63,6 +79,9 @@ final readonly class PlanningPortfolio
         return $relative === '' ? '.' : $relative;
     }
 
+    /**
+     * Rewrites an existing Markdown file after checking it is not aliased
+     */
     public static function write(string $path, string $text, string $root): void
     {
         clearstatcache(true);
@@ -74,7 +93,11 @@ final readonly class PlanningPortfolio
         Native::require(@file_put_contents($path, $text) === strlen($text), 'Cannot write '.$path);
     }
 
-    /** @return array<string, array{string, array<string, string>}> */
+    /**
+     * Loads planning records by ID and collects record errors
+     *
+     * @return array<string, array{string, array<string, string>}>
+     */
     public function records(array &$errors): array
     {
         $records = [];
@@ -124,6 +147,9 @@ final readonly class PlanningPortfolio
         return $records;
     }
 
+    /**
+     * Checks planning offline and refreshes generated views only when requested
+     */
     public function run(bool $write): int
     {
         $errors = [];

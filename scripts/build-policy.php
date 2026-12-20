@@ -315,12 +315,51 @@ function nativeBuild(string $root, string $launcher, string $requested, string $
     $control = $sibling ? $evidenceDir : runtimeDirectory($root.'/var');
     $production = runtimeDirectory($evidenceRoot.($sibling ? '/production' : '/.runs/production'));
     $cache = $control.'/build.json';
+    $pointer = buildPointer($cache);
+    $pending = $pointer['managed_pending'] ?? null;
+    $boot = getenv('FIGHT_TOOLING_PAIR');
+    $runtime = isset($selection['pin']['tooling']) ? (object) $selection['pin']['tooling'] : null;
+    $recorded = $pending ?? $runtime;
+    $pair = $recorded->pair ?? $boot;
+    Native::require($requested === '' || $requested === $pair, 'Build needs its exact recorded tooling pair; restore the original pair');
+    Native::require($runtime === null || buildSame($runtime, $recorded), 'Build and runtime tooling pins differ; retain both records');
+    $initial = in_array($phase, ['bootstrap', 'recovery-reader'], true);
+    Native::require($recorded !== null || $phase === 'bootstrap', 'No verified active Fight PHP tooling pair; run the verified managed setup command');
+    $checkpoint = buildDigest([$recorded, $subject, (object) $pointer]);
+    if ($pair !== $boot) {
+        Native::require($initial, 'Build pair changed during admission; retain the build evidence');
+
+        return Native::process([$launcher, 'run', $pair, '1', '-', __DIR__.'/native-build.php',
+            $launcher, $requested, $checkpoint, ...$arguments], $root, timeout: null)[0];
+    }
+    Native::require($initial || $checkpoint === $phase, 'Build recovery state changed during admission');
+    $advertised = runtimeUniqueJson(
+        Native::run([$launcher, 'discover', $pair, '1', '-'], $root, capture: true),
+        true,
+        'Duplicate Fight tooling identity fields'
+    );
+    Native::require(is_array($advertised), 'Invalid Fight tooling identity');
+    $tooling = array_intersect_key($advertised, array_flip([...TOOLING_DIGESTS, 'api', 'platform', 'php']));
+    Native::require(
+        runtimeTooling($tooling) && $tooling['pair'] === $pair && ($recorded === null || buildSame((object) $tooling, $recorded)),
+        'Recorded provider or CLI identity changed; restore the original pair'
+    );
+    putenv('FIGHT_TOOLING_LAUNCHER='.$launcher);
+
+    // A runtime pin chooses the tooling; an interrupted build must resume the application path.
     if (
-        ! $full && $selection['pin'] === null && $phase === 'bootstrap' && ! isset(buildPointer($cache)['managed_pending'])
+        ! $full && $pending === null
         && buildPlanningOnly($root, $base === false ? 'refs/remotes/origin/develop' : $base, $head === false ? null : $head)
     ) {
+        Native::require(
+            $selection === runtimeSelection($root, null) && buildSame((object) $pointer, (object) buildPointer($cache)),
+            'Runtime or build evidence changed during planning verification; retry from the exact checkout'
+        );
+        echo "Planning and whitespace passed. Application gate unaffected (not run).\n";
+
         return 0;
     }
+    Provider::require(1, BUILD_CAPABILITIES);
     if ($sibling && $selection['current'] === null) {
         runtimePin($selection, null);
     }
@@ -331,8 +370,13 @@ function nativeBuild(string $root, string $launcher, string $requested, string $
     }
     $lock = buildLock($control.'/build.lock');
     try {
-        $pointer = buildPointer($cache);
-        $pending = $pointer['managed_pending'] ?? null;
+        $current = runtimeSelection($root, null);
+        Native::require(
+            buildSame($subject, buildSubject($current)) && $selection['pin'] === $current['pin']
+            && $current['pending'] === null && $current['retiring'] === null
+            && buildSame((object) $pointer, (object) buildPointer($cache)),
+            'Runtime or build evidence changed during admission; retry from the exact checkout'
+        );
         if ($pending !== null) {
             $original = buildRecord(buildOriginal($pointer, $evidenceRoot, $evidenceDir));
             Native::require(
@@ -341,36 +385,6 @@ function nativeBuild(string $root, string $launcher, string $requested, string $
                 'Interrupted managed build identity or receipt changed; retain the build evidence'
             );
         }
-        $boot = getenv('FIGHT_TOOLING_PAIR');
-        $runtime = isset($selection['pin']['tooling']) ? (object) $selection['pin']['tooling'] : null;
-        $recorded = $pending ?? $runtime;
-        $pair = $recorded->pair ?? $boot;
-        Native::require($requested === '' || $requested === $pair, 'Build needs its exact recorded tooling pair; restore the original pair');
-        Native::require($runtime === null || buildSame($runtime, $recorded), 'Build and runtime tooling pins differ; retain both records');
-        $initial = in_array($phase, ['bootstrap', 'recovery-reader'], true);
-        Native::require($recorded !== null || $phase === 'bootstrap', 'No verified active Fight PHP tooling pair; run the verified managed setup command');
-        $checkpoint = buildDigest([$recorded, $subject, (object) $pointer]);
-        if ($pair !== $boot) {
-            Native::require($initial, 'Build pair changed during admission; retain the build evidence');
-            fclose($lock);
-
-            return Native::process([$launcher, 'run', $pair, '1', implode(',', BUILD_CAPABILITIES), __DIR__.'/native-build.php',
-                $launcher, $requested, $checkpoint, ...$arguments], $root, timeout: null)[0];
-        }
-        Native::require($initial || $checkpoint === $phase, 'Build recovery state changed during admission');
-        Provider::require(1, BUILD_CAPABILITIES);
-        $advertised = runtimeUniqueJson(
-            Native::run([$launcher, 'discover', $pair, '1', implode(',', BUILD_CAPABILITIES)], $root, capture: true),
-            true,
-            'Duplicate Fight tooling identity fields'
-        );
-        Native::require(is_array($advertised), 'Invalid Fight tooling identity');
-        $tooling = array_intersect_key($advertised, array_flip([...TOOLING_DIGESTS, 'api', 'platform', 'php']));
-        Native::require(
-            runtimeTooling($tooling) && $tooling['pair'] === $pair && ($recorded === null || buildSame((object) $tooling, $recorded)),
-            'Recorded provider or CLI identity changed; restore the original pair'
-        );
-        putenv('FIGHT_TOOLING_LAUNCHER='.$launcher);
         putenv('FIGHT_GATE_PRODUCTION='.$production);
 
         return buildRun(
