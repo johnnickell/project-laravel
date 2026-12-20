@@ -5,18 +5,18 @@
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
+| Needs Info | [TASK-00028](tasks/00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | needs-info | — |
+| Needs Info | [TASK-00042](tasks/00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | needs-info | — |
+| Needs Info | [TASK-00043](tasks/00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | needs-info | TASK-00048 |
 | Needs Info | [TASK-00020](tasks/00020-TASK.md) | Recover a Password and Manage Personal Sessions | needs-info | TASK-00043 |
-| Needs Info | [TASK-00043](tasks/00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | needs-info | — |
 | Needs Info | [TASK-00022](tasks/00022-TASK.md) | Administer Custom Roles and Inspect Permissions | needs-info | TASK-00021, TICKET-00016 (needs-info), TICKET-00015 |
 | Needs Info | [TASK-00023](tasks/00023-TASK.md) | Administer Users, Role Assignments, and Sessions | needs-info | TASK-00022, TICKET-00016 (needs-info), TICKET-00015 |
 | Needs Info | [TASK-00024](tasks/00024-TASK.md) | Issue and Recover Ordinary and Elevated Invitations | needs-info | TASK-00023, TICKET-00016 (needs-info), TICKET-00015 |
-| Needs Info | [TASK-00028](tasks/00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | needs-info | — |
 | Needs Info | [TASK-00035](tasks/00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | needs-info | — |
-| Needs Info | [TASK-00042](tasks/00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | needs-info | — |
 | Needs Info | [TASK-00045](tasks/00045-TASK.md) | Shorten Laravel Entry Guidance and Correct Current Facts | needs-info | TICKET-00017 (needs-info) |
 | Needs Info | [TASK-00046](tasks/00046-TASK.md) | Consolidate Laravel Engineering and Operator Runbooks | needs-info | TICKET-00017 (needs-info) |
 | Needs Info | [TASK-00047](tasks/00047-TASK.md) | Simplify Planning Templates and Label Historical Guidance | needs-info | TICKET-00017 (needs-info) |
-| Ready Frontier | [TASK-00025](tasks/00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | ready-for-agent | — |
+| Ready Frontier | [TASK-00048](tasks/00048-TASK.md) | Qualify Common 2 and AccessControl together in Laravel | ready-for-agent | — |
 <!-- /planning:execution -->
 
 The [TASK Board](tasks/BOARD.md) owns execution order; validate routing with offline `./bin/planning-check`.
@@ -67,7 +67,7 @@ That checkpoint keeps publication and human merge separate; current delivery is 
 These slices do not implement the entire amendment or authorize changing the harness provider.
 
 [EPIC-00003](epics/00003-EPIC.md), formerly PRD-00002, preserves historical package/gate evidence and the
-unresolved Common 2.0 requirement [TICKET-00003](tickets/00003-TICKET.md). EPIC-00001 supersedes continuing
+Common 2.0 requirement [TICKET-00003](tickets/00003-TICKET.md). EPIC-00001 supersedes continuing
 certification and the self-provisioning gate design; historical success does not certify their replacements.
 
 ## Security maintenance
@@ -89,7 +89,7 @@ entrypoint finding is addressed by the current disposable-command lifecycle chan
    handoff after Review. [TASK-00029](tasks/00029-TASK.md) waits for that shared gate. Preserve the separate
    [planning activation](tasks/00035-TASK.md) and [ingress](tasks/00042-TASK.md) holds. This order does not
    override the Board or waive a prerequisite.
-3. Make [TASK-00043](tasks/00043-TASK.md) under [TICKET-00015](tickets/00015-TICKET.md) the first product cutover.
+3. [Qualify the package pair](tasks/00048-TASK.md) before adoption. Make [TASK-00043](tasks/00043-TASK.md) under [TICKET-00015](tickets/00015-TICKET.md) the first product cutover.
    It still waits for independently qualified Symfony TASK-00043 evidence and the exact installable Access Control
    pin. Keep the current first-admin procedure until independent Laravel verification proves Artisan parity.
    Reference-host evidence is not host acceptance. Keep other working account paths until their own parity is proven.
@@ -101,14 +101,12 @@ entrypoint finding is addressed by the current disposable-command lifecycle chan
    Swagger [TASK-00021](tasks/00021-TASK.md) with Laravel, waiting on TASK-00020. TICKET-00016 still follows
    TICKET-00015; that edge protects the workspace and docs and does not put administration ahead of bootstrap.
    Future MCP can reuse authorization; no MCP server or full-platform rollout is part of this proof.
-5. Revisit Common 2.0 only after its owning migration authority exists. No application release version is selected.
+
 
 ## Planning Frontier
 
 <!-- planning:frontier -->
-| Record | Status | Next planning action |
-| --- | --- | --- |
-| [TICKET-00003](tickets/00003-TICKET.md) | needs-info | Resolve the record's named decisions before decomposition. |
+No decomposition frontier.
 <!-- /planning:frontier -->
 
 ## Completed / Released

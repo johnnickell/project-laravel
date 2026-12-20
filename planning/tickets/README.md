@@ -13,7 +13,7 @@ Use [_TICKET_TEMPLATE.md](_TICKET_TEMPLATE.md).
 | --- | --- | --- | --- | --- |
 | [TICKET-00001](00001-TICKET.md) | Establish the Canonical Full-Stack Laravel Starter Foundation | done | [EPIC-00002](../epics/00002-EPIC.md) | — |
 | [TICKET-00002](00002-TICKET.md) | Adopt Fight Common 1.2 | done | [EPIC-00003](../epics/00003-EPIC.md) | — |
-| [TICKET-00003](00003-TICKET.md) | Prepare Fight Common 2.0 Migration | needs-info | [EPIC-00003](../epics/00003-EPIC.md) | — |
+| [TICKET-00003](00003-TICKET.md) | Prepare Fight Common 2.0 Migration | ready-for-agent | [EPIC-00003](../epics/00003-EPIC.md) | — |
 | [TICKET-00004](00004-TICKET.md) | Establish the Canonical Laravel Pre-Submit Quality Gate | done | [EPIC-00003](../epics/00003-EPIC.md) | — |
 | [TICKET-00005](00005-TICKET.md) | Re-certify Rewritten Fight Common Candidate | done | [EPIC-00003](../epics/00003-EPIC.md) | — |
 | [TICKET-00006](00006-TICKET.md) | Adopt Current Fight Packages as an Application Consumer | done | [EPIC-00001](../epics/00001-EPIC.md) | — |
