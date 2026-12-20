@@ -303,6 +303,46 @@ function runtimeForwardHistory(string $checkout, string $anchor, int $since, str
     }
     Native::require($found, 'Recorded revision is missing from the registered worktree HEAD log; retain the locator');
 
+    return runtimeHeadCovers($git, $checkout, $revision, $heads);
+}
+
+function runtimeLegacyUnpinnedHistory(string $checkout, string $gitDirectory, int $since, string $revision): bool
+{
+    $log = runtimeDirectory($gitDirectory.'/logs').'/HEAD';
+    $info = runtimeStat($log);
+    $unverified = 'Cannot verify the registered worktree HEAD log at legacy locator creation; retain the locator';
+    Native::require(
+        $info !== null && ($info['mode'] & 0170000) === 0100000 && $info['nlink'] === 1
+        && runtimeGit($checkout, '--show-ref-format') === 'files',
+        $unverified
+    );
+    $raw = Native::read($log);
+    Native::require(str_ends_with($raw, "\n"), $unverified);
+    $zero = str_repeat('0', strlen($revision));
+    $expected = $revision;
+    $heads = [];
+    $latest = PHP_INT_MAX;
+    // Include the entire creation second; prove continuity to a prior entry or the start of the log.
+    foreach (array_reverse(explode("\n", substr($raw, 0, -1))) as $row) {
+        Native::require(
+            preg_match('/^([a-f0-9]+) ([a-f0-9]+) [^\t]+ ([1-9]\d*) [+-]\d{4}(?:\t|$)/D', $row, $match) === 1
+            && $match[2] === $expected && strlen($match[1]) === strlen($revision)
+            && (int) $match[3] <= $latest,
+            $unverified
+        );
+        [, $expected, $head, $timestamp] = $match;
+        $latest = (int) $timestamp;
+        $heads[$head] = true;
+        if ($latest < $since || ($latest === $since && $expected === $zero)) {
+            return runtimeHeadCovers(['git', '--no-replace-objects', '--no-lazy-fetch'], $checkout, $revision, $heads);
+        }
+    }
+
+    throw new RuntimeException($unverified);
+}
+
+function runtimeHeadCovers(array $git, string $checkout, string $revision, array $heads): bool
+{
     return count($heads) === 1 || Native::text([...$git, 'merge-base', '--independent', ...array_keys($heads)], $checkout) === $revision;
 }
 
@@ -444,10 +484,15 @@ function runtimeSelection(string $root, ?string $selector, bool $removed = false
         'retiring',
         'pending'
     );
-    if ($live && $retiring === null && $pending === null && ($binding !== null || $pin !== null)) {
+    if ($live && $retiring === null && $pending === null && $since !== null) {
+        $anchor = $binding['revision'] ?? $pin['revision'] ?? null;
+        if ($anchor === null) {
+            $forward = runtimeLegacyUnpinnedHistory($checkout, $gitDirectory, $since, $revision);
+        } else {
+            $forward = runtimeForwardHistory($checkout, $anchor, $since, $revision);
+        }
         Native::require(
-            runtimeForwardHistory($checkout, $binding['revision'] ?? $pin['revision'], $since, $revision)
-            || runtimePendingBuild($selection, verifySubject: true),
+            $forward || runtimePendingBuild($selection, verifySubject: true),
             'Runtime HEAD rewound or diverged from an observed worktree commit; restore the forward history'
         );
     }
