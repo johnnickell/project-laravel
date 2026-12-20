@@ -55,4 +55,7 @@ execution or select an implementation worktree.
 | [TASK-00042](00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | needs-info | — | [TASK-00040](00040-TASK.md) |
 | [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | needs-info | [TICKET-00015](../tickets/00015-TICKET.md) | — |
 | [TASK-00044](00044-TASK.md) | Keep Laravel runtime cleanup working after new commits | done | — | [TASK-00040](00040-TASK.md) |
+| [TASK-00045](00045-TASK.md) | Shorten Laravel Entry Guidance and Correct Current Facts | needs-info | [TICKET-00017](../tickets/00017-TICKET.md) | — |
+| [TASK-00046](00046-TASK.md) | Consolidate Laravel Engineering and Operator Runbooks | needs-info | [TICKET-00017](../tickets/00017-TICKET.md) | — |
+| [TASK-00047](00047-TASK.md) | Simplify Planning Templates and Label Historical Guidance | needs-info | [TICKET-00017](../tickets/00017-TICKET.md) | — |
 <!-- /planning:index -->
