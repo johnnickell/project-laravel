@@ -46,8 +46,8 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 | Needs Info | [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | needs-info | — |
 | Needs Info | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | needs-info | — |
 | Needs Info | [TASK-00035](00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | needs-info | — |
-| Needs Info | [TASK-00042](00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | needs-info | TASK-00040 |
-| Ready Frontier | [TASK-00040](00040-TASK.md) | Fix Laravel bind retirement with the shared PHP tools | ready-for-agent | — |
+| Needs Info | [TASK-00042](00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | needs-info | — |
+| Ready Frontier | [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Wayfinder Review
@@ -65,7 +65,6 @@ No TASKs.
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [TASK-00040](00040-TASK.md) | Fix Laravel bind retirement with the shared PHP tools | — | ready-for-agent | — | — |
 | 10 | [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — |
 | — | [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | — | ready-for-agent | [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
 | — | [TASK-00036](00036-TASK.md) | Preserve Laravel receipt links during historical run cleanup | — | ready-for-agent | [TASK-00034](00034-TASK.md) | — |
@@ -87,7 +86,7 @@ No TASKs.
 | 10 | [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | [TICKET-00015](../tickets/00015-TICKET.md) | needs-info | — | — |
 | 15 | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | [TICKET-00011](../tickets/00011-TICKET.md) | needs-info | [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
 | — | [TASK-00035](00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | — | needs-info | [TASK-00033](00033-TASK.md) | — |
-| — | [TASK-00042](00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | — | needs-info | [TASK-00040](00040-TASK.md); TASK-00040 | — |
+| — | [TASK-00042](00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | — | needs-info | [TASK-00040](00040-TASK.md) | — |
 
 ## Human Action
 
@@ -112,6 +111,7 @@ No TASKs.
 | 1 | [TASK-00026](00026-TASK.md) | Repair Laravel formatting and architecture checks for owned PHP | — | done | — | https://github.com/johnnickell/project-laravel/pull/41 |
 | 1 | [TASK-00033](00033-TASK.md) | Prevent the main Laravel API mount from holding isolated cleanup | — | done | — | https://github.com/johnnickell/project-laravel/pull/54 |
 | 1 | [TASK-00037](00037-TASK.md) | Prevent uncertain bind resolution from authorizing Laravel cleanup | — | wontfix | — | — |
+| 1 | [TASK-00040](00040-TASK.md) | Fix Laravel bind retirement with the shared PHP tools | — | done | — | https://github.com/johnnickell/project-laravel/pull/72 |
 | 1 | [TASK-00041](00041-TASK.md) | Replace outdated Laravel CLI and FPM images with PHP 8.5.14 | — | done | — | https://github.com/johnnickell/project-laravel/pull/66 |
 | 2 | [TASK-00010](00010-TASK.md) | Bind Laravel Workflows and Canonical Evidence | [TICKET-00013](../tickets/00013-TICKET.md) | done | [TASK-00009](00009-TASK.md) | https://github.com/johnnickell/project-laravel/pull/35 |
 | 2 | [TASK-00038](00038-TASK.md) | Assign Laravel backlog testing and evidence collection to the QA agent | — | done | — | https://github.com/johnnickell/project-laravel/pull/60 |
