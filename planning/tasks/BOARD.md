@@ -47,6 +47,9 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 | Needs Info | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | needs-info | — |
 | Needs Info | [TASK-00035](00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | needs-info | — |
 | Needs Info | [TASK-00042](00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | needs-info | — |
+| Needs Info | [TASK-00045](00045-TASK.md) | Shorten Laravel Entry Guidance and Correct Current Facts | needs-info | TICKET-00017 (needs-info) |
+| Needs Info | [TASK-00046](00046-TASK.md) | Consolidate Laravel Engineering and Operator Runbooks | needs-info | TICKET-00017 (needs-info) |
+| Needs Info | [TASK-00047](00047-TASK.md) | Simplify Planning Templates and Label Historical Guidance | needs-info | TICKET-00017 (needs-info) |
 | Ready Frontier | [TASK-00044](00044-TASK.md) | Keep Laravel runtime cleanup working after new commits | ready-for-agent | — |
 <!-- /planning:next -->
 
@@ -88,6 +91,9 @@ No TASKs.
 | 15 | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | [TICKET-00011](../tickets/00011-TICKET.md) | needs-info | [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
 | — | [TASK-00035](00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | — | needs-info | [TASK-00033](00033-TASK.md) | — |
 | — | [TASK-00042](00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | — | needs-info | [TASK-00040](00040-TASK.md) | — |
+| — | [TASK-00045](00045-TASK.md) | Shorten Laravel Entry Guidance and Correct Current Facts | [TICKET-00017](../tickets/00017-TICKET.md) | needs-info | TICKET-00017 (needs-info) | — |
+| — | [TASK-00046](00046-TASK.md) | Consolidate Laravel Engineering and Operator Runbooks | [TICKET-00017](../tickets/00017-TICKET.md) | needs-info | TICKET-00017 (needs-info) | — |
+| — | [TASK-00047](00047-TASK.md) | Simplify Planning Templates and Label Historical Guidance | [TICKET-00017](../tickets/00017-TICKET.md) | needs-info | TICKET-00017 (needs-info) | — |
 
 ## Human Action
 
