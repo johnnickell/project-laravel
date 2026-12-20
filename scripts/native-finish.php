@@ -155,6 +155,10 @@ function runtimeFinish(string $root, string $launcher, string $requested, string
         $selection['retiring'] === null || ($selection['pin'] !== null && $selection['retiring'] === $oid),
         'Finish receipt lacks the original managed pair or revision; retain recovery state'
     );
+    Native::require(
+        ! $selection['live'] || $selection['revision'] === $oid,
+        'Published revision does not match the current checkout HEAD; retain source and runtime'
+    );
     $branchEffect = null;
     $started = $locator !== null || $selection['live'];
     $tooling = $started ? runtimeLease($root, $launcher, $requested, $phase, $selection, $arguments) : null;

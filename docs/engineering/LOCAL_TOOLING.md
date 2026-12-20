@@ -29,8 +29,8 @@ choose a target; the wrapper selects files, project and environment explicitly.
 ```
 
 Git registrations resolve paths, branches and unambiguous short names. Ambiguity fails before effects. Each
-worktree's project hashes the canonical repository and exact checkout path, so branches may change without
-renaming its resources. Worktree ports bind dynamically on loopback; inspect the actual published port with
+worktree's project hashes the canonical repository and exact checkout path. A different branch at that
+path does not acquire ownership of an existing runtime. Worktree ports bind dynamically on loopback; inspect the actual published port with
 `./bin/runtime docker compose ps`. Compose health is not proof of an application/browser journey. No shared
 ingress enrollment, custom DNS, certificate enrollment, database migrations or imported main data is implicit.
 Already-enrolled local projects maintain their host binding and HTTPS preview during startup as described below.
@@ -346,8 +346,9 @@ A verified merged PR can qualify under the existing cleanup-only rules.
 Finish removes the checkout with Worktrunk's ordinary clean-source check. It deletes an eligible local ref
 or reports `retained_unmerged` for the unchanged local ref; it never force-deletes the branch or changes the
 remote PR branch. Verify source, registration, local ref outcome, Docker resources and generated state separately.
-Finish records the qualified commit in the locator before removing Git source or its ref. If interrupted after
-Git removal, use the original absolute path and surviving locator to resume.
+Finish records the exact qualified commit in the locator, separately from the live runtime's original
+revision, before Docker retirement or Git removal. If interrupted after Git removal, use the original
+absolute path and surviving locator to resume.
 
 ```text
 Pin commit  ->  remove Git source  ->  clear generated files  ->  move locator next to runtime directory
@@ -533,11 +534,14 @@ host; the preparation and application gate still use Docker and application PHP.
 after verifying the supplier kit. The schema 9 cache checks and receipt locations are unchanged: compatible
 managed receipts are still eligible if every input, artifact and original evidence check matches.
 
-On a miss, the build records its checkout, branch, revision, Compose project and exact tooling pair before
+On a miss, the build records its physical checkout and registration, branch, revision, Compose project
+and exact tooling pair before
 dependency or Docker effects. Preparation stops after 1,800 seconds; a timeout does not start the application
 gate. If the build fails or is interrupted, rerun `./bin/build` from the same checkout. The build uses the
 recorded pair even if another pair is active or there is no default. Restore a missing pair from the supplier's
-verified kit. A conflicting build and runtime pin holds the build rather than changing either record.
+verified kit. A conflicting build and runtime pin holds the build rather than changing either record. An interrupted
+build is still tied to its exact recorded HEAD, even if the live runtime admits a later commit. Resume the
+build before starting retirement.
 
 An unreadable or malformed build pointer stops the command, even with `--force`: it may be the only reference
 to a pending build. A missing, unreadable or invalid pending receipt also stops the build. Keep the state and
@@ -570,10 +574,18 @@ managed runtime that reappears after source removal holds for recovery. For ingr
 supplier checkout. The supplier owns certificates and routes; Laravel keeps Compose, readiness and browser-tool
 checks. Application PHP remains in the container.
 
-After the initial pin, these commands automatically use the recorded pair even without an active default. Run retries against the original branch, revision and checkout. Restore the recorded pair
-with the supplier's verified kit if it is unavailable. Do not edit the locator, change branches or revisions,
-or mix old wrapper code with the pilot on that registration. Unknown runtime state or a changed locator holds
-writes. Ordinary `down` keeps named data.
+After the initial pin, these commands use the recorded pair even without an active default. You can make
+ordinary commits, merge the delivery base, and commit planning closeout on the same branch without
+rewriting the locator or recreating resources. The wrapper verifies the physical checkout, Git registration
+and forward HEAD history. For older locators it uses the original revision and verifies that the checkout
+and registration predate the locator. A branch switch, replacement checkout, rewind, divergent history or
+missing identity evidence holds the runtime. Do not edit the locator or expire the worktree's HEAD log to
+clear a hold.
+
+For an interrupted build or retirement, restore the operation's original branch, exact revision and
+checkout, not just a descendant. Restore the recorded tooling pair with the supplier's verified kit if it
+is unavailable, and use the original command. Do not mix old wrappers with this runtime. Ordinary `down`
+keeps named data.
 
 With explicit retirement authority, run `./bin/down --worktree /absolute/registered/path --retire`. It removes
 only qualified project containers, networks, local named volumes and checkout-labeled image tags. It leaves

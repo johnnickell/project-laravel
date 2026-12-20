@@ -139,7 +139,7 @@ function runtimeLocator(
         Native::run(['git', 'check-ref-format', 'refs/heads/'.$record['branch']], $main, capture: true);
     }
     $core = ['path', 'branch', 'project'];
-    $fields = array_diff_key($record, ['retirement_oid' => true, 'managed_runtime' => true, 'docker_retirement' => true]);
+    $fields = array_diff_key($record, ['retirement_oid' => true, 'managed_runtime' => true, 'docker_retirement' => true, 'checkout_binding' => true]);
     $owned = runtimeFields($fields, [...$core, 'runtime', 'main', 'identity']);
     $legacy = $state === $main.'/var/worktrees/'.$project;
     Native::require(
@@ -163,6 +163,15 @@ function runtimeLocator(
             $owned && is_array($managed) && runtimeFields($managed, ['tooling', 'revision'])
             && runtimeOid($managed['revision']) && is_array($managed['tooling']) && runtimeTooling($managed['tooling']),
             'Invalid managed runtime identity; retain the locator'
+        );
+    }
+    if (array_key_exists('checkout_binding', $record)) {
+        $binding = $record['checkout_binding'];
+        Native::require(
+            $owned && is_array($binding) && runtimeFields($binding, ['paths', 'revision', 'since'])
+            && runtimePathIdentity($binding['paths'], 6) && runtimeOid($binding['revision'])
+            && is_int($binding['since']) && $binding['since'] > 0,
+            'Invalid physical checkout binding; retain the locator'
         );
     }
     Native::require(
@@ -193,8 +202,7 @@ function runtimeRetirementRecord(array $record, string $project): bool
         ! runtimeFields($record, ['tooling', 'revision', 'docker_id', 'paths', 'resources']) || ! runtimeOid($record['revision'])
         || ! is_array($record['tooling']) || ! runtimeTooling($record['tooling'])
         || ! is_string($record['docker_id']) || $record['docker_id'] === ''
-        || ! is_array($record['paths']) || ! array_is_list($record['paths']) || count($record['paths']) !== 8
-        || ! array_all($record['paths'], static fn (mixed $value): bool => is_int($value))
+        || ! runtimePathIdentity($record['paths'], 8)
         || ! is_array($record['resources']) || ! runtimeFields($record['resources'], RETIREMENT_KINDS)
     ) {
         return false;
@@ -219,18 +227,100 @@ function runtimeRetirementRecord(array $record, string $project): bool
     return true;
 }
 
-function runtimeRetirementPaths(array $selection): array
+function runtimePathIdentity(mixed $identity, int $length): bool
 {
-    ['common' => $common, 'checkout' => $checkout, 'state' => $state] = $selection;
-    $gitDirectory = runtimeGit($checkout, '--git-dir');
+    return is_array($identity) && array_is_list($identity) && count($identity) === $length
+        && array_all($identity, static fn (mixed $value): bool => is_int($value));
+}
+
+function runtimePhysicalPaths(string ...$paths): array
+{
     $identity = [];
-    foreach ([$common, $gitDirectory, $checkout, $state] as $path) {
+    foreach ($paths as $path) {
         $info = runtimeStat(runtimeDirectory($path));
-        Native::require($info !== null, 'Docker retirement path disappeared; retain the locator');
+        Native::require($info !== null, 'Physical Git or runtime path disappeared; retain the locator');
         array_push($identity, $info['dev'], $info['ino']);
     }
 
     return $identity;
+}
+
+function runtimeRetirementPaths(array $selection): array
+{
+    return [...$selection['checkoutIdentity'], ...runtimePhysicalPaths($selection['state'])];
+}
+
+function runtimeCheckoutBinding(array $selection): array
+{
+    return ['paths' => $selection['checkoutIdentity'], 'revision' => $selection['revision'], 'since' => time()];
+}
+
+// Old locators have no source inode. The registration and source must predate that record.
+function runtimeLegacyBirth(string $root, string $path): array
+{
+    $command = PHP_OS_FAMILY === 'Darwin' ? ['stat', '-f', '%.9FB', $path] : ['stat', '-c', '%W %w', '--', $path];
+    $pattern = PHP_OS_FAMILY === 'Darwin' ? '/^([1-9]\d*)\.(\d{9})$/D' : '/^([1-9]\d*) .+\.(\d{9}) [+-]\d{4}$/D';
+    [$exit, $birth] = Native::process($command, $root, capture: true);
+    Native::require(
+        $exit === 0 && preg_match($pattern, trim($birth), $parts) === 1,
+        'Cannot verify creation time for the legacy checkout binding; retain the locator: '.$path
+    );
+
+    return [(int) $parts[1], (int) $parts[2]];
+}
+
+function runtimeForwardHistory(string $checkout, string $anchor, int $since, string $revision): bool
+{
+    $git = ['git', '--no-replace-objects', '--no-lazy-fetch'];
+    [$status] = Native::process([...$git, 'merge-base', '--is-ancestor', $anchor, $revision], $checkout, capture: true);
+    Native::require($status !== 1, 'Runtime revision rewound or diverged from its recorded commit; restore the original history');
+    Native::require($status === 0, 'Cannot verify runtime revision ancestry; retain the locator');
+
+    // Ancestry from the original pin alone would admit a rewind to an intermediate descendant.
+    $log = Native::lines(Native::text([...$git, 'reflog', 'show', '--format=%H%x09%gD', '--date=unix', 'HEAD'], $checkout));
+    $heads = [$revision => true];
+    $found = false;
+    foreach ($log as $index => $row) {
+        [$commit, $date] = array_pad(explode("\t", $row, 2), 2, '');
+        Native::require(
+            runtimeOid($commit) && preg_match('/^HEAD@\{(\d+)\}$/D', $date, $time) === 1
+            && ($index !== 0 || $commit === $revision),
+            'Cannot verify the registered worktree HEAD log; retain the locator'
+        );
+        if ($commit === $anchor && (int) $time[1] <= $since) {
+            $found = true;
+            if ((int) $time[1] < $since) {
+                break;
+            }
+        }
+        if ($found && (int) $time[1] < $since) {
+            break;
+        }
+        $heads[$commit] = true;
+    }
+    Native::require($found, 'Recorded revision is missing from the registered worktree HEAD log; retain the locator');
+
+    return count($heads) === 1 || Native::text([...$git, 'merge-base', '--independent', ...array_keys($heads)], $checkout) === $revision;
+}
+
+function runtimePendingBuild(array $selection, bool $verifySubject = false): bool
+{
+    require_once __DIR__.'/build-inputs.php';
+    require_once __DIR__.'/build-policy.php';
+    [$evidenceRoot, $evidenceDir, $control] = buildDirectories($selection);
+    $pointer = buildPointer($control.'/build.json');
+    if (! isset($pointer['managed_pending'])) {
+        return false;
+    }
+    if ($verifySubject) {
+        buildRequirePending($pointer, $evidenceRoot, $evidenceDir, $control, buildSubject($selection));
+        Native::require(
+            $selection['pin'] === null || buildSame((object) $selection['pin']['tooling'], $pointer['managed_pending']),
+            'Interrupted build and runtime tooling pins differ; retain both records'
+        );
+    }
+
+    return true;
 }
 
 function runtimeNonempty(string $path): bool
@@ -295,29 +385,44 @@ function runtimeSelection(string $root, ?string $selector, bool $removed = false
         && ($scratch === null || runtimeStat($scratch) === null)), 'Unregistered path lacks exact runtime locator');
     Native::require($locator !== null || ! runtimeNonempty($state), 'Runtime locator is missing; retain the runtime state');
     $revision = $live ? runtimeGit($checkout, 'HEAD') : null;
+    $gitDirectory = $live ? runtimeGit($checkout, '--git-dir') : null;
+    $checkoutIdentity = $live ? runtimePhysicalPaths($common, $gitDirectory, $checkout) : null;
     $pin = $locator['managed_runtime'] ?? null;
+    $binding = $locator['checkout_binding'] ?? null;
     $retiring = $locator['retirement_oid'] ?? null;
-    if ($pin !== null) {
+    $pending = $locator['docker_retirement'] ?? null;
+    $since = $binding['since'] ?? null;
+    if ($live && $locator !== null && ($isolated || $pin !== null)) {
+        Native::require($entry['branch'] === $locator['branch'], 'Recorded runtime branch changed; restore the original branch');
+        if ($binding !== null) {
+            Native::require($binding['paths'] === $checkoutIdentity, 'Physical checkout or Git registration changed; retain the locator');
+        } elseif ($pending === null) {
+            $birth = runtimeLegacyBirth($checkout, $state.'/locator.json');
+            Native::require(
+                runtimeLegacyBirth($checkout, $checkout) < $birth && runtimeLegacyBirth($checkout, $gitDirectory) < $birth,
+                'Legacy runtime predates the physical checkout or Git registration; retain the locator'
+            );
+            $since = $birth[0];
+        }
+    }
+    if ($retiring !== null || (! $live && $pin !== null)) {
         Native::require(
-            ($live ? ($entry['branch'] === $locator['branch'] && $pin['revision'] === $revision
-            && ($retiring === null || $retiring === $revision)) : $retiring === $pin['revision']),
-            'Recorded managed runtime branch or revision changed; restore the original identity'
+            $pin !== null && ($binding !== null || $retiring === $pin['revision']) && (! $live || $retiring === $revision),
+            'Recorded finish revision changed or is unverified; restore the original finish identity'
         );
     }
-
-    $pending = $locator['docker_retirement'] ?? null;
     if ($pending !== null) {
         Native::require(
             $isolated && $live && $entry['branch'] === $locator['branch'] && $revision === $pending['revision']
             && ($pin === null || $pending['tooling'] == $pin['tooling'])
             && ($retiring === null || $retiring === $revision)
             && (! isset($pending['finish']) || ($pin !== null && $retiring === $revision))
-            && $pending['paths'] === runtimeRetirementPaths(compact('main', 'common', 'checkout', 'state')),
+            && $pending['paths'] === runtimeRetirementPaths(compact('checkoutIdentity', 'state')),
             'Docker retirement identity changed; restore the original checkout and retain the locator'
         );
     }
 
-    return compact(
+    $selection = compact(
         'main',
         'common',
         'checkout',
@@ -330,11 +435,21 @@ function runtimeSelection(string $root, ?string $selector, bool $removed = false
         'current',
         'final',
         'locator',
+        'checkoutIdentity',
         'revision',
         'pin',
         'retiring',
         'pending'
     );
+    if ($live && $retiring === null && $pending === null && ($binding !== null || $pin !== null)) {
+        Native::require(
+            runtimeForwardHistory($checkout, $binding['revision'] ?? $pin['revision'], $since, $revision)
+            || runtimePendingBuild($selection, verifySubject: true),
+            'Runtime HEAD rewound or diverged from an observed worktree commit; restore the forward history'
+        );
+    }
+
+    return $selection;
 }
 
 function runtimeArgument(bool $valid, string $message): void
@@ -616,7 +731,8 @@ function runtimePin(array $selection, ?array $tooling, ?string $retirement = nul
         'current'  => $current
     ] = $selection;
     Native::require(
-        $current === null || $current['branch'] === $entry['branch'] || ($tooling === null && isset($current['identity'])),
+        $current === null || $current['branch'] === $entry['branch']
+        || (! $selection['isolated'] && $tooling === null && isset($current['identity'])),
         'Unpinned runtime locator branch does not match Git'
     );
     Native::require($current !== null || ! runtimeNonempty($state), 'Existing runtime has no ownership locator; retain it');
@@ -633,16 +749,21 @@ function runtimePin(array $selection, ?array $tooling, ?string $retirement = nul
         'main'     => $main,
         'identity' => [$physical['dev'], $physical['ino']]
     ];
-    if ($tooling !== null) {
-        $record['managed_runtime'] = ['tooling' => $tooling, 'revision' => $revision];
+    if (isset($current['managed_runtime']) || $tooling !== null) {
+        $record['managed_runtime'] = $current['managed_runtime'] ?? ['tooling' => $tooling, 'revision' => $revision];
+    }
+    if (isset($current['checkout_binding'])) {
+        $record['checkout_binding'] = $current['checkout_binding'];
+    } elseif ($selection['isolated'] && ($current === null || $retirement !== null)) {
+        $record['checkout_binding'] = runtimeCheckoutBinding($selection);
     }
     if ($retirement !== null) {
         Native::require($tooling !== null && $revision === $retirement, 'Finish requires its exact managed source revision');
         $record['retirement_oid'] = $retirement;
     }
     Native::require(
-        runtimeLocator($state.'/locator.json', $state, $main, $checkout, $project) === $current,
-        'Runtime locator changed before pinning; retain the runtime state'
+        runtimeSelection($main, $checkout) === $selection,
+        'Runtime locator or checkout changed before pinning; retain the runtime state'
     );
     if ($record != $current) {
         runtimeWrite($state.'/locator.json', Native::json($record)."\n");
@@ -716,6 +837,11 @@ HELP;
     $selection = runtimeSelection($root, $selector, $removed, $defaultMain);
     $retire = $action === 'down' && isset($options['--retire']);
     Native::require(! $retire || ($selector !== null && $selection['isolated']), 'Only an explicitly selected worktree can be retired');
+    Native::require(! $retire || $selection['retiring'] === null, 'Finish is pending; resume the original runtime finish command');
+    Native::require(
+        ! $retire || ! $selection['live'] || $selection['pending'] !== null || ! runtimePendingBuild($selection),
+        'A build is pending; resume the original build before Docker retirement'
+    );
     if (isset($selection['pending']['finish'])) {
         Native::require(in_array($action, ['inspect', 'image-name'], true), 'Finish teardown is pending; resume with the original runtime finish command');
     } else {

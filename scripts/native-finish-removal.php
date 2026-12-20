@@ -287,6 +287,7 @@ function runtimeFinishRemove(string $root, array $selection, array $tooling, str
             }
             if ($selection['retiring'] === null) {
                 $sourceCheck();
+                Native::require(! runtimePendingBuild($selection), 'A build is pending; resume the original build before finish');
                 runtimePin($selection, $tooling, $oid);
                 $selection = runtimeSelection($root, $checkout);
             }
