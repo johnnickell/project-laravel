@@ -2,7 +2,7 @@
 id: TICKET-00003
 epic: EPIC-00003
 title: Prepare Fight Common 2.0 Migration
-status: needs-info
+status: ready-for-agent
 blocked_by:
 ---
 
@@ -10,45 +10,24 @@ blocked_by:
 
 ## Problem and outcome
 
-Keep the migration visible without defining or implementing speculative breaking changes. This is now a
-requirements TICKET under EPIC-00003, migrated from its former PRD-00002 parent without changing its status.
+The published Common 2 contract, removal inventory and upgrade guide are available. The current AccessControl
+release excludes Common 2. [TASK-00048](../tasks/00048-TASK.md) owns the local impact inventory and trial install.
 
-## Scope
+## Scope and acceptance
 
-Inventory Laravel-local impacts only after upstream publishes the Common 2.0 contract, deprecation-removal
-inventory, and migration guide. Exclude speculative breaking changes, implementation, copied source and releases.
-
-## Use cases and contracts
-
-This is a gated planning requirement: no product command, query, event or external effect is authorized yet.
-The inventory must identify affected use cases once the upstream contract exists; migration alone supplies none.
-
-## Validation and permissions
-
-Verify the three owning upstream artifacts before requirements acceptance. Actor/target permissions and runtime
-validation are not yet specified and must be identified from those artifacts, not invented to make work ready.
-
-## Acceptance Criteria
-
-- [ ] Wait for the Fight Common 2.0 contract, deprecation-removal inventory, and migration guide.
-- [ ] Then inventory Laravel-local changes and create bounded executable slices.
-
-## Verification
-
-Confirm all three owning Fight Common artifacts exist before changing this ticket to `ready-for-agent`.
-
-## Decisions and dependencies
-
-The external package-authority gate is unchanged. No same-level blocker or executable TASK is fabricated for it.
-See [EPIC-00003](../epics/00003-EPIC.md) and the [migration mapping](../MIGRATION.md).
+- [ ] Identify affected Laravel callers and worker data, verify the candidate pair in isolation and hand off
+  the smallest migration to [TASK-00043](../tasks/00043-TASK.md). Keep the current operator procedure until parity.
+- [ ] Verify the dependency evidence independently before changing the committed pair. No application behavior,
+  installed authority, release or deployment changes belong to this assessment.
 
 ## TASKs
 
 <!-- planning:children -->
-None.
+| ID | Title | Status | Parent | Blocked by |
+| --- | --- | --- | --- | --- |
+| [TASK-00048](../tasks/00048-TASK.md) | Qualify Common 2 and AccessControl together in Laravel | ready-for-agent | [TICKET-00003](00003-TICKET.md) | — |
 <!-- /planning:children -->
 
 ## Progress
 
-Still `needs-info`; neither upstream authority nor implementation completion is claimed. After accepting the
-requirements, decompose into bounded TASKs. This record is visible in the planning frontier, not the execution Board.
+The inventory is ready. Adoption and starter qualification remain outstanding.

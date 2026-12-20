@@ -44,18 +44,18 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 <!-- planning:next -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
+| Needs Info | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | needs-info | — |
+| Needs Info | [TASK-00042](00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | needs-info | — |
+| Needs Info | [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | needs-info | TASK-00048 |
 | Needs Info | [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | needs-info | TASK-00043 |
-| Needs Info | [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | needs-info | — |
 | Needs Info | [TASK-00022](00022-TASK.md) | Administer Custom Roles and Inspect Permissions | needs-info | TASK-00021, TICKET-00016 (needs-info), TICKET-00015 |
 | Needs Info | [TASK-00023](00023-TASK.md) | Administer Users, Role Assignments, and Sessions | needs-info | TASK-00022, TICKET-00016 (needs-info), TICKET-00015 |
 | Needs Info | [TASK-00024](00024-TASK.md) | Issue and Recover Ordinary and Elevated Invitations | needs-info | TASK-00023, TICKET-00016 (needs-info), TICKET-00015 |
-| Needs Info | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | needs-info | — |
 | Needs Info | [TASK-00035](00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | needs-info | — |
-| Needs Info | [TASK-00042](00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | needs-info | — |
 | Needs Info | [TASK-00045](00045-TASK.md) | Shorten Laravel Entry Guidance and Correct Current Facts | needs-info | TICKET-00017 (needs-info) |
 | Needs Info | [TASK-00046](00046-TASK.md) | Consolidate Laravel Engineering and Operator Runbooks | needs-info | TICKET-00017 (needs-info) |
 | Needs Info | [TASK-00047](00047-TASK.md) | Simplify Planning Templates and Label Historical Guidance | needs-info | TICKET-00017 (needs-info) |
-| Ready Frontier | [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | ready-for-agent | — |
+| Ready Frontier | [TASK-00048](00048-TASK.md) | Qualify Common 2 and AccessControl together in Laravel | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Wayfinder Review
@@ -73,6 +73,7 @@ No TASKs.
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
+| 6 | [TASK-00048](00048-TASK.md) | Qualify Common 2 and AccessControl together in Laravel | [TICKET-00003](../tickets/00003-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | — | ready-for-agent | [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
 | — | [TASK-00036](00036-TASK.md) | Preserve Laravel receipt links during historical run cleanup | — | ready-for-agent | [TASK-00034](00034-TASK.md) | — |
 
@@ -80,21 +81,21 @@ No TASKs.
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 11 | [TASK-00021](00021-TASK.md) | Provide Private API Documentation in the Workspace | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00020](00020-TASK.md); TASK-00020 | — |
-| 16 | [TASK-00029](00029-TASK.md) | Run the local quality gate in the selected Compose stack | [TICKET-00007](../tickets/00007-TICKET.md) | ready-for-agent | [TASK-00028](00028-TASK.md); TASK-00028 | — |
+| 2 | [TASK-00029](00029-TASK.md) | Run the local quality gate in the selected Compose stack | [TICKET-00007](../tickets/00007-TICKET.md) | ready-for-agent | [TASK-00028](00028-TASK.md); TASK-00028 | — |
+| 12 | [TASK-00021](00021-TASK.md) | Provide Private API Documentation in the Workspace | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00020](00020-TASK.md); TASK-00020 | — |
 
 ## Needs Info
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 10 | [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | [TICKET-00015](../tickets/00015-TICKET.md) | needs-info | [TASK-00019](00019-TASK.md), [TASK-00043](00043-TASK.md); TASK-00043 | — |
-| 10 | [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | [TICKET-00015](../tickets/00015-TICKET.md) | needs-info | — | — |
-| 12 | [TASK-00022](00022-TASK.md) | Administer Custom Roles and Inspect Permissions | [TICKET-00016](../tickets/00016-TICKET.md) | needs-info | [TASK-00021](00021-TASK.md); TASK-00021, TICKET-00016 (needs-info), TICKET-00015 | — |
-| 13 | [TASK-00023](00023-TASK.md) | Administer Users, Role Assignments, and Sessions | [TICKET-00016](../tickets/00016-TICKET.md) | needs-info | [TASK-00022](00022-TASK.md); TASK-00022, TICKET-00016 (needs-info), TICKET-00015 | — |
-| 14 | [TASK-00024](00024-TASK.md) | Issue and Recover Ordinary and Elevated Invitations | [TICKET-00016](../tickets/00016-TICKET.md) | needs-info | [TASK-00023](00023-TASK.md); TASK-00023, TICKET-00016 (needs-info), TICKET-00015 | — |
-| 15 | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | [TICKET-00011](../tickets/00011-TICKET.md) | needs-info | [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
+| 1 | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | [TICKET-00011](../tickets/00011-TICKET.md) | needs-info | [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
+| 3 | [TASK-00042](00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | — | needs-info | [TASK-00040](00040-TASK.md) | — |
+| 10 | [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | [TICKET-00015](../tickets/00015-TICKET.md) | needs-info | [TASK-00048](00048-TASK.md); TASK-00048 | — |
+| 11 | [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | [TICKET-00015](../tickets/00015-TICKET.md) | needs-info | [TASK-00019](00019-TASK.md), [TASK-00043](00043-TASK.md); TASK-00043 | — |
+| 13 | [TASK-00022](00022-TASK.md) | Administer Custom Roles and Inspect Permissions | [TICKET-00016](../tickets/00016-TICKET.md) | needs-info | [TASK-00021](00021-TASK.md); TASK-00021, TICKET-00016 (needs-info), TICKET-00015 | — |
+| 14 | [TASK-00023](00023-TASK.md) | Administer Users, Role Assignments, and Sessions | [TICKET-00016](../tickets/00016-TICKET.md) | needs-info | [TASK-00022](00022-TASK.md); TASK-00022, TICKET-00016 (needs-info), TICKET-00015 | — |
+| 15 | [TASK-00024](00024-TASK.md) | Issue and Recover Ordinary and Elevated Invitations | [TICKET-00016](../tickets/00016-TICKET.md) | needs-info | [TASK-00023](00023-TASK.md); TASK-00023, TICKET-00016 (needs-info), TICKET-00015 | — |
 | — | [TASK-00035](00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | — | needs-info | [TASK-00033](00033-TASK.md) | — |
-| — | [TASK-00042](00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | — | needs-info | [TASK-00040](00040-TASK.md) | — |
 | — | [TASK-00045](00045-TASK.md) | Shorten Laravel Entry Guidance and Correct Current Facts | [TICKET-00017](../tickets/00017-TICKET.md) | needs-info | TICKET-00017 (needs-info) | — |
 | — | [TASK-00046](00046-TASK.md) | Consolidate Laravel Engineering and Operator Runbooks | [TICKET-00017](../tickets/00017-TICKET.md) | needs-info | TICKET-00017 (needs-info) | — |
 | — | [TASK-00047](00047-TASK.md) | Simplify Planning Templates and Label Historical Guidance | [TICKET-00017](../tickets/00017-TICKET.md) | needs-info | TICKET-00017 (needs-info) | — |
@@ -163,5 +164,4 @@ disposable-command lifecycle change; no deployment, release or successor-gate im
 
 TASK-00002–TASK-00005 carry already completed implementation evidence migrated from the old executable tickets.
 Their generated Recently Done placement reflects retained `done` status, not a claim of recent execution or
-fresh independent acceptance. Common 2.0 remains an unresolved requirement under TICKET-00003/EPIC-00003, with no
-executable TASK. See [the identity map](../MIGRATION.md); there is no legacy ticket execution board.
+fresh independent acceptance. [TASK-00048](00048-TASK.md) qualifies the package pair before TASK-00043. See [the identity map](../MIGRATION.md); there is no legacy ticket execution board.
