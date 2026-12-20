@@ -1,8 +1,8 @@
 # Local Docker, worktrees and build evidence
 
-Use Git and the [verified Agent OS launcher](#shared-php-rollout-boundary) for planning, archive and runtime selection.
-Only the remaining legacy runtime paths require Python 3. The build and runtime use Docker with native Compose v2 `!override` support and normal
-dependency access. Worktrunk is needed only for guarded source removal and must support
+Use Git and the [verified Agent OS launcher](#shared-php-rollout-boundary) for planning, archive, build and runtime.
+Laravel's wrappers do not need system PHP or Python. The application gate and runtime use Docker with native
+Compose v2 `!override` support and normal dependency access. Worktrunk is needed only for guarded source removal and must support
 `remove --foreground --format=json --yes`.
 
 ## Planned AccessControl rollout
@@ -291,8 +291,10 @@ or stop a peer to clear a hold.
 
 On macOS and Linux, stock `bin/runtime finish` uses managed PHP from Docker retirement through removal of the
 last recovery file. It verifies the exact registration, ref, revision and publication before retiring Docker and
-rechecks local identity before the effects. A repeat after verified absence does not reprove publication. On
-other hosts, `finish` still uses the managed Python remover during rollout.
+rechecks local identity before the effects. A repeat after verified absence does not reprove publication.
+On other hosts, guarded host removal is unsupported: `finish` can complete independently eligible selected
+Docker teardown but holds source, Git, generated state and the original recovery record. Do not move a
+pending checkout or its recovery state to another host or replace its recorded pair to clear a hold.
 
 On Linux, host removal needs GNU `find` and `mv` (with `--no-copy`), `getfacl` (`acl`), `lsattr` (`e2fsprogs`),
 and `lsof`. Use a host context that can inspect live processes through procfs and a filesystem
@@ -360,16 +362,6 @@ callback must also reprove that the original commit is in canonical history. If 
 resources reappear after source removal, finish holds them for separate teardown qualification. After retirement,
 repeating the exact path, including a non-default path, only checks for absence when no locator remains. Existing unregistered source, unexplained
 state or native resources hold; an already-absent result does not verify a ref or a publication.
-
-## Runtime-free qualification fixtures
-
-An owning qualification caller can pass `runtime_free_fixture=True` to
-`scripts/local_tooling/worktrunk.py`'s guarded `remove` with the fixture's canonical primary, exact linked
-checkout and expected commit. This is for generated local Git fixtures. The caller must establish ownership.
-The guard requires absent remotes, application declarations, runtime settings and project Docker resources,
-successful native inventories and absent effective removal hooks. The existing source, ancestry, consumer
-and protection checks still apply. Retry only with the original absolute path. Published delivery and
-application or QA environments use the Docker-first path above.
 
 ## Local QA and shared HTTPS
 
@@ -571,8 +563,8 @@ active default allows resuming a verified pin or using an explicitly selected in
 
 Ordinary `down` uses the native inventory and exact container and network IDs, not the source Compose file.
 It does not remove volumes or images. A foreign or stopped consumer holds the affected operation, and a
-managed runtime that reappears after source removal holds for recovery. On hosts outside macOS and Linux,
-`finish` still uses Python. For ingress, Laravel checks `ingress,ingress-workflow` and the exact canonical
+managed runtime that reappears after source removal holds for recovery. For ingress, Laravel checks
+`ingress,ingress-workflow` and the exact canonical
 supplier checkout. The supplier owns certificates and routes; Laravel keeps Compose, readiness and browser-tool
 checks. Application PHP remains in the container.
 
@@ -603,9 +595,6 @@ or original revision is held rather than adopted. After the
 runtime directory is gone, the guard checks that exact file again, not the shared runtime parent. The source
 hold includes unknown host readers and does not inspect processes inside peer containers.
 
-The remaining runtime Python paths stay in place until their replacements meet the same recovery and safety checks.
-Local switches for those pilots do not change a recorded pair.
-
 ### Hosted tooling setup
 
 CI reads the operator-managed Actions variable `FIGHT_TOOLING_KIT`. Set it from the single approved Agent OS
@@ -623,17 +612,13 @@ hold; investigate before an operator authorizes a new run. The `fight-tooling-id
 records the safe selection, exact subject, provider and CLI identities and capabilities, and runner image and
 architecture. A local container run is not hosted proof. Keep the required `build` job name unchanged.
 
-The temporary TASK-00040 hosted HTTPS workflow is separate and non-required. It runs only on the authorized
-same-repository draft branch to `develop`, checks out the event's exact head, and uses a private Ubuntu VM.
-Its evidence is not implementation A or administrative B proof. Remove the workflow and probe before A.
-
-`etc/local-tooling.json` binds local runtime setup, the gate and artifact paths. Update it whenever
-those contracts change. `scripts/local_tooling` owns this checkout's adapters. Guarded native removal modules
-(`resources.py`, `source.py`, `publication.py`, `worktrunk.py`) were adopted verbatim from Fight Agent OS
-`scripts/resource_lifecycle` at `cbdf91562b2a5a8afb1c67cb83f24891f52015c5` (2026-11-02). Runtime selection and
-build evidence are local adaptations, not copied provider application services. Changes require explicit
-comparison and qualification; no private-path dependency, symlink or automatic synchronization is installed.
-Validate these tools directly with native Compose/Worktrunk and normal gates, outside product test suites.
+`etc/local-tooling.json` binds local runtime setup, the gate and artifact paths. Update it whenever those
+contracts change. The managed PHP adapters in `scripts/` own Laravel policy and call the installed shared
+provider. The [pre-cutover Python adapters](https://github.com/johnnickell/project-laravel/tree/acd061547c63c8c43d3941a5bdef7132b086ae93/scripts/local_tooling)
+are historical. Their guarded native removal modules were originally adopted from
+[Agent OS at `cbdf915`](https://github.com/johnnickell/fight-agent-os/tree/cbdf91562b2a5a8afb1c67cb83f24891f52015c5/scripts/resource_lifecycle).
+Their removal does not change supported locator or receipt formats. Validate these tools directly with native
+Compose/Worktrunk and normal gates, outside product test suites.
 
 The production-runtime probe uses a separate project-scoped `runtime` image; it does not retag the running Compose `api` image.
 

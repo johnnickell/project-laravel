@@ -674,20 +674,6 @@ function runtimeLock(string $checkout, bool $verifyOnlyOnConflict = false): mixe
     return $lock;
 }
 
-function runtimeLegacy(string $root, string $requested, array $arguments, bool $managedFinish = false): int
-{
-    $environment = getenv();
-    if ($managedFinish) {
-        $environment['FIGHT_MANAGED_RUNTIME'] = '1';
-    }
-    unset($environment['FIGHT_TOOLING_PAIR']);
-    if ($requested !== '') {
-        $environment['FIGHT_TOOLING_PAIR'] = $requested;
-    }
-
-    return Native::process(['python3', '-B', 'scripts/runtime.py', ...$arguments], $root, $environment, timeout: null)[0];
-}
-
 function nativeRuntime(string $root, string $launcher, string $requested, string $phase, array $arguments): int
 {
     if (($arguments[0] ?? null) === 'ingress') {

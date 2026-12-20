@@ -8,6 +8,14 @@ use Fight\Tooling\Provider;
 
 const FINISH_CAPABILITIES = ['retirement', 'consumer-recheck', 'configured-mounts', 'protected-files'];
 
+function runtimeFinishRequireHost(): void
+{
+    Native::require(
+        in_array(PHP_OS_FAMILY, ['Darwin', 'Linux'], true),
+        'Guarded host removal requires macOS or Linux; retain source, Git and recovery state'
+    );
+}
+
 function runtimeFinishPublication(string $main, string $branch, string $oid, string $pr, string $outcome, array $selection): void
 {
     $info = runtimeStat($outcome);
@@ -149,11 +157,6 @@ function runtimeFinish(string $root, string $launcher, string $requested, string
     );
     $branchEffect = null;
     $started = $locator !== null || $selection['live'];
-    if ($started && ! in_array(PHP_OS_FAMILY, ['Darwin', 'Linux'], true)) {
-        Native::require($selection['pending'] === null, 'Resume this native finish on its original Docker endpoint');
-
-        return runtimeLegacy($root, $requested, $arguments, managedFinish: true);
-    }
     $tooling = $started ? runtimeLease($root, $launcher, $requested, $phase, $selection, $arguments) : null;
     Provider::require(1, RUNTIME_CAPABILITIES);
     $socket = MountGuard::socket($main);
@@ -175,6 +178,7 @@ function runtimeFinish(string $root, string $launcher, string $requested, string
             $selection['pin'] !== null && $selection['retiring'] === $oid && $final['branch'] !== '',
             'Final locator lacks the original managed pair, branch or finish revision; retain recovery state'
         );
+        runtimeFinishRequireHost();
         Provider::require(1, FINISH_CAPABILITIES);
     }
     $check = static function () use ($root, $main, $checkout, $state, $selection, $socket, $daemon): void {

@@ -296,7 +296,8 @@ function runtimeFinishRemove(string $root, array $selection, array $tooling, str
             }
             $selection = runtimeSelection($root, $checkout);
         }
-        // Older installed pairs may still finish selected Docker effects, but not host removal.
+        // Keep the host removal hold separate from the selected Docker effects above.
+        runtimeFinishRequireHost();
         Provider::require(1, FINISH_CAPABILITIES);
         if (! $resumeFinal && PHP_OS_FAMILY === 'Linux') {
             Native::require(
