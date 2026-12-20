@@ -35,6 +35,10 @@ For Docker preparation/teardown, isolated worktrees, guarded source removal and 
 [local tooling](docs/engineering/LOCAL_TOOLING.md). Use normal `./bin/build` for fresh planning and qualified
 application reuse; use `--force` for deliberate fresh application execution.
 
+For local HTTPS changes, follow the [supplier boundary](docs/engineering/LOCAL_TOOLING.md#automatic-local-domain-registration).
+Keep registry interpretation in Fight and checkout/runtime safeguards here. Use disposable fixtures to qualify
+changes; follow [TASK-00042](planning/tasks/00042-TASK.md) for the pending v3 adoption and its prerequisites.
+
 Read `CONTEXT.md`, `planning/CONVENTIONS.md`, and `planning/agents/` before changing behavior. Land owns
 [publication closeout](planning/CONVENTIONS.md#publication-closeout): accepted TASK/current-doc closure, exact live
 own-PR/default/head/remote validation and eligible owned local Git/Docker/storage retirement. Human merge and

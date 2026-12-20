@@ -630,7 +630,11 @@ Use `./bin/runtime docker ps` to list all selected-checkout containers and their
 
 ## Automatic local domain registration
 
-The reviewed local Fight installation owns its canonical `var/local-ingress/hosts.json`.
+Fight owns registry state, binding selection and route grants. Laravel launchers use the configured supplier's
+commands, not its registry files, full status inventory, version checks or hostname formulas. Laravel still owns
+checkout selection, its Compose runtime and its local teardown guards. [TASK-00042](../../planning/tasks/00042-TASK.md)
+tracks the pending v3 handoff, gateway and retirement changes; the steps below describe the current launcher.
+
 Configure discovery once with that supplier's `bin/local-domain install`, or set
 `FIGHT_INGRESS_SUPPLIER` to its absolute checkout path for one invocation. Discovery
 uses `fight/local-ingress.json` beneath `XDG_CONFIG_HOME` (default `~/.config`), never
