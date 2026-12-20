@@ -566,8 +566,9 @@ creating a locator. For a fresh isolated registration:
 Run these from that registration. Laravel checks API 1 `runtime,runtime-workflow`, verifies Git and Docker
 ownership, and reads compatible older locators without edits or repinning. New isolated locators and
 eligible finish operations can add `checkout_binding` to record the physical checkout and Git registration.
-Older wrappers may reject locators containing that field. Startup, first inspection and one-off execution
-can record the provider, CLI, branch and revision for a new isolated runtime. Ordinary inspection does not
+Docker-only retirement can also add or refresh this field as described below. Older wrappers may reject
+locators containing it. Startup, first inspection and one-off execution can record the provider, CLI, branch
+and revision for a new isolated runtime. Ordinary inspection does not
 pin an already-owned unpinned locator, even if the checkout has no Docker resources. Existing unpinned
 stacks and main keep their unpinned records; ordinary build and `docker compose` forwarding do not create
 a fixed-revision pin. A missing active default allows resuming a verified pin or using an explicitly selected
@@ -584,8 +585,9 @@ After the initial pin, these commands use the recorded pair even without an acti
 ordinary commits, merge the delivery base, and commit planning closeout on the same branch without
 rewriting the locator or recreating resources. The wrapper verifies the physical checkout, Git registration,
 and forward history. For older locators it verifies that the checkout and registration predate the locator.
-The file-backed Git logs for the registered worktree's HEAD and the recorded branch must reach locator
-creation without gaps. The branch log distinguishes advances on that branch from temporary checkouts.
+The file-backed Git logs for the registered worktree's HEAD and the recorded branch must reach the time
+recorded in `checkout_binding` (or locator creation for older locators without a binding) without gaps.
+The branch log distinguishes advances on that branch from temporary checkouts.
 Commands refuse access on a different branch; switching back to the original branch and its unchanged or
 forward tip restores access when the logs prove that history. A replacement checkout, a rewind or divergence
 of the recorded branch, or missing evidence still holds the runtime. Leave the runtime in place when Git
@@ -605,9 +607,13 @@ proof of ownership. Do not race this operation with direct Docker or filesystem 
 Before removing anything, the command records the exact tooling pair, checkout identity, Docker daemon and
 admitted resources in the existing locator. If interrupted, run the same explicit retirement against the same
 checkout and Docker endpoint. It reconciles resources that are already gone, refuses new or changed targets,
-and clears the pending record only after verified absence. A successful retirement preserves the original
-locator and any earlier tooling pin. Do not edit the locator, use ordinary down to resume, or use older wrapper
-code to complete a pending operation.
+and clears the pending record only after verified absence. When Docker-only retirement clears that record
+from a locator with runtime ownership (`identity`), it adds or refreshes `checkout_binding` with the physical
+checkout and Git registration, the retirement commit and the completion time. Future live history checks use
+that commit and time as their new starting point. The locator stays in place and any existing tooling pin,
+including its recorded pair and revision, stays unchanged. If project resources are already absent and no
+retirement is pending, the command reports `Runtime already absent` and leaves the locator untouched.
+Do not edit the locator, use ordinary down to resume, or use older wrapper code to complete a pending operation.
 
 Managed `runtime finish` also requires `retirement,consumer-recheck,configured-mounts,protected-files` on the
 recorded pair. A missing capability holds source and generated state after any separately safe Docker effects;
