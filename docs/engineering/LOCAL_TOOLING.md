@@ -582,12 +582,14 @@ checks. Application PHP remains in the container.
 
 After the initial pin, these commands use the recorded pair even without an active default. You can make
 ordinary commits, merge the delivery base, and commit planning closeout on the same branch without
-rewriting the locator or recreating resources. The wrapper verifies the physical checkout, Git registration
-and forward HEAD history. For older locators it verifies that the checkout and registration predate the
-locator. Without a recorded revision, it requires the registered worktree's file-backed Git HEAD log to
-reach the locator's creation without gaps. If Git cannot prove that history, keep the locator and runtime
-in place. A branch switch, replacement checkout, rewind, divergent history or missing identity evidence
-holds the runtime. Do not edit the locator or expire the worktree's HEAD log to clear a hold.
+rewriting the locator or recreating resources. The wrapper verifies the physical checkout, Git registration,
+and forward history. For older locators it verifies that the checkout and registration predate the locator.
+The file-backed Git logs for the registered worktree's HEAD and the recorded branch must reach locator
+creation without gaps. The branch log distinguishes advances on that branch from temporary checkouts.
+Commands refuse access on a different branch; switching back to the original branch and its unchanged or
+forward tip restores access when the logs prove that history. A replacement checkout, a rewind or divergence
+of the recorded branch, or missing evidence still holds the runtime. Leave the runtime in place when Git
+cannot prove ownership. Do not edit the locator or expire either log to clear a hold.
 
 For an interrupted build or retirement, restore the operation's original branch, exact revision and
 checkout, not just a descendant. Restore the recorded tooling pair with the supplier's verified kit if it

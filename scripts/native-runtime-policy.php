@@ -269,81 +269,77 @@ function runtimeLegacyBirth(string $root, string $path): array
     return [(int) $parts[1], (int) $parts[2]];
 }
 
-function runtimeForwardHistory(string $checkout, string $anchor, int $since, string $revision): bool
+function runtimeForwardHistory(array $selection, string $gitDirectory, int $since, ?string $anchor): bool
 {
     $git = ['git', '--no-replace-objects', '--no-lazy-fetch'];
-    [$status] = Native::process([...$git, 'merge-base', '--is-ancestor', $anchor, $revision], $checkout, capture: true);
-    Native::require($status !== 1, 'Runtime revision rewound or diverged from its recorded commit; restore the original history');
-    Native::require($status === 0, 'Cannot verify runtime revision ancestry; retain the locator');
-
-    // Ancestry from the original pin alone would admit a rewind to an intermediate descendant.
-    $log = Native::lines(Native::text(
-        [...$git, 'reflog', 'show', '--no-show-signature', '--format=%H%x09%gD', '--date=unix', 'HEAD'],
-        $checkout
-    ));
-    $heads = [$revision => true];
-    $found = false;
-    foreach ($log as $index => $row) {
-        [$commit, $date] = array_pad(explode("\t", $row, 2), 2, '');
-        Native::require(
-            runtimeOid($commit) && preg_match('/^HEAD@\{(\d+)\}$/D', $date, $time) === 1
-            && ($index !== 0 || $commit === $revision),
-            'Cannot verify the registered worktree HEAD log; retain the locator'
-        );
-        if ($commit === $anchor && (int) $time[1] <= $since) {
-            $found = true;
-            if ((int) $time[1] < $since) {
-                break;
-            }
-        }
-        if ($found && (int) $time[1] < $since) {
-            break;
-        }
-        $heads[$commit] = true;
+    $checkout = $selection['checkout'];
+    $revision = $selection['revision'];
+    if ($anchor !== null) {
+        [$status] = Native::process([...$git, 'merge-base', '--is-ancestor', $anchor, $revision], $checkout, capture: true);
+        Native::require($status !== 1, 'Runtime revision rewound or diverged from its recorded commit; restore the original history');
+        Native::require($status === 0, 'Cannot verify runtime revision ancestry; retain the locator');
     }
-    Native::require($found, 'Recorded revision is missing from the registered worktree HEAD log; retain the locator');
 
-    return runtimeHeadCovers($git, $checkout, $revision, $heads);
+    Native::require(
+        runtimeGit($checkout, '--show-ref-format') === 'files',
+        'Cannot verify runtime history without file-backed Git logs; retain the locator'
+    );
+    [$heads, $atCreation] = runtimeHistoryLog($gitDirectory.'/logs/HEAD', $since, $revision, 'registered worktree HEAD log');
+    $branch = $selection['entry']['branch'];
+    if ($branch !== '') {
+        $ref = 'refs/heads/'.$branch;
+        Native::require(
+            Native::text([...$git, 'symbolic-ref', '--no-recurse', 'HEAD'], $checkout) === $ref
+            && runtimeGit($checkout, $ref) === $revision,
+            'Runtime branch or HEAD changed during history verification; retain the locator'
+        );
+        // The ref log records owning advances even while this checkout is on another branch.
+        // HEAD proves the original checkout history, but its other tips may belong to another ref.
+        [$heads, $branchAtCreation] = runtimeHistoryLog($selection['common'].'/logs/'.$ref, $since, $revision, 'recorded runtime branch log');
+        $atCreation = array_intersect_key($atCreation, $branchAtCreation);
+    }
+    Native::require(
+        $anchor === null ? $atCreation !== [] : isset($atCreation[$anchor]),
+        'Cannot match the recorded checkout and branch history at locator creation; retain the locator'
+    );
+
+    return count($heads) === 1 || Native::text([...$git, 'merge-base', '--independent', ...array_keys($heads)], $checkout) === $revision;
 }
 
-function runtimeLegacyUnpinnedHistory(string $checkout, string $gitDirectory, int $since, string $revision): bool
+function runtimeHistoryLog(string $path, int $since, string $revision, string $label): array
 {
-    $log = runtimeDirectory($gitDirectory.'/logs').'/HEAD';
+    $log = runtimeDirectory(dirname($path)).'/'.basename($path);
     $info = runtimeStat($log);
-    $unverified = 'Cannot verify the registered worktree HEAD log at legacy locator creation; retain the locator';
-    Native::require(
-        $info !== null && ($info['mode'] & 0170000) === 0100000 && $info['nlink'] === 1
-        && runtimeGit($checkout, '--show-ref-format') === 'files',
-        $unverified
-    );
+    $unverified = 'Cannot verify the '.$label.' back to locator creation; retain the locator';
+    Native::require($info !== null && ($info['mode'] & 0170000) === 0100000 && $info['nlink'] === 1, $unverified);
     $raw = Native::read($log);
     Native::require(str_ends_with($raw, "\n"), $unverified);
     $zero = str_repeat('0', strlen($revision));
     $expected = $revision;
     $heads = [];
+    $atCreation = [];
     $latest = PHP_INT_MAX;
-    // Include the entire creation second; prove continuity to a prior entry or the start of the log.
-    foreach (array_reverse(explode("\n", substr($raw, 0, -1))) as $row) {
+    // Log times have second precision: include the entire creation second and the preceding tip.
+    $rows = explode("\n", substr($raw, 0, -1));
+    for ($index = count($rows) - 1; $index >= 0; $index--) {
         Native::require(
-            preg_match('/^([a-f0-9]+) ([a-f0-9]+) [^\t]+ ([1-9]\d*) [+-]\d{4}(?:\t|$)/D', $row, $match) === 1
-            && $match[2] === $expected && strlen($match[1]) === strlen($revision)
-            && (int) $match[3] <= $latest,
+            preg_match('/^([a-f0-9]+) ([a-f0-9]+) [^\t]+ ([1-9]\d*) [+-]\d{4}(?:\t|$)/D', $rows[$index], $match) === 1
+            && $match[2] === $expected && $expected !== $zero && strlen($match[1]) === strlen($revision)
+            && ($match[1] !== $zero || $index === 0) && (int) $match[3] <= $latest,
             $unverified
         );
         [, $expected, $head, $timestamp] = $match;
         $latest = (int) $timestamp;
         $heads[$head] = true;
+        if ($latest <= $since) {
+            $atCreation[$head] = true;
+        }
         if ($latest < $since || ($latest === $since && $expected === $zero)) {
-            return runtimeHeadCovers(['git', '--no-replace-objects', '--no-lazy-fetch'], $checkout, $revision, $heads);
+            return [$heads, $atCreation];
         }
     }
 
     throw new RuntimeException($unverified);
-}
-
-function runtimeHeadCovers(array $git, string $checkout, string $revision, array $heads): bool
-{
-    return count($heads) === 1 || Native::text([...$git, 'merge-base', '--independent', ...array_keys($heads)], $checkout) === $revision;
 }
 
 function runtimePendingBuild(array $selection, bool $verifySubject = false): bool
@@ -486,14 +482,9 @@ function runtimeSelection(string $root, ?string $selector, bool $removed = false
     );
     if ($live && $retiring === null && $pending === null && $since !== null) {
         $anchor = $binding['revision'] ?? $pin['revision'] ?? null;
-        if ($anchor === null) {
-            $forward = runtimeLegacyUnpinnedHistory($checkout, $gitDirectory, $since, $revision);
-        } else {
-            $forward = runtimeForwardHistory($checkout, $anchor, $since, $revision);
-        }
         Native::require(
-            $forward || runtimePendingBuild($selection, verifySubject: true),
-            'Runtime HEAD rewound or diverged from an observed worktree commit; restore the forward history'
+            runtimeForwardHistory($selection, $gitDirectory, $since, $anchor) || runtimePendingBuild($selection, verifySubject: true),
+            'Runtime HEAD rewound or diverged from an observed runtime commit; restore the forward history'
         );
     }
 
