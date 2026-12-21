@@ -90,8 +90,9 @@ entrypoint finding is addressed by the current disposable-command lifecycle chan
    [planning activation](tasks/00035-TASK.md) and [ingress](tasks/00042-TASK.md) holds. This order does not
    override the Board or waive a prerequisite.
 3. [Qualify the package pair](tasks/00048-TASK.md) before adoption. Make [TASK-00043](tasks/00043-TASK.md) under [TICKET-00015](tickets/00015-TICKET.md) the first product cutover.
-   It still waits for independently qualified Symfony TASK-00043 evidence and the exact installable Access Control
-   pin. Keep the current first-admin procedure until independent Laravel verification proves Artisan parity.
+   The exact published pair installs but needs Laravel adapter changes. Compare the pin with independently
+   qualified Symfony TASK-00043 evidence before adoption. Keep the current first-admin procedure until
+   independent Laravel verification proves Artisan parity.
    Reference-host evidence is not host acceptance. Keep other working account paths until their own parity is proven.
 4. After bootstrap parity, pair the held account and administration use cases with their Access Control TASKs.
    The [account security slice](tasks/00020-TASK.md) and [administration requirement](tickets/00016-TICKET.md)

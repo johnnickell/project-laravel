@@ -10,8 +10,9 @@ blocked_by:
 
 ## Problem and outcome
 
-The published Common 2 contract, removal inventory and upgrade guide are available. The current AccessControl
-release excludes Common 2. [TASK-00048](../tasks/00048-TASK.md) owns the local impact inventory and trial install.
+The Laravel lock still selects Common v1.5.3 and AccessControl v0.11.1. Published AccessControl v0.13.0
+supports Common v2.0.0, but Laravel cannot adopt it unchanged. [TASK-00048](../tasks/00048-TASK.md) owns the
+trial install, host impact inventory and migration handoff.
 
 ## Scope and acceptance
 
@@ -30,4 +31,5 @@ release excludes Common 2. [TASK-00048](../tasks/00048-TASK.md) owns the local i
 
 ## Progress
 
-The inventory is ready. Adoption and starter qualification remain outstanding.
+Engineering installed the published pair and found Laravel admission and staged Artisan bootstrap blockers.
+The result awaits independent Review and QA. Adoption and native bootstrap qualification remain separate.
