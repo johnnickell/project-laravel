@@ -8,5 +8,5 @@ See [planning conventions](../CONVENTIONS.md) and the [Roadmap](../ROADMAP.md) f
 | --- | --- | --- | --- | --- |
 | [EPIC-00001](00001-EPIC.md) | Align the Laravel Application Foundation and Shared Authorization | in-progress | — | — |
 | [EPIC-00002](00002-EPIC.md) | Framework Starter Product and Walking-Slice Acceptance | done | — | — |
-| [EPIC-00003](00003-EPIC.md) | Fight Common Version Adoption and Support Evidence | in-progress | — | — |
+| [EPIC-00003](00003-EPIC.md) | Fight Common Version Adoption and Support Evidence | done | — | — |
 <!-- /planning:index -->
