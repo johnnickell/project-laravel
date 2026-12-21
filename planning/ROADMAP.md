@@ -6,6 +6,7 @@
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00028](tasks/00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | needs-info | — |
+| Needs Info | [TASK-00049](tasks/00049-TASK.md) | Delegate Laravel task environments and CI setup to Agent OS | needs-info | — |
 | Needs Info | [TASK-00042](tasks/00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | needs-info | — |
 | Needs Info | [TASK-00043](tasks/00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | needs-info | — |
 | Needs Info | [TASK-00020](tasks/00020-TASK.md) | Recover a Password and Manage Personal Sessions | needs-info | TASK-00043 |
@@ -83,6 +84,8 @@ entrypoint finding is addressed by the current disposable-command lifecycle chan
 1. Follow the [TASK Board](tasks/BOARD.md) for execution order. Preserve the existing gate until its
    replacement lands. The accepted foundation work does not implement the broader API/SPA scope approved through WF-009.
 2. Finish current independent tooling on its own terms before the first product cutover.
+   Prioritize [shared lifecycle and CI delegation](tasks/00049-TASK.md) once Agent OS ships the
+   installed project command. Keep service readiness and storage policy in Laravel.
    [TASK-00028](tasks/00028-TASK.md) owns the shared PHP checks and hosted invocation; its approved
    [draft-first sequence](tasks/00028-TASK.md#decisions-and-coordination) still waits for the Engineer draft
    handoff after Review. [TASK-00029](tasks/00029-TASK.md) waits for that shared gate. Preserve the separate

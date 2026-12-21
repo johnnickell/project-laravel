@@ -30,6 +30,8 @@ Separately, the maintainer accepted the [successor-gate policy](../tickets/00011
 and approved the shared-gate and local-wrapper TASK plans. The [shared gate's draft-first sequence](00028-TASK.md#decisions-and-coordination)
 is approved; execution waits for the harness to support the Engineer's draft handoff after Review.
 The local wrapper depends on the shared gate.
+Prioritize [TASK-00049](00049-TASK.md) once Agent OS TASK-00821 supplies the installed project command.
+Use the shared runbook for task environments and the shared action for CI setup.
 The maintainer put atomic Artisan bootstrap first after current independent tooling and paused overlapping
 account and administration work until the supplier evidence is available. Keep the current procedure until
 Laravel parity is verified. See the [Roadmap](../ROADMAP.md#route-to-10) for the current planning handoff.
@@ -45,6 +47,7 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | needs-info | — |
+| Needs Info | [TASK-00049](00049-TASK.md) | Delegate Laravel task environments and CI setup to Agent OS | needs-info | — |
 | Needs Info | [TASK-00042](00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | needs-info | — |
 | Needs Info | [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | needs-info | — |
 | Needs Info | [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | needs-info | TASK-00043 |
@@ -88,6 +91,7 @@ No TASKs.
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | [TICKET-00011](../tickets/00011-TICKET.md) | needs-info | [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
+| 1 | [TASK-00049](00049-TASK.md) | Delegate Laravel task environments and CI setup to Agent OS | — | needs-info | [TASK-00040](00040-TASK.md), [TASK-00044](00044-TASK.md) | — |
 | 3 | [TASK-00042](00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | — | needs-info | [TASK-00040](00040-TASK.md) | — |
 | 10 | [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | [TICKET-00015](../tickets/00015-TICKET.md) | needs-info | [TASK-00048](00048-TASK.md) | — |
 | 11 | [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | [TICKET-00015](../tickets/00015-TICKET.md) | needs-info | [TASK-00019](00019-TASK.md), [TASK-00043](00043-TASK.md); TASK-00043 | — |
