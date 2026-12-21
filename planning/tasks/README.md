@@ -58,5 +58,5 @@ execution or select an implementation worktree.
 | [TASK-00045](00045-TASK.md) | Shorten Laravel Entry Guidance and Correct Current Facts | needs-info | [TICKET-00017](../tickets/00017-TICKET.md) | — |
 | [TASK-00046](00046-TASK.md) | Consolidate Laravel Engineering and Operator Runbooks | needs-info | [TICKET-00017](../tickets/00017-TICKET.md) | — |
 | [TASK-00047](00047-TASK.md) | Simplify Planning Templates and Label Historical Guidance | needs-info | [TICKET-00017](../tickets/00017-TICKET.md) | — |
-| [TASK-00048](00048-TASK.md) | Qualify Common 2 and AccessControl together in Laravel | ready-for-agent | [TICKET-00003](../tickets/00003-TICKET.md) | — |
+| [TASK-00048](00048-TASK.md) | Qualify Common 2 and AccessControl together in Laravel | done | [TICKET-00003](../tickets/00003-TICKET.md) | — |
 <!-- /planning:index -->
