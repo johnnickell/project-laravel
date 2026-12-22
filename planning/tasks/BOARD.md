@@ -47,7 +47,6 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | needs-info | — |
-| Needs Info | [TASK-00049](00049-TASK.md) | Delegate Laravel task environments and CI setup to Agent OS | needs-info | — |
 | Needs Info | [TASK-00042](00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | needs-info | — |
 | Needs Info | [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | needs-info | — |
 | Needs Info | [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | needs-info | TASK-00043 |
@@ -58,7 +57,7 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 | Needs Info | [TASK-00045](00045-TASK.md) | Shorten Laravel Entry Guidance and Correct Current Facts | needs-info | TICKET-00017 (needs-info) |
 | Needs Info | [TASK-00046](00046-TASK.md) | Consolidate Laravel Engineering and Operator Runbooks | needs-info | TICKET-00017 (needs-info) |
 | Needs Info | [TASK-00047](00047-TASK.md) | Simplify Planning Templates and Label Historical Guidance | needs-info | TICKET-00017 (needs-info) |
-| Ready Frontier | [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | ready-for-agent | — |
+| Ready Frontier | [TASK-00049](00049-TASK.md) | Delegate Laravel task environments and CI setup to Agent OS | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Wayfinder Review
@@ -76,6 +75,7 @@ No TASKs.
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
+| 1 | [TASK-00049](00049-TASK.md) | Delegate Laravel task environments and CI setup to Agent OS | — | ready-for-agent | [TASK-00040](00040-TASK.md), [TASK-00044](00044-TASK.md) | — |
 | — | [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | — | ready-for-agent | [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
 | — | [TASK-00036](00036-TASK.md) | Preserve Laravel receipt links during historical run cleanup | — | ready-for-agent | [TASK-00034](00034-TASK.md) | — |
 
@@ -91,7 +91,6 @@ No TASKs.
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | [TICKET-00011](../tickets/00011-TICKET.md) | needs-info | [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
-| 1 | [TASK-00049](00049-TASK.md) | Delegate Laravel task environments and CI setup to Agent OS | — | needs-info | [TASK-00040](00040-TASK.md), [TASK-00044](00044-TASK.md) | — |
 | 3 | [TASK-00042](00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | — | needs-info | [TASK-00040](00040-TASK.md) | — |
 | 10 | [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | [TICKET-00015](../tickets/00015-TICKET.md) | needs-info | [TASK-00048](00048-TASK.md) | — |
 | 11 | [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | [TICKET-00015](../tickets/00015-TICKET.md) | needs-info | [TASK-00019](00019-TASK.md), [TASK-00043](00043-TASK.md); TASK-00043 | — |
