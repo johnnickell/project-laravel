@@ -79,17 +79,13 @@ are replaced by supplier qualification.
 ## TASKs
 
 <!-- planning:children -->
-| ID | Title | Status | Parent | Blocked by |
-| --- | --- | --- | --- | --- |
-| [TASK-00022](../tasks/00022-TASK.md) | Administer Custom Roles and Inspect Permissions | wontfix | [TICKET-00016](00016-TICKET.md) | [TASK-00021](../tasks/00021-TASK.md) |
-| [TASK-00023](../tasks/00023-TASK.md) | Administer Users, Role Assignments, and Sessions | wontfix | [TICKET-00016](00016-TICKET.md) | [TASK-00022](../tasks/00022-TASK.md) |
-| [TASK-00024](../tasks/00024-TASK.md) | Issue and Recover Ordinary and Elevated Invitations | wontfix | [TICKET-00016](00016-TICKET.md) | [TASK-00023](../tasks/00023-TASK.md) |
+None.
 <!-- /planning:children -->
 
 ## Progress
 
 The maintainer approved the original split; its scope and local dependencies remain. Pause
-[TASK-00022](../tasks/00022-TASK.md), [TASK-00023](../tasks/00023-TASK.md) and [TASK-00024](../tasks/00024-TASK.md)
+[TASK-00022](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00022-TASK.md), [TASK-00023](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00023-TASK.md) and [TASK-00024](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00024-TASK.md)
 until the Access Control owner supplies the use-case evidence and installable package references named in each
 TASK. That includes an explicit decision on elevated invitation issuance, not covered by the ordinary invitation
 or active-User appointment contracts. The Laravel planning owner must map each result to existing host evidence

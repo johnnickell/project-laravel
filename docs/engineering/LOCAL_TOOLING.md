@@ -659,7 +659,7 @@ Use `./bin/runtime docker ps` to list all selected-checkout containers and their
 
 Fight owns registry state, binding selection and route grants. Laravel launchers use the configured supplier's
 commands, not its registry files, full status inventory, version checks or hostname formulas. Laravel still owns
-checkout selection, its Compose runtime and its local teardown guards. [TASK-00042](../../planning/tasks/00042-TASK.md)
+checkout selection, its Compose runtime and its local teardown guards. [TASK-00042](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00042-TASK.md)
 tracks the pending v3 handoff, gateway and retirement changes; the steps below describe the current launcher.
 
 Configure discovery once with that supplier's `bin/local-domain install`, or set

@@ -38,8 +38,8 @@ combined coverage is not Unit-only, PostgreSQL, or durable-delivery evidence.
 run just offline planning and whitespace checks. Use `./bin/build --full` when you want application setup and
 verification regardless of the comparison. On a cache miss, it builds images, installs locked dependencies,
 runs quality tools and application tests, compiles the frontend, and verifies production boot. Use `--force`
-to run those checks fresh. [TASK-00028](planning/tasks/00028-TASK.md) is the approved plan for the shared PHP
-gate and its direct hosted invocation. [TASK-00029](planning/tasks/00029-TASK.md) is the approved follow-on
+to run those checks fresh. [TASK-00028](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00028-TASK.md) is the approved plan for the shared PHP
+gate and its direct hosted invocation. [TASK-00029](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00029-TASK.md) is the approved follow-on
 plan for the thin running-Compose wrapper and lifecycle. Neither planning decision changes the existing gate.
 Receipts and prior success claims in migrated TASK records are historical only.
 All live planning now uses EPIC → TICKET → TASK; `planning/MIGRATION.md` traces the converted identities.

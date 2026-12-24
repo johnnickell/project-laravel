@@ -93,13 +93,11 @@ not authorize source or workflow changes.
 ## TASKs
 
 <!-- planning:children -->
-| ID | Title | Status | Parent | Blocked by |
-| --- | --- | --- | --- | --- |
-| [TASK-00028](../tasks/00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | wontfix | [TICKET-00011](00011-TICKET.md) | [TASK-00030](../tasks/00030-TASK.md), [TASK-00032](../tasks/00032-TASK.md) |
+None.
 <!-- /planning:children -->
 
 ## Progress
 
-The maintainer approved [TASK-00028](../tasks/00028-TASK.md) as the complete implementation plan for this ticket.
-It owns the shared PHP checks and direct hosted invocation. [TASK-00029](../tasks/00029-TASK.md) will reuse it
+The maintainer approved [TASK-00028](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00028-TASK.md) as the complete implementation plan for this ticket.
+It owns the shared PHP checks and direct hosted invocation. [TASK-00029](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00029-TASK.md) will reuse it
 for the local Compose wrapper and lifecycle. No acceptance checkboxes are complete; the current build and CI are unchanged.
