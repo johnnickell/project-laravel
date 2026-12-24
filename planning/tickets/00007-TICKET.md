@@ -2,7 +2,7 @@
 id: TICKET-00007
 epic: EPIC-00001
 title: Verify the Application Through a Running Compose Stack
-status: ready-for-agent
+status: wontfix
 blocked_by: TICKET-00006
 ---
 
@@ -80,7 +80,7 @@ The current gate remains authoritative until the replacement lands.
 <!-- planning:children -->
 | ID | Title | Status | Parent | Blocked by |
 | --- | --- | --- | --- | --- |
-| [TASK-00029](../tasks/00029-TASK.md) | Run the local quality gate in the selected Compose stack | ready-for-agent | [TICKET-00007](00007-TICKET.md) | [TASK-00028](../tasks/00028-TASK.md) |
+| [TASK-00029](../tasks/00029-TASK.md) | Run the local quality gate in the selected Compose stack | wontfix | [TICKET-00007](00007-TICKET.md) | [TASK-00028](../tasks/00028-TASK.md) |
 <!-- /planning:children -->
 
 ## Progress

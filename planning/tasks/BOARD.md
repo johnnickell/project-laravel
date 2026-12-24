@@ -46,17 +46,6 @@ Current execution is derived below; acceptance/publication checkpoints remain hi
 <!-- planning:next -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
-| Needs Info | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | needs-info | — |
-| Needs Info | [TASK-00042](00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | needs-info | — |
-| Needs Info | [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | needs-info | — |
-| Needs Info | [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | needs-info | TASK-00043 |
-| Needs Info | [TASK-00022](00022-TASK.md) | Administer Custom Roles and Inspect Permissions | needs-info | TASK-00021, TICKET-00016 (needs-info), TICKET-00015 |
-| Needs Info | [TASK-00023](00023-TASK.md) | Administer Users, Role Assignments, and Sessions | needs-info | TASK-00022, TICKET-00016 (needs-info), TICKET-00015 |
-| Needs Info | [TASK-00024](00024-TASK.md) | Issue and Recover Ordinary and Elevated Invitations | needs-info | TASK-00023, TICKET-00016 (needs-info), TICKET-00015 |
-| Needs Info | [TASK-00035](00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | needs-info | — |
-| Needs Info | [TASK-00045](00045-TASK.md) | Shorten Laravel Entry Guidance and Correct Current Facts | needs-info | TICKET-00017 (needs-info) |
-| Needs Info | [TASK-00046](00046-TASK.md) | Consolidate Laravel Engineering and Operator Runbooks | needs-info | TICKET-00017 (needs-info) |
-| Needs Info | [TASK-00047](00047-TASK.md) | Simplify Planning Templates and Label Historical Guidance | needs-info | TICKET-00017 (needs-info) |
 | Ready Frontier | [TASK-00049](00049-TASK.md) | Delegate Laravel task environments and CI setup to Agent OS | ready-for-agent | — |
 <!-- /planning:next -->
 
@@ -76,31 +65,15 @@ No TASKs.
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [TASK-00049](00049-TASK.md) | Delegate Laravel task environments and CI setup to Agent OS | — | ready-for-agent | [TASK-00040](00040-TASK.md), [TASK-00044](00044-TASK.md) | — |
-| — | [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | — | ready-for-agent | [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
-| — | [TASK-00036](00036-TASK.md) | Preserve Laravel receipt links during historical run cleanup | — | ready-for-agent | [TASK-00034](00034-TASK.md) | — |
+| 10 | [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00048](00048-TASK.md) | — |
 
 ## Waiting
 
-| Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
-| --- | --- | --- | --- | --- | --- | --- |
-| 2 | [TASK-00029](00029-TASK.md) | Run the local quality gate in the selected Compose stack | [TICKET-00007](../tickets/00007-TICKET.md) | ready-for-agent | [TASK-00028](00028-TASK.md); TASK-00028 | — |
-| 12 | [TASK-00021](00021-TASK.md) | Provide Private API Documentation in the Workspace | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00020](00020-TASK.md); TASK-00020 | — |
+No TASKs.
 
 ## Needs Info
 
-| Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | [TICKET-00011](../tickets/00011-TICKET.md) | needs-info | [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
-| 3 | [TASK-00042](00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | — | needs-info | [TASK-00040](00040-TASK.md) | — |
-| 10 | [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | [TICKET-00015](../tickets/00015-TICKET.md) | needs-info | [TASK-00048](00048-TASK.md) | — |
-| 11 | [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | [TICKET-00015](../tickets/00015-TICKET.md) | needs-info | [TASK-00019](00019-TASK.md), [TASK-00043](00043-TASK.md); TASK-00043 | — |
-| 13 | [TASK-00022](00022-TASK.md) | Administer Custom Roles and Inspect Permissions | [TICKET-00016](../tickets/00016-TICKET.md) | needs-info | [TASK-00021](00021-TASK.md); TASK-00021, TICKET-00016 (needs-info), TICKET-00015 | — |
-| 14 | [TASK-00023](00023-TASK.md) | Administer Users, Role Assignments, and Sessions | [TICKET-00016](../tickets/00016-TICKET.md) | needs-info | [TASK-00022](00022-TASK.md); TASK-00022, TICKET-00016 (needs-info), TICKET-00015 | — |
-| 15 | [TASK-00024](00024-TASK.md) | Issue and Recover Ordinary and Elevated Invitations | [TICKET-00016](../tickets/00016-TICKET.md) | needs-info | [TASK-00023](00023-TASK.md); TASK-00023, TICKET-00016 (needs-info), TICKET-00015 | — |
-| — | [TASK-00035](00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | — | needs-info | [TASK-00033](00033-TASK.md) | — |
-| — | [TASK-00045](00045-TASK.md) | Shorten Laravel Entry Guidance and Correct Current Facts | [TICKET-00017](../tickets/00017-TICKET.md) | needs-info | TICKET-00017 (needs-info) | — |
-| — | [TASK-00046](00046-TASK.md) | Consolidate Laravel Engineering and Operator Runbooks | [TICKET-00017](../tickets/00017-TICKET.md) | needs-info | TICKET-00017 (needs-info) | — |
-| — | [TASK-00047](00047-TASK.md) | Simplify Planning Templates and Label Historical Guidance | [TICKET-00017](../tickets/00017-TICKET.md) | needs-info | TICKET-00017 (needs-info) | — |
+No TASKs.
 
 ## Human Action
 
@@ -108,9 +81,7 @@ No TASKs.
 
 ## Needs Triage
 
-| Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
-| --- | --- | --- | --- | --- | --- | --- |
-| — | [TASK-00013](00013-TASK.md) | Protect Laravel dotenv overrides and document runtime configuration | — | needs-triage | [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
+No TASKs.
 
 ## Recently Done
 
@@ -123,14 +94,17 @@ No TASKs.
 | 1 | [TASK-00009](00009-TASK.md) | Adopt Agent OS Planning Identities | [TICKET-00013](../tickets/00013-TICKET.md) | done | — | https://github.com/johnnickell/project-laravel/pull/18 |
 | 1 | [TASK-00012](00012-TASK.md) | Resolve Integrated Delivery Handoffs Without Cleanup Requests | — | done | — | https://github.com/johnnickell/project-laravel/pull/19 |
 | 1 | [TASK-00026](00026-TASK.md) | Repair Laravel formatting and architecture checks for owned PHP | — | done | — | https://github.com/johnnickell/project-laravel/pull/41 |
+| 1 | [TASK-00028](00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | [TICKET-00011](../tickets/00011-TICKET.md) | wontfix | [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
 | 1 | [TASK-00033](00033-TASK.md) | Prevent the main Laravel API mount from holding isolated cleanup | — | done | — | https://github.com/johnnickell/project-laravel/pull/54 |
 | 1 | [TASK-00037](00037-TASK.md) | Prevent uncertain bind resolution from authorizing Laravel cleanup | — | wontfix | — | — |
 | 1 | [TASK-00040](00040-TASK.md) | Fix Laravel bind retirement with the shared PHP tools | — | done | — | https://github.com/johnnickell/project-laravel/pull/72 |
 | 1 | [TASK-00041](00041-TASK.md) | Replace outdated Laravel CLI and FPM images with PHP 8.5.14 | — | done | — | https://github.com/johnnickell/project-laravel/pull/66 |
 | 1 | [TASK-00044](00044-TASK.md) | Keep Laravel runtime cleanup working after new commits | — | done | [TASK-00040](00040-TASK.md) | https://github.com/johnnickell/project-laravel/pull/75 |
 | 2 | [TASK-00010](00010-TASK.md) | Bind Laravel Workflows and Canonical Evidence | [TICKET-00013](../tickets/00013-TICKET.md) | done | [TASK-00009](00009-TASK.md) | https://github.com/johnnickell/project-laravel/pull/35 |
+| 2 | [TASK-00029](00029-TASK.md) | Run the local quality gate in the selected Compose stack | [TICKET-00007](../tickets/00007-TICKET.md) | wontfix | [TASK-00028](00028-TASK.md) | — |
 | 2 | [TASK-00038](00038-TASK.md) | Assign Laravel backlog testing and evidence collection to the QA agent | — | done | — | https://github.com/johnnickell/project-laravel/pull/60 |
 | 3 | [TASK-00011](00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | [TICKET-00014](../tickets/00014-TICKET.md) | done | — | https://github.com/johnnickell/project-laravel/pull/36 |
+| 3 | [TASK-00042](00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | — | wontfix | [TASK-00040](00040-TASK.md) | — |
 | 4 | [TASK-00014](00014-TASK.md) | Enforce Shared Admission for Admin Session Operations | [TICKET-00008](../tickets/00008-TICKET.md) | done | — | https://github.com/johnnickell/project-laravel/pull/37 |
 | 4 | [TASK-00034](00034-TASK.md) | Prevent Laravel run evidence from escaping its owning run | — | done | [TASK-00033](00033-TASK.md) | https://github.com/johnnickell/project-laravel/pull/55 |
 | 5 | [TASK-00015](00015-TASK.md) | Provide Checkout-Local PostgreSQL and a Disposable Test Database | [TICKET-00009](../tickets/00009-TICKET.md) | done | — | https://github.com/johnnickell/project-laravel/pull/38 |
@@ -143,10 +117,22 @@ No TASKs.
 | 8 | [TASK-00030](00030-TASK.md) | Use Eloquent Repositories and Shared Message Buses in Laravel | — | done | [TASK-00018](00018-TASK.md), [TASK-00031](00031-TASK.md) | https://github.com/johnnickell/project-laravel/pull/49 |
 | 8 | [TASK-00032](00032-TASK.md) | Simplify Laravel Session and First-Admin Entrypoints | — | done | [TASK-00030](00030-TASK.md) | https://github.com/johnnickell/project-laravel/pull/51 |
 | 9 | [TASK-00019](00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | [TICKET-00015](../tickets/00015-TICKET.md) | done | [TASK-00018](00018-TASK.md), [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | https://github.com/johnnickell/project-laravel/pull/59 |
+| 11 | [TASK-00020](00020-TASK.md) | Recover a Password and Manage Personal Sessions | [TICKET-00015](../tickets/00015-TICKET.md) | wontfix | [TASK-00019](00019-TASK.md), [TASK-00043](00043-TASK.md) | — |
+| 12 | [TASK-00021](00021-TASK.md) | Provide Private API Documentation in the Workspace | [TICKET-00015](../tickets/00015-TICKET.md) | wontfix | [TASK-00020](00020-TASK.md) | — |
+| 13 | [TASK-00022](00022-TASK.md) | Administer Custom Roles and Inspect Permissions | [TICKET-00016](../tickets/00016-TICKET.md) | wontfix | [TASK-00021](00021-TASK.md) | — |
+| 14 | [TASK-00023](00023-TASK.md) | Administer Users, Role Assignments, and Sessions | [TICKET-00016](../tickets/00016-TICKET.md) | wontfix | [TASK-00022](00022-TASK.md) | — |
+| 15 | [TASK-00024](00024-TASK.md) | Issue and Recover Ordinary and Elevated Invitations | [TICKET-00016](../tickets/00016-TICKET.md) | wontfix | [TASK-00023](00023-TASK.md) | — |
 | — | [TASK-00002](00002-TASK.md) | Establish the Canonical Full-Stack Laravel Starter Foundation | [TICKET-00001](../tickets/00001-TICKET.md) | done | — | — |
 | — | [TASK-00003](00003-TASK.md) | Adopt Fight Common 1.2 | [TICKET-00002](../tickets/00002-TICKET.md) | done | — | — |
 | — | [TASK-00004](00004-TASK.md) | Establish the Canonical Laravel Pre-Submit Quality Gate | [TICKET-00004](../tickets/00004-TICKET.md) | done | — | https://github.com/johnnickell/project-laravel/pull/7 |
 | — | [TASK-00005](00005-TASK.md) | Re-certify Rewritten Fight Common Candidate | [TICKET-00005](../tickets/00005-TICKET.md) | done | — | — |
+| — | [TASK-00013](00013-TASK.md) | Protect Laravel dotenv overrides and document runtime configuration | — | wontfix | [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
+| — | [TASK-00025](00025-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Laravel | — | wontfix | [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | — |
+| — | [TASK-00035](00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | — | wontfix | [TASK-00033](00033-TASK.md) | — |
+| — | [TASK-00036](00036-TASK.md) | Preserve Laravel receipt links during historical run cleanup | — | wontfix | [TASK-00034](00034-TASK.md) | — |
+| — | [TASK-00045](00045-TASK.md) | Shorten Laravel Entry Guidance and Correct Current Facts | [TICKET-00017](../tickets/00017-TICKET.md) | wontfix | — | — |
+| — | [TASK-00046](00046-TASK.md) | Consolidate Laravel Engineering and Operator Runbooks | [TICKET-00017](../tickets/00017-TICKET.md) | wontfix | — | — |
+| — | [TASK-00047](00047-TASK.md) | Simplify Planning Templates and Label Historical Guidance | [TICKET-00017](../tickets/00017-TICKET.md) | wontfix | — | — |
 <!-- /planning:tasks -->
 
 ## Historical delivery

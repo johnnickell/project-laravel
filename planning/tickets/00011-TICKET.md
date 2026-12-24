@@ -2,7 +2,7 @@
 id: TICKET-00011
 epic: EPIC-00001
 title: Establish the Lean Laravel Pre-Submit Quality Gate
-status: ready-for-agent
+status: wontfix
 blocked_by: TICKET-00006
 ---
 
@@ -95,7 +95,7 @@ not authorize source or workflow changes.
 <!-- planning:children -->
 | ID | Title | Status | Parent | Blocked by |
 | --- | --- | --- | --- | --- |
-| [TASK-00028](../tasks/00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | needs-info | [TICKET-00011](00011-TICKET.md) | [TASK-00030](../tasks/00030-TASK.md), [TASK-00032](../tasks/00032-TASK.md) |
+| [TASK-00028](../tasks/00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | wontfix | [TICKET-00011](00011-TICKET.md) | [TASK-00030](../tasks/00030-TASK.md), [TASK-00032](../tasks/00032-TASK.md) |
 <!-- /planning:children -->
 
 ## Progress

@@ -1,21 +1,22 @@
 # Roadmap
 
+## Current release priority
+
+Finish [TASK-00049](tasks/00049-TASK.md). Wire the atomic operation into Artisan in [TASK-00043](tasks/00043-TASK.md).
+
+Use Common v2.0.0 and AccessControl v0.13.0 together in the [BootstrapSuperAdmin implementation](tasks/00043-TASK.md).
+Symfony goes first. Each host tests its native command as it ships. A separate qualification TASK or a
+cross-host evidence report is no longer required. Existing database and authorization boundaries still apply.
+
+Follow the [AccessControl feature sequence](https://github.com/johnnickell/fight-access-control/blob/develop/planning/epics/00022-EPIC.md)
+one operation at a time through v1.0.0. Next come invitations and activation. Create work only for a real gap.
+The Board reflects this reset. Earlier queues and release sequencing below are historical.
+
 ## Current execution
 
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
-| Needs Info | [TASK-00028](tasks/00028-TASK.md) | Run one shared Laravel quality gate locally and in CI | needs-info | — |
-| Needs Info | [TASK-00042](tasks/00042-TASK.md) | Delegate Laravel v3 ingress lifecycle to the Fight supplier | needs-info | — |
-| Needs Info | [TASK-00043](tasks/00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | needs-info | — |
-| Needs Info | [TASK-00020](tasks/00020-TASK.md) | Recover a Password and Manage Personal Sessions | needs-info | TASK-00043 |
-| Needs Info | [TASK-00022](tasks/00022-TASK.md) | Administer Custom Roles and Inspect Permissions | needs-info | TASK-00021, TICKET-00016 (needs-info), TICKET-00015 |
-| Needs Info | [TASK-00023](tasks/00023-TASK.md) | Administer Users, Role Assignments, and Sessions | needs-info | TASK-00022, TICKET-00016 (needs-info), TICKET-00015 |
-| Needs Info | [TASK-00024](tasks/00024-TASK.md) | Issue and Recover Ordinary and Elevated Invitations | needs-info | TASK-00023, TICKET-00016 (needs-info), TICKET-00015 |
-| Needs Info | [TASK-00035](tasks/00035-TASK.md) | Prevent stale Laravel planning reads after hosted activation | needs-info | — |
-| Needs Info | [TASK-00045](tasks/00045-TASK.md) | Shorten Laravel Entry Guidance and Correct Current Facts | needs-info | TICKET-00017 (needs-info) |
-| Needs Info | [TASK-00046](tasks/00046-TASK.md) | Consolidate Laravel Engineering and Operator Runbooks | needs-info | TICKET-00017 (needs-info) |
-| Needs Info | [TASK-00047](tasks/00047-TASK.md) | Simplify Planning Templates and Label Historical Guidance | needs-info | TICKET-00017 (needs-info) |
 | Ready Frontier | [TASK-00049](tasks/00049-TASK.md) | Delegate Laravel task environments and CI setup to Agent OS | ready-for-agent | — |
 <!-- /planning:execution -->
 

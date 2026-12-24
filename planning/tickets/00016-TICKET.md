@@ -2,7 +2,7 @@
 id: TICKET-00016
 epic: EPIC-00001
 title: Administer Users, Roles, and Permissions in the React Workspace
-status: needs-info
+status: wontfix
 blocked_by: TICKET-00015
 ---
 
@@ -81,9 +81,9 @@ are replaced by supplier qualification.
 <!-- planning:children -->
 | ID | Title | Status | Parent | Blocked by |
 | --- | --- | --- | --- | --- |
-| [TASK-00022](../tasks/00022-TASK.md) | Administer Custom Roles and Inspect Permissions | needs-info | [TICKET-00016](00016-TICKET.md) | [TASK-00021](../tasks/00021-TASK.md) |
-| [TASK-00023](../tasks/00023-TASK.md) | Administer Users, Role Assignments, and Sessions | needs-info | [TICKET-00016](00016-TICKET.md) | [TASK-00022](../tasks/00022-TASK.md) |
-| [TASK-00024](../tasks/00024-TASK.md) | Issue and Recover Ordinary and Elevated Invitations | needs-info | [TICKET-00016](00016-TICKET.md) | [TASK-00023](../tasks/00023-TASK.md) |
+| [TASK-00022](../tasks/00022-TASK.md) | Administer Custom Roles and Inspect Permissions | wontfix | [TICKET-00016](00016-TICKET.md) | [TASK-00021](../tasks/00021-TASK.md) |
+| [TASK-00023](../tasks/00023-TASK.md) | Administer Users, Role Assignments, and Sessions | wontfix | [TICKET-00016](00016-TICKET.md) | [TASK-00022](../tasks/00022-TASK.md) |
+| [TASK-00024](../tasks/00024-TASK.md) | Issue and Recover Ordinary and Elevated Invitations | wontfix | [TICKET-00016](00016-TICKET.md) | [TASK-00023](../tasks/00023-TASK.md) |
 <!-- /planning:children -->
 
 ## Progress
