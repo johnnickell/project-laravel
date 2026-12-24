@@ -43,16 +43,33 @@ are noninteractive and pass status and output back to the caller. For example:
 Startup does not migrate, import data, invite anyone or expose private tool ports. If a local cache path is not
 writable, inspect the selected path and its parents. Do not change its owner or mode as part of normal startup.
 
+### Local runtime flow
+
+**Existing implementation.** Laravel `fc47739f9c20df9d81c27e41246cb866468294be` and Agent OS
+`a3d4bd3651948b41ecb7495043f4464a127aeb8b`. Dotted arrows show the direction of runtime actions;
+numbered labels show startup order. The gate and retirement are separate invocations.
+
 ```mermaid
-flowchart LR
-    Agent[Pi assignment or explicit TASK] --> Shared[Agent OS project command]
-    Shared --> Compose[Selected Laravel Compose project]
-    Compose --> Prepare[One-shot locked dependencies]
-    Prepare --> Services[API, queue and developer services]
-    Shared --> Ingress[Verify selected HTTPS route when enrolled]
-    Build[Laravel offline comparison] -->|Application selected| Checks[Fresh checks in the selected build service]
-    Shared -->|Authorized down| Retirement[Scoped runtime, binding and eligible source retirement]
+flowchart TD
+    Agent[Pi assignment or explicit TASK] -.->|Select TASK and action| Shared[Agent OS fight-project]
+    Shared -.->|1 Start and wait| Compose[Laravel compose.yaml]
+    Compose -.->|2 Run locked dependency install| Prepare[Laravel dependencies service]
+    Prepare -.->|3 Allow dependent services to start| Services[Laravel API and build services]
+    Shared -.->|4 Verify HTTPS after readiness if enrolled| Ingress[Agent OS IngressPreview]
+    Build[Laravel offline comparison] -.->|If application selected, run via shared exec| Checks[Fresh checks in Laravel build service]
+    Shared -.->|On authorized down, tear down runtime then retire| Retirement[Agent OS ProjectRetirement]
 ```
+
+| Flow | Implementation trace |
+| --- | --- |
+| TASK → shared command → Compose | `fight_project` invokes the installed launcher on the assignment. [`ProjectEnvironment::run`][environment] resolves the target and calls `ProjectCompose::run` → [`ProjectCompose::start`][compose-start], which runs Compose `up --wait` on the selected model. |
+| Compose → dependency install → services | [`compose.yaml`](../../compose.yaml) runs `scripts/prepare-dependencies` in `dependencies`. API and build use `service_completed_successfully`, so they wait for its successful exit. |
+| Shared command → HTTPS | [`ProjectCompose::start`][compose-start] runs the readiness hook before calling `IngressPreview::start` with the selected binding. The Laravel [profile](../../etc/local-tooling.json) declares `server`, `app-network` and HTTP port 80. |
+| Offline comparison → checks (indirect) | [`build-verification.php`](../../scripts/build-verification.php) validates planning and returns early for planning-only. Otherwise [`run-application-gate`](../../scripts/run-application-gate) invokes [`project-command`](../../scripts/project-command), which delegates to `fight-project exec … build ./bin/.build-full`. |
+| Shared command → retirement | [`ProjectEnvironment::run`][environment] calls `ProjectCompose::run` for scoped teardown before [`ProjectRetirement::finish`][retirement] checks proof and retires the exact binding and eligible source. |
+
+This is a source trace, not a live run or acceptance result. It compresses the shared `exec` hop, and omits the
+unenrolled no-route branch, held and resumed retirement, private tool offers and hosted setup/retry.
 
 ## Worktree layout support
 
@@ -180,3 +197,6 @@ tracks the separate v3 integration; this adoption does not install or promote a 
 
 [project]: https://github.com/johnnickell/fight-agent-os/blob/a3d4bd3651948b41ecb7495043f4464a127aeb8b/docs/engineering/PROJECT_ENVIRONMENTS.md
 [legacy]: https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/docs/engineering/LOCAL_TOOLING.md
+[environment]: https://github.com/johnnickell/fight-agent-os/blob/a3d4bd3651948b41ecb7495043f4464a127aeb8b/scripts/Runtime/ProjectEnvironment.php#L34
+[compose-start]: https://github.com/johnnickell/fight-agent-os/blob/a3d4bd3651948b41ecb7495043f4464a127aeb8b/scripts/Runtime/ProjectCompose.php#L240
+[retirement]: https://github.com/johnnickell/fight-agent-os/blob/a3d4bd3651948b41ecb7495043f4464a127aeb8b/scripts/Runtime/ProjectRetirement.php#L78
