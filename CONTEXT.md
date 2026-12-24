@@ -23,8 +23,8 @@ records the Kernel proof. These admin routes do not issue tokens. Persistent HMA
 [TASK-00018](planning/tasks/00018-TASK.md) adds explicit first-admin invitation bootstrap. PostgreSQL commits
 invitation and delivery intent together. A reference-only Redis wakeup starts Horizon delivery; minute cron can
 recover the same generation. [Private HTTPS tools](docs/engineering/LOCAL_TOOLING.md#private-browser-tools)
-were verified with opt-in Mailpit for main and worktrees, and opt-in Horizon for main only, on the original tools.
-The shared project launcher does not activate these offers. Laravel's gateway and admission rules are unchanged. [TASK-00019](planning/tasks/00019-TASK.md) adds explicit browser
+use checkout-specific grants for Mailpit and Horizon on main and worktrees. Agent OS activates and verifies granted
+routes; Laravel keeps the tool backends private and Horizon off the application host. [TASK-00019](planning/tasks/00019-TASK.md) adds explicit browser
 redemption, login, cookie-backed restoration, live principal admission and logout through the
 [branded workspace](docs/engineering/ACCOUNT_WORKSPACE.md). Recovery, personal session administration and
 private API documentation remain separate slices.

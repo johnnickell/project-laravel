@@ -32,8 +32,8 @@ inside the checkout network only. Inspect only the test message needed, and repo
 bodies, secrets, activation fragments or screenshots containing them. Use the private Horizon CLI for queue health.
 
 For the trusted HTTPS destinations approved in [WF-001](../../planning/wayfinder/tickets/WF-001-development-runtime-topology.md#accepted-local-developer-tool-destinations),
-follow [private browser tools](LOCAL_TOOLING.md#private-browser-tools). The original gateway supports Mailpit
-for main and worktrees and Horizon only for main; the shared project command does not activate tool offers. These tools trust the local front door, not an app login.
+follow [private browser tools](LOCAL_TOOLING.md#private-browser-tools). Grant Mailpit and Horizon separately to
+the selected main checkout or worktree. These tools trust the local front door, not an app login.
 Never publish Mailpit ports, share app session cookies with the tools, or enable Horizon on the application host.
 Container inspection remains diagnostic only.
 

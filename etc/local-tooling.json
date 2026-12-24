@@ -3,10 +3,14 @@
   "project_lifecycle": "fight-project",
   "environment": {
     "PROJECT_LARAVEL_GIT_COMMON": "{git_common}",
-    "PROJECT_LARAVEL_PREVIEW_HOST": "{primary_host}"
+    "PROJECT_LARAVEL_PREVIEW_HOST": "{primary_host}",
+    "PROJECT_LARAVEL_RUNTIME_OUTPUT": "{runtime_output}"
   },
   "startup": ["sh", "scripts/prepare-runtime"],
   "readiness": ["sh", "scripts/runtime-port"],
-  "https_tools": ["horizon"],
-  "https_preview": {"service": "server", "network": "app-network", "port": 80}
+  "https_tools": {
+    "mailpit": {"service": "mailpit", "network": "app-network", "port": 8025},
+    "horizon": {"service": "horizon-ui", "network": "app-network", "port": 80}
+  },
+  "https_preview": {"service": "server", "network": "app-network", "port": 80, "relay_identity": true}
 }

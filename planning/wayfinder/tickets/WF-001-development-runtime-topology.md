@@ -109,7 +109,8 @@ not constrain production backing services, which remain deployment-configured un
 
 - Main Mailpit: `https://mail.local.project-laravel.dev`.
 - Worktree Mailpit: `https://mail-{wt-slug}.local.project-laravel.dev`, with a stable checkout-derived slug.
-- Main Horizon: `https://horizon.local.project-laravel.dev`. No worktree Horizon hostname was requested.
+- Main Horizon: `https://horizon.local.project-laravel.dev` was the original decision. [TASK-00049](../../tasks/00049-TASK.md)
+  extends the same checkout-specific grant to worktrees. Use only the verified URL returned by startup.
 - Swagger: a page inside the Laravel admin UI, following Agent OS's private documentation pattern, not a separate
   public host. Detailed OpenAPI ownership remains with WF-003.
 

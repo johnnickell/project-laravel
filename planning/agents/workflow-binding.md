@@ -50,7 +50,7 @@ private project context under the provider's `docs/engineering/PROJECT_CONTEXT.m
   pre-submit check in [AGENTS.md](../../AGENTS.md#pre-submit-gate). Report planning-only selection and fresh
   application checks separately. Use `./bin/phpunit`, `./bin/composer`, `./bin/artisan` and `./bin/exec` in the
   selected runtime. The bound project tool owns the lifecycle; follow the
-  [Agent OS runbook](https://github.com/johnnickell/fight-agent-os/blob/a3d4bd3651948b41ecb7495043f4464a127aeb8b/docs/engineering/PROJECT_ENVIRONMENTS.md)
+  [Agent OS runbook](https://github.com/johnnickell/fight-agent-os/blob/422c0f0a9455dfef87f8a4b7172deddb4bfa8edd/docs/engineering/PROJECT_ENVIRONMENTS.md)
   for exact selection, pause and retirement. Keep tool caches in `var/cache/`. Use offline `./bin/planning-check --write` and `./bin/planning-check` for authorized planning
   changes. Do not import the provider's application commands, services, build passes or CI defaults.
 - Preserve the current exact 100% statement gate over all owned `app/` source and the separate

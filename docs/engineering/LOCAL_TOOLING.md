@@ -132,14 +132,23 @@ the development server as a fixture cleanup step.
 
 ## Private browser tools
 
-The Laravel gateway configuration and application admission for private Mailpit (main and worktrees) and Horizon
-(main only) are unchanged. The installed shared project command supports the ordinary application preview, not
-activation of this opt-in multi-host gateway. Use the owning [pre-cutover tools and instructions][legacy] only
-for an existing environment on that revision; do not run them on a new managed allocation or guess a tool URL.
-The [separate ingress task](../../planning/tasks/00042-TASK.md) owns the tool migration. On managed allocations
-you can read Horizon health through `./bin/artisan horizon:status`; Mailpit remains private to the checkout.
-Never publish a tool port, enable Horizon on the app host or bypass TLS/Host/Origin checks. QA uses only authorized
-fixtures and synthetic mail, and never records captured credentials.
+Mailpit and Horizon are off by default on main and in worktrees. Use the matching Agent OS launcher and ingress
+supplier that support [managed private tools][project-tools]. On the supplier, follow the grant procedure for
+[Mailpit][mailpit-grant] (`--mailpit on`) or [Horizon][horizon-grant] (`--tool horizon --tool-state on`). Select
+`--project-root /absolute/canonical/project-laravel` and either `--primary` for main or
+`--worktree /absolute/registered/checkout --task TASK-NNNNN` for a linked checkout. Review the exact checkout,
+tool URL and grant change before applying. For a running checkout, [stop it before applying][grant-change],
+then start the same selection with `fight_project` in a bound Pi session or `fight-project project-laravel up`
+with the TASK ID or `--main`. Open only the verified tool URLs returned by `up`; do not construct a hostname.
+
+The [profile](../../etc/local-tooling.json) declares private `mailpit:8025` and `horizon-ui:80`. Horizon workers
+stay separate from the dashboard backend, which answers only `/` and `/horizon` paths. It alone sets the server
+parameter that admits local requests to Horizon; the application host does not. Neither tool publishes a host
+port. The shared supplier owns grants, TLS and routing. For account routes, Laravel checks the primary relay's
+read-only identity against the request Host, immediate peer and live Docker DNS before recognizing HTTPS. The
+loopback HTTP port does not count as HTTPS. The [separate v3 migration](../../planning/tasks/00042-TASK.md) is not
+part of this setup. Existing pre-cutover environments keep their [original tools][legacy]. QA uses only
+authorized fixtures and synthetic mail, and never records captured credentials.
 
 ## Shared PHP rollout boundary
 
@@ -195,7 +204,11 @@ Use the selected supplier's procedures for their explicit setup and recovery. A 
 QA; do not infer it or assume a loopback response qualifies. [TASK-00042](../../planning/tasks/00042-TASK.md)
 tracks the separate v3 integration; this adoption does not install or promote a registry version.
 
-[project]: https://github.com/johnnickell/fight-agent-os/blob/a3d4bd3651948b41ecb7495043f4464a127aeb8b/docs/engineering/PROJECT_ENVIRONMENTS.md
+[project]: https://github.com/johnnickell/fight-agent-os/blob/422c0f0a9455dfef87f8a4b7172deddb4bfa8edd/docs/engineering/PROJECT_ENVIRONMENTS.md
+[project-tools]: https://github.com/johnnickell/fight-agent-os/blob/422c0f0a9455dfef87f8a4b7172deddb4bfa8edd/docs/engineering/PROJECT_ENVIRONMENTS.md#supply-selected-inputs-to-compose
+[mailpit-grant]: https://github.com/johnnickell/fight-agent-os/blob/422c0f0a9455dfef87f8a4b7172deddb4bfa8edd/docs/engineering/LOCAL_DOMAINS.md#opt-in-to-a-mailpit-inbox
+[horizon-grant]: https://github.com/johnnickell/fight-agent-os/blob/422c0f0a9455dfef87f8a4b7172deddb4bfa8edd/docs/engineering/LOCAL_DOMAINS.md#opt-in-to-a-named-https-tool
+[grant-change]: https://github.com/johnnickell/fight-agent-os/blob/422c0f0a9455dfef87f8a4b7172deddb4bfa8edd/docs/engineering/LOCAL_DOMAINS.md#apply-a-tool-grant-change
 [legacy]: https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/docs/engineering/LOCAL_TOOLING.md
 [environment]: https://github.com/johnnickell/fight-agent-os/blob/a3d4bd3651948b41ecb7495043f4464a127aeb8b/scripts/Runtime/ProjectEnvironment.php#L34
 [compose-start]: https://github.com/johnnickell/fight-agent-os/blob/a3d4bd3651948b41ecb7495043f4464a127aeb8b/scripts/Runtime/ProjectCompose.php#L240

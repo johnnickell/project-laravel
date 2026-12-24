@@ -24,6 +24,8 @@ finish() {
 trap finish EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+# The runner has no managed TLS relay. Mount an empty directory in the API.
+mkdir -p var/preview-identity/primary
 sh scripts/prepare-runtime docker compose --project-name "$project" --file compose.yaml
 compose up --detach --wait --wait-timeout 120
 compose exec -T build ./bin/.build-full
