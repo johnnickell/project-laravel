@@ -37,7 +37,7 @@ application reuse; use `--force` for deliberate fresh application execution.
 
 For local HTTPS changes, follow the [supplier boundary](docs/engineering/LOCAL_TOOLING.md#automatic-local-domain-registration).
 Keep registry interpretation in Fight and checkout/runtime safeguards here. Use disposable fixtures to qualify
-changes; follow [TASK-00042](planning/tasks/00042-TASK.md) for the pending v3 adoption and its prerequisites.
+changes; follow [TASK-00042](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00042-TASK.md) for the pending v3 adoption and its prerequisites.
 
 Read `CONTEXT.md`, `planning/CONVENTIONS.md`, and `planning/agents/` before changing behavior. Land owns
 [publication closeout](planning/CONVENTIONS.md#publication-closeout): accepted TASK/current-doc closure, exact live

@@ -2,7 +2,7 @@
 id: TICKET-00017
 epic: EPIC-00001
 title: Make Laravel Starter Guidance Shorter and Easier to Apply
-status: needs-info
+status: wontfix
 blocked_by:
 ---
 
@@ -36,11 +36,7 @@ Changing shared workflow or package contracts, or making generated planning view
 ## TASKs
 
 <!-- planning:children -->
-| ID | Title | Status | Parent | Blocked by |
-| --- | --- | --- | --- | --- |
-| [TASK-00045](../tasks/00045-TASK.md) | Shorten Laravel Entry Guidance and Correct Current Facts | needs-info | [TICKET-00017](00017-TICKET.md) | — |
-| [TASK-00046](../tasks/00046-TASK.md) | Consolidate Laravel Engineering and Operator Runbooks | needs-info | [TICKET-00017](00017-TICKET.md) | — |
-| [TASK-00047](../tasks/00047-TASK.md) | Simplify Planning Templates and Label Historical Guidance | needs-info | [TICKET-00017](00017-TICKET.md) | — |
+None.
 <!-- /planning:children -->
 
 ## Progress
