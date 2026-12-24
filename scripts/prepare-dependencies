@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+
+mkdir -p var/cache/composer var/cache/laravel/data var/cache/laravel/views var/cache/npm var/cache/phpunit
+mkdir -p "$VIEW_COMPILED_PATH" "$CACHE_FILE_PATH"
+composer install --no-interaction --prefer-dist --no-progress
+npm ci --prefix client --cache /app/var/cache/npm --no-audit --no-fund
+(cd client && node prepare-font-cache.mjs)
+# A browser-only startup needs a manifest. An explicit build always compiles again.
+if [ ! -f public/build/manifest.json ]; then
+    npm --prefix client run build
+fi

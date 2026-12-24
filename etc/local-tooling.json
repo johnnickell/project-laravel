@@ -1,28 +1,12 @@
 {
   "project": "project-laravel",
   "project_lifecycle": "fight-project",
-  "gate": [
-    "./bin/.build-full"
-  ],
-  "outputs": [
-    "public/build",
-    "vendor/pestphp/pest-plugin-mutate/.temp/pest-mutate-cache"
-  ],
-  "directories": [
-    "var/cache/laravel",
-    "var/cache/phpunit"
-  ],
-  "build_prepare": [
-    "./bin/.build-prepare"
-  ],
-  "images": [
-    "api",
-    "horizon",
-    "cron",
-    "server",
-    "build",
-    "runtime"
-  ],
+  "environment": {
+    "PROJECT_LARAVEL_GIT_COMMON": "{git_common}",
+    "PROJECT_LARAVEL_PREVIEW_HOST": "{primary_host}"
+  },
+  "startup": ["sh", "scripts/prepare-runtime"],
+  "readiness": ["sh", "scripts/runtime-port"],
   "https_tools": ["horizon"],
   "https_preview": {"service": "server", "network": "app-network", "port": 80}
 }

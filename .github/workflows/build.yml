@@ -13,7 +13,6 @@ on:
 
 permissions:
   contents: read
-  actions: read # Restore this run's saved selection on retry.
 
 jobs:
   build:
@@ -27,11 +26,17 @@ jobs:
           ref: ${{ env.FIGHT_VERIFY_HEAD }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: ./.github/actions/laravel-tooling
+      - name: Require the approved kit override
+        env:
+          KIT: ${{ vars.FIGHT_TOOLING_KIT }}
+        run: test -n "$KIT" || { echo 'Set the approved FIGHT_TOOLING_KIT Actions variable.' >&2; exit 1; }
+      - uses: johnnickell/fight-agent-os/.github/actions/setup-fight-tooling@bbdded6ab15ce83e05d46fd991ff2db0378a72cc
         with:
+          linked: 'false'
           kit: ${{ vars.FIGHT_TOOLING_KIT }}
-          github-token: ${{ github.token }}
           subject: ${{ env.FIGHT_VERIFY_HEAD }}
+          api: '1'
+          capabilities: planning,build,build-workflow,runtime,runtime-workflow,verification-selection
       - name: Run the Laravel gate
         run: |
           : "${FIGHT_TOOLING_LAUNCHER:?Verified launcher missing}" "${FIGHT_TOOLING_PAIR:?Verified pair missing}"

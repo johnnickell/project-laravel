@@ -1,124 +1,47 @@
-#!/usr/bin/env sh
+#!/bin/sh
 set -eu
 
-root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-build_image=$("$root/bin/runtime" image-name build)
+# Run inside the selected Compose build service. Keep gate scratch out of the API cache.
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+export APP_CONFIG_CACHE="$scratch/config.php" APP_EVENTS_CACHE="$scratch/events.php"
+export APP_PACKAGES_CACHE="$scratch/packages.php" APP_ROUTES_CACHE="$scratch/routes.php"
+export APP_SERVICES_CACHE="$scratch/services.php" VIEW_COMPILED_PATH="$scratch/views"
+export CACHE_FILE_PATH="$scratch/data"
+mkdir -p "$VIEW_COMPILED_PATH" "$CACHE_FILE_PATH"
 
-cd "$root"
-export APP_NAME='Fight Laravel Starter'
+composer validate --strict
+php scripts/artisan config:cache
+test -f "$APP_CONFIG_CACHE"
+php scripts/artisan about --only=environment
+rm -- "$APP_CONFIG_CACHE"
 
-mkdir -p \
-    var/cache/composer \
-    var/cache/laravel/data \
-    var/cache/laravel/views \
-    var/cache/npm \
-    var/cache/phpstan \
-    var/cache/phpunit
-
-
-services=$(./bin/runtime docker compose config --services)
-if [ "$(printf '%s\n' "$services" | LC_ALL=C sort)" != "api
-cron
-horizon
-mailpit
-postgres
-redis
-server" ]; then
-    echo "Compose must enable exactly api, cron, horizon, mailpit, postgres, redis and server by default." >&2
+php vendor/bin/pint --test . scripts/artisan
+php vendor/bin/phpcs
+php vendor/bin/phpstan analyse --no-progress
+php vendor/bin/deptrac analyse --config-file=deptrac.php --fail-on-uncovered --report-uncovered --no-cache
+unassigned=$(php vendor/bin/deptrac debug:unassigned --config-file=deptrac.php --no-cache --no-ansi)
+printf '%s\n' "$unassigned"
+if [ "$unassigned" != 'There are no unassigned tokens.' ]; then
+    echo 'Deptrac found unassigned production code.' >&2
     exit 1
 fi
+php vendor/bin/rector process --dry-run
+php -d pcov.enabled=1 vendor/bin/pest \
+    --coverage --exactly=100 --fail-on-warning --fail-on-risky --fail-on-deprecation \
+    --fail-on-notice --fail-on-skipped --fail-on-incomplete
+npm --prefix client run build
 
-composer_auth=${COMPOSER_AUTH:-}
-github_token=${GITHUB_TOKEN:-${GH_TOKEN:-}}
-if [ -z "$composer_auth" ] && [ -z "$github_token" ] && command -v gh >/dev/null 2>&1; then
-    github_token=$(gh auth token 2>/dev/null || true)
-fi
-if [ -z "$composer_auth" ] && [ -n "$github_token" ]; then
-    composer_auth=$(printf '{"github-oauth":{"github.com":"%s"}}' "$github_token")
-fi
-if [ -z "$composer_auth" ]; then
-    composer_auth='{}'
-fi
-
-container_environment() {
-    printf '%s\n' \
-        --user "$(id -u):$(id -g)" \
-        --env APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
-        --env APP_NAME \
-        --env APP_CONFIG_CACHE=/app/var/cache/laravel/config.php \
-        --env APP_EVENTS_CACHE=/app/var/cache/laravel/events.php \
-        --env APP_PACKAGES_CACHE=/app/var/cache/laravel/packages.php \
-        --env APP_ROUTES_CACHE=/app/var/cache/laravel/routes.php \
-        --env APP_SERVICES_CACHE=/app/var/cache/laravel/services.php \
-        --env VIEW_COMPILED_PATH=/app/var/cache/laravel/views \
-        --env CACHE_STORE=file \
-        --env CACHE_FILE_PATH=/app/var/cache/laravel/data \
-        --env COMPOSER_HOME=/app/var/cache/composer \
-        --env HOME=/tmp
-}
-
-# shellcheck disable=SC2046
-./bin/runtime docker run --rm \
-    $(container_environment) \
-    --volume "$root:/app" --workdir /app "$build_image" sh -ec '
-        composer validate --strict
-        # Do not leave build-environment configuration in the bind-mounted local runtime.
-        trap "rm -f -- \"$APP_CONFIG_CACHE\"" EXIT
-        php scripts/artisan config:cache
-        test -f var/cache/laravel/config.php
-        php scripts/artisan about --only=environment
-    '
-
-# Keep PHPStan, PHPUnit and Vite command scratch local to this container.
-# shellcheck disable=SC2046
-./bin/runtime docker run --rm \
-    $(container_environment) \
-    --tmpfs "/app/var/cache/phpstan:uid=$(id -u),gid=$(id -g),mode=0700" \
-    --tmpfs "/app/var/cache/phpunit:uid=$(id -u),gid=$(id -g),mode=0700" \
-    --tmpfs "/app/var/cache/vite:uid=$(id -u),gid=$(id -g),mode=0700" \
-    --volume "$root:/app" --workdir /app "$build_image" sh -ec '
-        env -u APP_CONFIG_CACHE php vendor/bin/pint --test . scripts/artisan
-        php vendor/bin/phpcs
-        php vendor/bin/phpstan analyse --no-progress
-        php vendor/bin/deptrac analyse --config-file=deptrac.php --fail-on-uncovered --report-uncovered --no-cache
-        unassigned=$(php vendor/bin/deptrac debug:unassigned --config-file=deptrac.php --no-cache --no-ansi)
-        printf "%s\n" "$unassigned"
-        if [ "$unassigned" != "There are no unassigned tokens." ]; then
-            echo "Deptrac found unassigned production code." >&2
-            exit 1
-        fi
-        php vendor/bin/rector process --dry-run
-        env -u APP_CONFIG_CACHE php -d pcov.enabled=1 vendor/bin/pest \
-            --coverage --exactly=100 \
-            --fail-on-warning --fail-on-risky --fail-on-deprecation \
-            --fail-on-notice --fail-on-skipped --fail-on-incomplete
-        npm --prefix client run build
-    '
-
-# The build owner passes the exact path: sibling runtime for a sibling checkout,
-# the established checkout-local path for main and legacy checkouts.
-production_scratch=${FIGHT_GATE_PRODUCTION:?Run this gate through ./bin/build}
-mkdir -p "$production_scratch"
-production_root=$(mktemp -d "$production_scratch/gate-XXXXXX")
-trap 'rm -rf "$production_root"' EXIT INT TERM
-rsync -a \
-    --exclude .git \
-    --exclude /.env \
-    --exclude vendor \
-    --exclude var \
-    --exclude .runs \
-    --exclude client/node_modules \
-    "$root/" "$production_root/"
-mkdir -p "$production_root/database" "$production_root/var/cache/composer" "$production_root/var/cache/laravel/views"
-touch "$production_root/database/database.sqlite"
-
-# shellcheck disable=SC2046
-printf '%s' "$composer_auth" | ./bin/runtime docker run --rm -i \
-    $(container_environment) \
-    --env COMPOSER_AUTH_FROM_STDIN=1 \
-    --volume "$production_root:/app" --workdir /app "$build_image" sh -ec '
-        COMPOSER_AUTH=$(cat)
-        export COMPOSER_AUTH
-        composer install --no-dev --no-interaction --prefer-dist --no-progress --classmap-authoritative
-        php scripts/production-autoload-check.php
-    '
+production_root="$scratch/production"
+mkdir -p "$production_root/database"
+rsync -a --exclude .git --exclude '/.env*' --exclude /auth.json --exclude /vendor \
+    --exclude /var --exclude /.runs --exclude /client/node_modules --exclude /storage/logs \
+    --exclude /storage/framework/sessions /app/ "$production_root/"
+cd "$production_root"
+touch database/database.sqlite
+# Production must discover and load only its own no-dev packages.
+rm -f -- "$APP_PACKAGES_CACHE" "$APP_SERVICES_CACHE"
+composer install --no-dev --no-interaction --prefer-dist --no-progress --classmap-authoritative
+php scripts/production-autoload-check.php

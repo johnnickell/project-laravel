@@ -5,51 +5,34 @@ a release, Packagist publication, template enablement, or create-project distrib
 
 ## Local development
 
-Prerequisites: Git, a [verified Agent OS tooling installation](docs/engineering/LOCAL_TOOLING.md#shared-php-rollout-boundary),
-and Docker with Compose for application work. The Laravel wrappers need neither system PHP nor Python.
-Guarded source removal requires macOS or Linux.
-Planning and archive commands need only Git and the managed tooling. For application setup, explicitly select
-application verification. On a cache miss it prepares PHP 8.5/Node build images, installs the locked Composer
-and npm dependencies, and builds frontend assets. System PHP and Node are not required. Image-building
-commands explicitly pull base images and need registry access even with a warm cache; a failed pull stops the command.
+Use Git and a [verified Agent OS tooling installation](docs/engineering/LOCAL_TOOLING.md#shared-php-rollout-boundary).
+Planning is offline. Application work also uses Docker with Compose; host PHP, Python and Node are not required.
+For main:
 
 ```sh
-./bin/build --full         # Select application setup and verification; reuse qualifying evidence
-./bin/up                    # Build and start or refresh the local application
+./bin/up          # Build images, install locked dependencies and start services
 ./bin/artisan about
-./bin/phpunit               # Focused application test run through Pest
-./bin/down                 # Stop the stack
+./bin/build --full # Run planning and application checks fresh
+./bin/down        # Pause; keep data for restart
 ```
 
-The application is available at http://127.0.0.1:18084/ while Compose is running. The Compose APP_KEY is a
-local-development placeholder, not a production secret. Run Laravel CLI commands through `./bin/artisan`.
-Use `./bin/composer install` to restore the committed PHP lock; dependency updates are explicit maintenance,
-not normal setup. Optional frontend development uses host Node and `npm --prefix client ci` followed by
-`npm --prefix client run dev`.
-
-`./bin/build` is the canonical noninteractive gate. CI runs it at the exact starter revision after
-[verifying and installing the selected supplier kit](docs/engineering/LOCAL_TOOLING.md#hosted-tooling-setup).
-[Planning-only verification](docs/engineering/LOCAL_TOOLING.md#select-verification) can skip application work
-when the installed kit supports the selector. A planning-only pass does not prepare the application.
-Use `./bin/build --force` when you need a fresh application run rather than reuse.
+Use the loopback port or verified HTTPS URL reported by startup. The Compose APP_KEY is a local placeholder,
+not a production secret. `./bin/composer` and `./bin/phpunit` run in the selected runtime. CI runs the same
+canonical `./bin/build` at the exact candidate with the [approved kit](docs/engineering/LOCAL_TOOLING.md#hosted-tooling-setup).
+[Planning-only verification](docs/engineering/LOCAL_TOOLING.md#select-verification) needs no application startup.
 
 ### Container security and worktree isolation
 
 Pinned baselines are PHP **8.5.14** (CLI and FPM), Node **24.22.1** (build tooling), and NGINX **1.30.6**.
 Dockerfiles pin patch versions; `--pull` refreshes those tags but does not advance to future patch versions.
-After pulling an updated pin into your checkout, run `./bin/build --full` to refresh CLI tooling and install the locks,
-then run `./bin/up` (with the worktree selector below if applicable) to rebuild and replace affected services.
-A passing build alone does not replace running FPM workers. This local workflow does not deploy or restart production.
+After a pin changes, run startup again before checking the new images. A passing build alone does not replace
+FPM workers. This workflow does not deploy or restart production.
 
-Use [local tooling](docs/engineering/LOCAL_TOOLING.md) for explicit main/worktree selection, dynamic loopback
-ports, cached gate evidence and guarded teardown. Inside a registered worktree start with
-`./bin/up --worktree "$PWD"`; inspect `./bin/runtime docker compose ps` for its port. The ordinary main stack
-uses port 18084; opting into [private HTTPS tools](docs/engineering/LOCAL_TOOLING.md#private-browser-tools)
-replaces the direct app port for that startup.
-The wrapper selects Compose files/project itself; ambient project/file overrides do not redirect it. Build,
-test, coverage and Composer image tags use the selected checkout's project.
+For an assigned worktree use `fight-project project-laravel up TASK-NNNNN` (the bound tool in Pi), and set
+`PROJECT_LARAVEL_TASK` to that TASK before using application wrappers in its checkout. See
+[local tooling](docs/engineering/LOCAL_TOOLING.md) for selection, ports, private tools and authorized retirement.
 
-Local PostgreSQL runs privately in each checkout and keeps development data across ordinary down/up. See
+Local PostgreSQL runs privately in each checkout and keeps development data across pause/restart. See
 [PostgreSQL setup and disposable integration data](docs/engineering/LOCAL_TOOLING.md#checkout-postgresql)
 for the explicit test connection, disposal, and deployment settings. Startup does not run migrations or
 invite anyone. To invite the first administrator explicitly, follow the [operator runbook](docs/engineering/FIRST_ADMIN_INVITATION.md).
@@ -58,11 +41,9 @@ explains browser activation, sign-in, session restoration and the HTTPS configur
 
 ## Disposable command lifecycle
 
-`./bin/exec COMMAND ...` and `./bin/artisan ...` retain explicit auto-removed one-off application commands.
-With no explicit command the entrypoint retains FPM startup. Compose init forwards interruption signals and
-reaps children. CLI build-image commands keep their existing dependency/coverage environment and now carry
-native project ownership labels. Finish the owning command before recording final outcomes; retain unique
-work and verify actual runtime absence after teardown. No release or deployment is performed.
+`./bin/exec COMMAND ...` and `./bin/artisan ...` run in the already selected API service. Composer and Pest use
+the matching build service. No wrapper silently starts a second runtime. Finish application commands before the
+owner retires the allocation; leave unique work and canonical evidence in place.
 
 ## Package integration and verification
 
@@ -102,4 +83,4 @@ remains separate, without a tracked pending-merge queue or recurring post-merge 
 results in ignored delivery evidence and the actual PR; preserve historical acceptance/publication. Planning
 checks remain offline and never infer merge or acceptance. Legacy certification is history, not a gate.
 
-See [local Docker, worktree and build-cache operations](docs/engineering/LOCAL_TOOLING.md) for explicit main/worktree selection, guarded teardown and fresh versus reused gate evidence.
+See [local Docker, worktree and verification operations](docs/engineering/LOCAL_TOOLING.md) for recovery and delivery checks.

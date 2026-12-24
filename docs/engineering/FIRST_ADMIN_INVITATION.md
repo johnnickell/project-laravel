@@ -15,27 +15,25 @@ and recovery steps below.
 
 ## Local setup
 
-Export `FIGHT_LOCAL_APP_URL` as the **selected checkout's** enrolled app origin before running
-`./bin/up --worktree "$PWD"` and the one-off Artisan commands below. The loopback default intentionally cannot
-send credential mail. Tool-enabled startup sets the enrolled app origin for its long-running services, but not
-for later one-off shell commands. Reuse installed
-Composer dependencies or prepare them with `./bin/composer install --no-interaction --prefer-dist --no-progress`.
+Start the [selected checkout](LOCAL_TOOLING.md#select-the-checkout) through Agent OS and verify its returned
+enrolled HTTPS origin before using Artisan. The service and wrapper use the selected hostname; the loopback
+fallback intentionally cannot send credential mail. Startup prepares the locked dependencies.
 Run `./bin/artisan migrate --force` explicitly after verifying the selected database. Never run the following
 against a shared or production installation as a test:
 
 ```sh
 ./bin/artisan access:bootstrap-first-admin first-admin@example.test --confirm-bootstrap
-./bin/runtime docker compose exec -T horizon php scripts/artisan horizon:status
+./bin/artisan horizon:status
 ```
 
 PostgreSQL, Redis, Horizon, cron and Mailpit are private to the checkout. Redis and Mailpit data persist across
-ordinary down/up. Mailpit captures mail at `mailpit:1025`; its inspection API is `http://mailpit:8025/api/v1/`
+pause and restart. Mailpit captures mail at `mailpit:1025`; its inspection API is `http://mailpit:8025/api/v1/`
 inside the checkout network only. Inspect only the test message needed, and report counts or format checks, not
 bodies, secrets, activation fragments or screenshots containing them. Use the private Horizon CLI for queue health.
 
 For the trusted HTTPS destinations approved in [WF-001](../../planning/wayfinder/tickets/WF-001-development-runtime-topology.md#accepted-local-developer-tool-destinations),
-follow [private browser tools](LOCAL_TOOLING.md#private-browser-tools). Main and worktrees can opt in to their
-own Mailpit inbox; only main can opt in to Horizon. These tools trust the local front door, not an app login.
+follow [private browser tools](LOCAL_TOOLING.md#private-browser-tools). The original gateway supports Mailpit
+for main and worktrees and Horizon only for main; the shared project command does not activate tool offers. These tools trust the local front door, not an app login.
 Never publish Mailpit ports, share app session cookies with the tools, or enable Horizon on the application host.
 Container inspection remains diagnostic only.
 

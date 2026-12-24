@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+
+# Build the selected model without starting a second runtime. Compose reuses its layers.
+exec "$@" build --pull --provenance=false

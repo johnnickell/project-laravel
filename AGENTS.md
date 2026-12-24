@@ -23,21 +23,20 @@ wording, unavailable prerequisites and voluntary previews, follow [QA ownership]
 
 Keep verification proportional to the changed behavior. Each added check must cover a concrete risk that
 existing checks do not already cover. Do not duplicate dependency installation, validation, test suites or
-release lanes for unchanged inputs. Reuse qualifying build evidence; run dependency preparation only on a
-cache miss. Validate tooling with its owning commands, without adding tests of wrappers, checks or release
+release lanes for unchanged inputs except the explicit fresh-repeat requirement in TASK-00049. Reuse dependency
+and Docker layer caches; never reuse application results. Validate tooling with its owning commands, without adding tests of wrappers, checks or release
 machinery. Investigate flaky failures; do not hide them with retries or accept a warm rerun as proof that a
 clean build works. Expand release certification only for an explicitly approved compatibility requirement.
 
 For execution or substantive planning changes, load the applicable guidance below. The read-only routing
 path above takes precedence over broad orientation reads; it does not waive engineering or delivery rules.
 
-For Docker preparation/teardown, isolated worktrees, guarded source removal and build-cache evidence, follow
-[local tooling](docs/engineering/LOCAL_TOOLING.md). Use normal `./bin/build` for fresh planning and qualified
-application reuse; use `--force` for deliberate fresh application execution.
+For Docker preparation, worktrees and retirement follow [local tooling](docs/engineering/LOCAL_TOOLING.md)
+and the linked Agent OS runbook. Use the bound project tool for TASK lifecycle. `./bin/build` runs any selected
+application checks fresh.
 
 For local HTTPS changes, follow the [supplier boundary](docs/engineering/LOCAL_TOOLING.md#automatic-local-domain-registration).
-Keep registry interpretation in Fight and checkout/runtime safeguards here. Use disposable fixtures to qualify
-changes; follow [TASK-00042](planning/tasks/00042-TASK.md) for the pending v3 adoption and its prerequisites.
+Agent OS owns registry interpretation and lifecycle safeguards. Use disposable fixtures to qualify changes; follow [TASK-00042](planning/tasks/00042-TASK.md) for the pending v3 adoption and its prerequisites.
 
 Read `CONTEXT.md`, `planning/CONVENTIONS.md`, and `planning/agents/` before changing behavior. Land owns
 [publication closeout](planning/CONVENTIONS.md#publication-closeout): accepted TASK/current-doc closure, exact live
@@ -73,7 +72,7 @@ Linux setup as hosted TASK proof.
 
 Before committing or creating a PR, run `./bin/build` with the [applicable comparison](docs/engineering/LOCAL_TOOLING.md#select-verification).
 Planning-only verification is sufficient only when the shared selector confirms it. Use `--full` to select the
-application gate explicitly and `--force` to run it fresh. Preserve the full implementation comparison and
+fresh application gate explicitly. Preserve the full implementation comparison and
 required hosted proof at both A and B for prospective deliveries.
 
 For a long non-interactive build, run `screen -dmS <task>-build /bin/zsh -lc './bin/build > /private/tmp/<task>-build.log 2>&1; print -r -- $? > /private/tmp/<task>-build.exit'`, then inspect the log and require an exit file containing `0`; never treat foreground timeout output as a build result.

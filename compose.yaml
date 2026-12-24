@@ -1,4 +1,39 @@
+x-build-tooling: &build-tooling
+  user: ${FIGHT_AGENT_OS_DEFAULT_USER:-1000:1000}
+  init: true
+  working_dir: /app
+  environment:
+    HOME: /tmp
+    APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    APP_NAME: 'Fight Laravel Starter'
+    APP_CONFIG_CACHE: /tmp/laravel/config.php
+    APP_EVENTS_CACHE: /tmp/laravel/events.php
+    APP_PACKAGES_CACHE: /tmp/laravel/packages.php
+    APP_ROUTES_CACHE: /tmp/laravel/routes.php
+    APP_SERVICES_CACHE: /tmp/laravel/services.php
+    VIEW_COMPILED_PATH: /tmp/laravel/views
+    CACHE_STORE: file
+    CACHE_FILE_PATH: /tmp/laravel/data
+    COMPOSER_HOME: /app/var/cache/composer
+  volumes:
+    - type: bind
+      source: .
+      target: /app
+      bind: {create_host_path: false}
+    - type: bind
+      source: ${PROJECT_LARAVEL_GIT_COMMON:-./.git}
+      target: ${PROJECT_LARAVEL_GIT_COMMON:-/app/.git}
+      read_only: true
+      bind: {create_host_path: false}
+  networks: [app-network]
+
 services:
+  dependencies:
+    <<: *build-tooling
+    image: ${COMPOSE_PROJECT_NAME}-build
+    pull_policy: never
+    command: ['sh', 'scripts/prepare-dependencies']
+
   api: &application
     build:
       context: .
@@ -9,7 +44,8 @@ services:
       APP_ENV: local
       APP_DEBUG: 'false'
       APP_NAME: 'Fight Laravel Starter'
-      APP_URL: ${FIGHT_LOCAL_APP_URL:-http://127.0.0.1:18084}
+      APP_URL: http://127.0.0.1:18084
+      PROJECT_LARAVEL_PREVIEW_HOST: ${PROJECT_LARAVEL_PREVIEW_HOST:-}
       APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
       APP_CONFIG_CACHE: /app/var/cache/laravel/config.php
       APP_EVENTS_CACHE: /app/var/cache/laravel/events.php
@@ -34,6 +70,8 @@ services:
       DB_USERNAME: fight_dev
       DB_PASSWORD: local-development-only
     depends_on:
+      dependencies:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       redis:
@@ -41,9 +79,22 @@ services:
       mailpit:
         condition: service_healthy
     volumes:
-      - ./:/app
+      - type: bind
+        source: .
+        target: /app
+        bind: {create_host_path: false}
     networks:
       - app-network
+
+  build:
+    <<: *build-tooling
+    build:
+      context: .
+      dockerfile: etc/docker/build/Dockerfile
+    command: ['sh', '-ec', 'mkdir -p "$$VIEW_COMPILED_PATH" "$$CACHE_FILE_PATH"; exec sleep infinity']
+    depends_on:
+      dependencies:
+        condition: service_completed_successfully
 
   horizon:
     <<: *application
@@ -97,10 +148,18 @@ services:
   server:
     build: ./etc/docker/nginx
     ports:
-      - '18084:80'
+      - '127.0.0.1:${PROJECT_LARAVEL_HTTP_PORT:-0}:80'
     volumes:
-      - ./:/app:ro
-      - ./etc/docker/nginx/conf.d:/etc/nginx/conf.d:ro
+      - type: bind
+        source: .
+        target: /app
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./etc/docker/nginx/conf.d
+        target: /etc/nginx/conf.d
+        read_only: true
+        bind: {create_host_path: false}
     depends_on:
       api:
         condition: service_started
@@ -120,7 +179,6 @@ services:
       POSTGRES_PASSWORD: local-development-only
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      - postgres-data-guard:/run/fight/postgres-data-guard:ro
     healthcheck: &postgres-health
       test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 2s
@@ -149,6 +207,5 @@ networks:
 
 volumes:
   postgres-data:
-  postgres-data-guard:
   redis-data:
   mailpit-data:
