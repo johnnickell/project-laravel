@@ -20,13 +20,13 @@ substitute a requirements TICKET for an approved implementation TASK.
 
 ## Now
 
-Finish [TASK-00049](../tasks/00049-TASK.md). Wire the atomic operation into Artisan in [TASK-00043](../tasks/00043-TASK.md).
+Wire the atomic operation into Artisan in [TASK-00043](../tasks/00043-TASK.md).
 See the [release plan](../ROADMAP.md#current-release-priority) and [earlier decisions](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/BOARD.md).
 
 <!-- planning:next -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
-| Ready Frontier | [TASK-00049](00049-TASK.md) | Delegate Laravel task environments and CI setup to Agent OS | ready-for-agent | — |
+| Ready Frontier | [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Wayfinder Review
@@ -44,7 +44,6 @@ No TASKs.
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [TASK-00049](00049-TASK.md) | Delegate Laravel task environments and CI setup to Agent OS | — | ready-for-agent | [TASK-00040](00040-TASK.md), [TASK-00044](00044-TASK.md) | — |
 | 10 | [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00048](00048-TASK.md) | — |
 
 ## Waiting
@@ -79,6 +78,7 @@ No TASKs.
 | 1 | [TASK-00040](00040-TASK.md) | Fix Laravel bind retirement with the shared PHP tools | — | done | — | https://github.com/johnnickell/project-laravel/pull/72 |
 | 1 | [TASK-00041](00041-TASK.md) | Replace outdated Laravel CLI and FPM images with PHP 8.5.14 | — | done | — | https://github.com/johnnickell/project-laravel/pull/66 |
 | 1 | [TASK-00044](00044-TASK.md) | Keep Laravel runtime cleanup working after new commits | — | done | [TASK-00040](00040-TASK.md) | https://github.com/johnnickell/project-laravel/pull/75 |
+| 1 | [TASK-00049](00049-TASK.md) | Delegate Laravel task environments and CI setup to Agent OS | — | done | [TASK-00040](00040-TASK.md), [TASK-00044](00044-TASK.md) | https://github.com/johnnickell/project-laravel/pull/86 |
 | 2 | [TASK-00010](00010-TASK.md) | Bind Laravel Workflows and Canonical Evidence | [TICKET-00013](../tickets/00013-TICKET.md) | done | [TASK-00009](00009-TASK.md) | https://github.com/johnnickell/project-laravel/pull/35 |
 | 2 | [TASK-00038](00038-TASK.md) | Assign Laravel backlog testing and evidence collection to the QA agent | — | done | — | https://github.com/johnnickell/project-laravel/pull/60 |
 | 3 | [TASK-00011](00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | [TICKET-00014](../tickets/00014-TICKET.md) | done | — | https://github.com/johnnickell/project-laravel/pull/36 |

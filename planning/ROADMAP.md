@@ -2,7 +2,7 @@
 
 ## Current release priority
 
-Finish [TASK-00049](tasks/00049-TASK.md). Wire the atomic operation into Artisan in [TASK-00043](tasks/00043-TASK.md).
+Wire the atomic operation into Artisan in [TASK-00043](tasks/00043-TASK.md).
 
 Use Common v2.0.0 and AccessControl v0.13.0 together in the [BootstrapSuperAdmin implementation](tasks/00043-TASK.md).
 Symfony goes first. Each host tests its native command as it ships. A separate qualification TASK or a
@@ -22,7 +22,7 @@ Use the [current release priority](#current-release-priority).
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
-| Ready Frontier | [TASK-00049](tasks/00049-TASK.md) | Delegate Laravel task environments and CI setup to Agent OS | ready-for-agent | — |
+| Ready Frontier | [TASK-00043](tasks/00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | ready-for-agent | — |
 <!-- /planning:execution -->
 
 ## EPIC status
