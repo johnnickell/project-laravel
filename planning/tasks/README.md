@@ -44,5 +44,5 @@ execution or select an implementation worktree.
 | [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | ready-for-agent | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00048](00048-TASK.md) |
 | [TASK-00044](00044-TASK.md) | Keep Laravel runtime cleanup working after new commits | done | — | [TASK-00040](00040-TASK.md) |
 | [TASK-00048](00048-TASK.md) | Qualify Common 2 and AccessControl together in Laravel | done | [TICKET-00003](../tickets/00003-TICKET.md) | — |
-| [TASK-00049](00049-TASK.md) | Delegate Laravel task environments and CI setup to Agent OS | ready-for-agent | — | [TASK-00040](00040-TASK.md), [TASK-00044](00044-TASK.md) |
+| [TASK-00049](00049-TASK.md) | Delegate Laravel task environments and CI setup to Agent OS | done | — | [TASK-00040](00040-TASK.md), [TASK-00044](00044-TASK.md) |
 <!-- /planning:index -->

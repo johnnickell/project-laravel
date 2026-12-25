@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+
+cd "$(dirname "$0")/.."
+checkout=$(pwd -P)
+if [ "${FIGHT_PROJECT_CHECKOUT:-$checkout}" != "$checkout" ]; then
+    printf '%s\n' 'Run this command in the selected Laravel checkout.' >&2
+    exit 1
+fi
+export FIGHT_PROJECT_CHECKOUT="$checkout"
+action=$1
+shift
+exec fight-project project-laravel "$action" "${PROJECT_LARAVEL_TASK:---main}" "$@"

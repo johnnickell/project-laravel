@@ -3,7 +3,9 @@ set -eu
 
 operation=$1
 shift
+entry=scripts/planning.php
 case "$operation" in
+    build) capabilities=planning,verification-selection; entry=scripts/build-verification.php ;;
     planning-check) capabilities=planning ;;
     archive-planning) capabilities=planning,archive ;;
     *) exit 2 ;;
@@ -32,4 +34,7 @@ if [ "${#pair}" -ne 64 ]; then
     printf '%s\n' 'Managed planning needs a valid tooling pair. Check fight-tooling discover active or restore the exact pair with the supplier kit.' >&2
     exit 1
 fi
-exec "$launcher" run "$pair" 1 "$capabilities" "$PWD/scripts/planning.php" "$operation" "$@"
+if [ "$operation" != build ]; then
+    set -- "$operation" "$@"
+fi
+exec "$launcher" run "$pair" 1 "$capabilities" "$PWD/$entry" "$@"

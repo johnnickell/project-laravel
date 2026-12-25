@@ -1,28 +1,16 @@
 {
   "project": "project-laravel",
   "project_lifecycle": "fight-project",
-  "gate": [
-    "./bin/.build-full"
-  ],
-  "outputs": [
-    "public/build",
-    "vendor/pestphp/pest-plugin-mutate/.temp/pest-mutate-cache"
-  ],
-  "directories": [
-    "var/cache/laravel",
-    "var/cache/phpunit"
-  ],
-  "build_prepare": [
-    "./bin/.build-prepare"
-  ],
-  "images": [
-    "api",
-    "horizon",
-    "cron",
-    "server",
-    "build",
-    "runtime"
-  ],
-  "https_tools": ["horizon"],
-  "https_preview": {"service": "server", "network": "app-network", "port": 80}
+  "environment": {
+    "PROJECT_LARAVEL_GIT_COMMON": "{git_common}",
+    "PROJECT_LARAVEL_PREVIEW_HOST": "{primary_host}",
+    "PROJECT_LARAVEL_RUNTIME_OUTPUT": "{runtime_output}"
+  },
+  "startup": ["sh", "scripts/prepare-runtime"],
+  "readiness": ["sh", "scripts/runtime-port"],
+  "https_tools": {
+    "mailpit": {"service": "mailpit", "network": "app-network", "port": 8025},
+    "horizon": {"service": "horizon-ui", "network": "app-network", "port": 80}
+  },
+  "https_preview": {"service": "server", "network": "app-network", "port": 80, "relay_identity": true}
 }

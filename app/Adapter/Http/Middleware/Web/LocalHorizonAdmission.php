@@ -19,7 +19,7 @@ final readonly class LocalHorizonAdmission
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next): Response
     {
-        // Only the dedicated TLS virtual server sets this FastCGI parameter, never an HTTP header.
+        // Only the dedicated private tool backend sets this FastCGI parameter, never an HTTP header.
         if (! $this->app->environment('local') || $request->server('FIGHT_HORIZON') !== '1' || ! $request->isSecure()) {
             throw new AccessDeniedHttpException();
         }

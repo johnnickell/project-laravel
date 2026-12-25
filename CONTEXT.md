@@ -23,8 +23,8 @@ records the Kernel proof. These admin routes do not issue tokens. Persistent HMA
 [TASK-00018](planning/tasks/00018-TASK.md) adds explicit first-admin invitation bootstrap. PostgreSQL commits
 invitation and delivery intent together. A reference-only Redis wakeup starts Horizon delivery; minute cron can
 recover the same generation. [Private HTTPS tools](docs/engineering/LOCAL_TOOLING.md#private-browser-tools)
-provide opt-in Mailpit for main and worktrees, and opt-in Horizon for main only. Independent QA verified the
-live routes and denied Horizon on the app host. [TASK-00019](planning/tasks/00019-TASK.md) adds explicit browser
+use checkout-specific grants for Mailpit and Horizon on main and worktrees. Agent OS activates and verifies granted
+routes; Laravel keeps the tool backends private and Horizon off the application host. [TASK-00019](planning/tasks/00019-TASK.md) adds explicit browser
 redemption, login, cookie-backed restoration, live principal admission and logout through the
 [branded workspace](docs/engineering/ACCOUNT_WORKSPACE.md). Recovery, personal session administration and
 private API documentation remain separate slices.
@@ -36,11 +36,12 @@ combined coverage is not Unit-only, PostgreSQL, or durable-delivery evidence.
 
 `./bin/build` is the local and hosted gate, without certification. A verified planning-only comparison can
 run just offline planning and whitespace checks. Use `./bin/build --full` when you want application setup and
-verification regardless of the comparison. On a cache miss, it builds images, installs locked dependencies,
-runs quality tools and application tests, compiles the frontend, and verifies production boot. Use `--force`
-to run those checks fresh. [TASK-00028](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00028-TASK.md) is the approved plan for the shared PHP
-gate and its direct hosted invocation. [TASK-00029](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00029-TASK.md) is the approved follow-on
-plan for the thin running-Compose wrapper and lifecycle. Neither planning decision changes the existing gate.
+verification regardless of the comparison. Start the assigned runtime through Agent OS before local application
+verification. Each selected application pass runs quality tools and tests, compiles the frontend and verifies
+production boot. Docker layers and dependencies are reusable; application results are not. The retired plans
+for the [shared PHP gate](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00028-TASK.md)
+and [running-Compose wrapper](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00029-TASK.md)
+are historical, not current gate instructions.
 Receipts and prior success claims in migrated TASK records are historical only.
 All live planning now uses EPIC → TICKET → TASK; `planning/MIGRATION.md` traces the converted identities.
 
@@ -86,5 +87,5 @@ and evidence to this repository and completes TICKET-00013. The owning TASK reco
 [prospective closeout policy](planning/CONVENTIONS.md#prospective-acceptance-and-closeout) for explicit TASK
 adopters. The owning TASK records acceptance separately from delivery; the broader API/SPA scope remains
 unimplemented by this slice.
-The existing lifecycle and gates remain authoritative until approved replacements land. No provider change, harness enrollment or
-global installation is implied.
+The [Agent OS project command](docs/engineering/LOCAL_TOOLING.md) owns new lifecycle assignments. Existing
+operations retain their original installations and evidence; no global installation is implied.

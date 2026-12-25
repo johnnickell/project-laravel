@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Adapter\Http\ManagedPreviewHttps;
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 
@@ -19,4 +20,10 @@ require __DIR__.'/../vendor/autoload.php';
 /** @var Application $app */
 $app = require_once __DIR__.'/../bootstrap/app.php';
 
-$app->handleRequest(Request::capture());
+$request = Request::capture();
+// Unenrolled previews and production have no managed relay record.
+$identity = @file_get_contents('/run/preview-identity/relay.json', length: 1024);
+if ($identity !== false) {
+    ManagedPreviewHttps::apply($request, $identity, gethostbynamel(...));
+}
+$app->handleRequest($request);

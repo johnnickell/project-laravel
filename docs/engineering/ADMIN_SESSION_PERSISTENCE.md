@@ -93,10 +93,7 @@ policy. Running it again against the same catalog fails without changes.
 Run the real PostgreSQL proof serially in the selected worktree. Its temporary schemas and generated test data
 belong only to the guarded disposable database, not the development database:
 
-```sh
-./bin/runtime docker compose --profile postgres-test up -d --no-recreate --wait postgres-test
-TEST_DB_HOST=postgres-test TEST_DB_DATABASE=fight_test ./bin/phpunit tests/Postgres
-```
-
-See [local tooling](LOCAL_TOOLING.md#explicit-disposable-integration-database) for identity checks and teardown.
+Start the [opt-in PostgreSQL test service](LOCAL_TOOLING.md#explicit-disposable-integration-database),
+then run `TEST_DB_HOST=postgres-test TEST_DB_DATABASE=fight_test ./bin/phpunit tests/Postgres` in that checkout.
+The same runbook describes fixture identity checks and teardown.
 The normal local and hosted build do not run the opt-in PostgreSQL tests; their coverage is separate.

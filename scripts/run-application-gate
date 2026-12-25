@@ -1,0 +1,34 @@
+#!/bin/sh
+set -eu
+
+if [ "${GITHUB_ACTIONS:-}" != true ]; then
+    exec sh scripts/project-command exec build ./bin/.build-full
+fi
+
+# Tooling and application services must write to the same runner-owned checkout as non-root.
+PROJECT_LARAVEL_RUNTIME_UID=$(id -u)
+PROJECT_LARAVEL_RUNTIME_GID=$(id -g)
+export PROJECT_LARAVEL_RUNTIME_UID PROJECT_LARAVEL_RUNTIME_GID
+export FIGHT_AGENT_OS_DEFAULT_USER="$PROJECT_LARAVEL_RUNTIME_UID:$PROJECT_LARAVEL_RUNTIME_GID"
+export PROJECT_LARAVEL_GIT_COMMON="$(git rev-parse --path-format=absolute --git-common-dir)"
+project="laravel-ci-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
+compose() {
+    docker compose --project-name "$project" --file compose.yaml "$@"
+}
+finish() {
+    result=$?
+    trap - EXIT
+    if [ "$result" -ne 0 ]; then
+        compose logs --no-color >&2 || :
+    fi
+    compose down --remove-orphans --volumes --rmi local || { [ "$result" -ne 0 ] || result=1; }
+    exit "$result"
+}
+trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+# The runner has no managed TLS relay. Mount an empty directory in the API.
+mkdir -p var/preview-identity/primary
+sh scripts/prepare-runtime docker compose --project-name "$project" --file compose.yaml
+compose up --detach --wait --wait-timeout 120
+compose exec -T build ./bin/.build-full

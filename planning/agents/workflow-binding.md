@@ -45,13 +45,13 @@ private project context under the provider's `docs/engineering/PROJECT_CONTEXT.m
   persistence and other entrypoints. Keep the approved MySQL direction; consult the selected requirement for
   any scoped persistence decision. Consume Fight Common and Fight AccessControl through published Composer
   contracts. Their Domain/Application code remains upstream; do not add a Fight Laravel package or adapter.
-- `./bin/build` is the canonical local and [hosted gate](../../.github/workflows/build.yml). Use normal cache
-  behavior, the [applicable comparison](../../docs/engineering/LOCAL_TOOLING.md#select-verification) and the
-  detached pre-submit check in [AGENTS.md](../../AGENTS.md#pre-submit-gate). Report planning-only selection,
-  fresh application checks and reused application evidence separately. Use `./bin/phpunit`,
-  `./bin/composer`, `./bin/artisan` and `./bin/exec` for focused work. Follow [local tooling](../../docs/engineering/LOCAL_TOOLING.md)
-  for `./bin/up`, `./bin/down`, exact registered worktree selection and `./bin/runtime finish`. Keep tool caches
-  in `var/cache/`. Use offline `./bin/planning-check --write` and `./bin/planning-check` for authorized planning
+- `./bin/build` is the canonical local and [hosted gate](../../.github/workflows/build.yml). Use the
+  [comparison selection](../../docs/engineering/LOCAL_TOOLING.md#select-verification) and the detached
+  pre-submit check in [AGENTS.md](../../AGENTS.md#pre-submit-gate). Report planning-only selection and fresh
+  application checks separately. Use `./bin/phpunit`, `./bin/composer`, `./bin/artisan` and `./bin/exec` in the
+  selected runtime. The bound project tool owns the lifecycle; follow the
+  [Agent OS runbook](https://github.com/johnnickell/fight-agent-os/blob/422c0f0a9455dfef87f8a4b7172deddb4bfa8edd/docs/engineering/PROJECT_ENVIRONMENTS.md)
+  for exact selection, pause and retirement. Keep tool caches in `var/cache/`. Use offline `./bin/planning-check --write` and `./bin/planning-check` for authorized planning
   changes. Do not import the provider's application commands, services, build passes or CI defaults.
 - Preserve the current exact 100% statement gate over all owned `app/` source and the separate
   [Unit-only line policy and enforcement gap](domain.md#test-quality-and-suite-balance). The
@@ -95,9 +95,7 @@ Use only these canonical locations, under that base:
 | `.runs/notes/<scope>/` | Working notes that do not belong to a TASK run. |
 
 Keep this evidence outside both disposable source and runtime. Never stage `.runs/`. No new loose logs,
-dated roots, direct TASK folders or separate Land tree. The local gate and Compose state retain their
-[own paths and readers](../../docs/engineering/LOCAL_TOOLING.md#two-caches-with-different-lifetimes); they do not
-replace canonical records. Apply the owning path rules separately:
+dated roots, direct TASK folders or separate Land tree. Runtime state and logs do not replace canonical records. Keep build logs in the assigned TASK run directory. Apply the owning path rules separately:
 
 - **Review:** Do not follow symlinks in the canonical report path. Reject a symlink in any directory component
   below the verified base or at `review.md` itself, even if it points inside the base.

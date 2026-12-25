@@ -1,7 +1,11 @@
 #!/usr/bin/env sh
 set -eu
 
-# One-off owning wrappers must execute their command and return its status, not start FPM.
+if [ -n "${PROJECT_LARAVEL_PREVIEW_HOST:-}" ]; then
+    export APP_URL="https://$PROJECT_LARAVEL_PREVIEW_HOST" SESSION_SECURE_COOKIE=true
+fi
+
+# Explicit application commands must return their status, not start FPM.
 if [ "$#" -gt 0 ]; then
     exec "$@"
 fi

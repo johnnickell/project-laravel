@@ -1,14 +1,12 @@
 # Check maintained PHP
 
 Use `./bin/build` from the selected checkout for the [applicable local gate](LOCAL_TOOLING.md#select-verification).
-Maintained PHP changes select the application gate, which prepares locked dependencies on a cache miss. For a focused check before the gate on a clean checkout,
-first run `./bin/composer install --no-interaction --prefer-dist --no-progress`. With the checkout's build image
-and `vendor/` already prepared, run these from the same checkout; no running application stack is needed:
+Maintained PHP changes select the fresh application gate. Start the exact checkout through Agent OS before
+focused checks. Inside that checkout, set `PROJECT_LARAVEL_TASK` to its assigned TASK (omit for main):
 
 ```sh
 php_check() {
-    ./bin/runtime docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp \
-        --volume "$PWD:/app" --workdir /app "$(./bin/runtime image-name build)" php "$@"
+    sh scripts/project-command exec build php "$@"
 }
 php_check vendor/bin/pint --test . scripts/artisan
 php_check vendor/bin/phpcs

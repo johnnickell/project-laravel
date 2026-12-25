@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+
+address=$("$@" port server 80)
+printf 'Local HTTP: http://%s/\n' "$address"

@@ -1,11 +1,14 @@
 FROM php:8.5.14-fpm-alpine
 
+ARG PROJECT_LARAVEL_RUNTIME_UID=1000
+ARG PROJECT_LARAVEL_RUNTIME_GID=1000
+
 RUN apk add --no-cache libpq \
     && apk add --no-cache --virtual .pgsql-build-deps $PHPIZE_DEPS libpq-dev \
     && docker-php-ext-install pdo_pgsql pcntl \
     && apk del .pgsql-build-deps \
-    && addgroup --gid 1000 --system systemuser \
-    && adduser --uid 1000 --system --ingroup systemuser systemuser \
+    && addgroup --gid "$PROJECT_LARAVEL_RUNTIME_GID" --system systemuser \
+    && adduser --uid "$PROJECT_LARAVEL_RUNTIME_UID" --system --ingroup systemuser systemuser \
     && php -r 'exit(extension_loaded("pdo_sqlite") && extension_loaded("pdo_pgsql") ? 0 : 1);'
 
 WORKDIR /app
