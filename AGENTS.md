@@ -36,7 +36,8 @@ and the linked Agent OS runbook. Use the bound project tool for TASK lifecycle. 
 application checks fresh.
 
 For local HTTPS changes, follow the [supplier boundary](docs/engineering/LOCAL_TOOLING.md#automatic-local-domain-registration).
-Agent OS owns registry interpretation and lifecycle safeguards. Use disposable fixtures to qualify changes; follow [TASK-00042](planning/tasks/00042-TASK.md) for the pending v3 adoption and its prerequisites.
+Agent OS owns registry interpretation and lifecycle safeguards. Use disposable fixtures to qualify changes.
+The [retired v3 TASK](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00042-TASK.md) is historical context, not a current procedure.
 
 Read `CONTEXT.md`, `planning/CONVENTIONS.md`, and `planning/agents/` before changing behavior. Land owns
 [publication closeout](planning/CONVENTIONS.md#publication-closeout): accepted TASK/current-doc closure, exact live

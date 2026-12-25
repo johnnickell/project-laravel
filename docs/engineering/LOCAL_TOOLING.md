@@ -146,7 +146,7 @@ stay separate from the dashboard backend, which answers only `/` and `/horizon` 
 parameter that admits local requests to Horizon; the application host does not. Neither tool publishes a host
 port. The shared supplier owns grants, TLS and routing. For account routes, Laravel checks the primary relay's
 read-only identity against the request Host, immediate peer and live Docker DNS before recognizing HTTPS. The
-loopback HTTP port does not count as HTTPS. The [separate v3 migration](../../planning/tasks/00042-TASK.md) is not
+loopback HTTP port does not count as HTTPS. The [separate v3 migration][legacy-v3] is not
 part of this setup. Existing pre-cutover environments keep their [original tools][legacy]. QA uses only
 authorized fixtures and synthetic mail, and never records captured credentials.
 
@@ -201,8 +201,10 @@ The supplier owns registry state and exact grants. Use its documented `local-dom
 to enroll the selected checkout explicitly. Agent OS uses an existing matching binding, if present, to verify and
 return shared HTTPS on `up`. It does not enroll or change DNS, certificates, the front door or workstation trust.
 Use the selected supplier's procedures for their explicit setup and recovery. A missing URL holds required HTTPS
-QA; do not infer it or assume a loopback response qualifies. [TASK-00042](../../planning/tasks/00042-TASK.md)
-tracks the separate v3 integration; this adoption does not install or promote a registry version.
+QA; do not infer it or assume a loopback response qualifies. The [retired v3 TASK][legacy-v3] is historical;
+this adoption does not install or promote a registry version.
+
+[legacy-v3]: https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00042-TASK.md
 
 [project]: https://github.com/johnnickell/fight-agent-os/blob/422c0f0a9455dfef87f8a4b7172deddb4bfa8edd/docs/engineering/PROJECT_ENVIRONMENTS.md
 [project-tools]: https://github.com/johnnickell/fight-agent-os/blob/422c0f0a9455dfef87f8a4b7172deddb4bfa8edd/docs/engineering/PROJECT_ENVIRONMENTS.md#supply-selected-inputs-to-compose

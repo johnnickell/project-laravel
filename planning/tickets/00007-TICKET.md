@@ -2,7 +2,7 @@
 id: TICKET-00007
 epic: EPIC-00001
 title: Verify the Application Through a Running Compose Stack
-status: ready-for-agent
+status: wontfix
 blocked_by: TICKET-00006
 ---
 
@@ -78,13 +78,11 @@ The current gate remains authoritative until the replacement lands.
 ## TASKs
 
 <!-- planning:children -->
-| ID | Title | Status | Parent | Blocked by |
-| --- | --- | --- | --- | --- |
-| [TASK-00029](../tasks/00029-TASK.md) | Run the local quality gate in the selected Compose stack | ready-for-agent | [TICKET-00007](00007-TICKET.md) | [TASK-00028](../tasks/00028-TASK.md) |
+None.
 <!-- /planning:children -->
 
 ## Progress
 
-The maintainer approved [TASK-00029](../tasks/00029-TASK.md) as the complete implementation plan for this ticket.
-It depends on [TASK-00028](../tasks/00028-TASK.md)'s shared PHP gate and retains qualified local reuse only after
+The maintainer approved [TASK-00029](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00029-TASK.md) as the complete implementation plan for this ticket.
+It depends on [TASK-00028](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00028-TASK.md)'s shared PHP gate and retains qualified local reuse only after
 checking the selected stack and its prerequisites. TICKET-00006 is complete. The current build and CI are unchanged.

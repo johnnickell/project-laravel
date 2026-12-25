@@ -81,9 +81,7 @@ remaining overlapping work, not to the whole parent or to delivered acceptance.
 | --- | --- | --- | --- | --- |
 | [TASK-00018](../tasks/00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | done | [TICKET-00015](00015-TICKET.md) | [TASK-00017](../tasks/00017-TASK.md) |
 | [TASK-00019](../tasks/00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | done | [TICKET-00015](00015-TICKET.md) | [TASK-00018](../tasks/00018-TASK.md), [TASK-00030](../tasks/00030-TASK.md), [TASK-00032](../tasks/00032-TASK.md) |
-| [TASK-00020](../tasks/00020-TASK.md) | Recover a Password and Manage Personal Sessions | needs-info | [TICKET-00015](00015-TICKET.md) | [TASK-00019](../tasks/00019-TASK.md), [TASK-00043](../tasks/00043-TASK.md) |
-| [TASK-00021](../tasks/00021-TASK.md) | Provide Private API Documentation in the Workspace | ready-for-agent | [TICKET-00015](00015-TICKET.md) | [TASK-00020](../tasks/00020-TASK.md) |
-| [TASK-00043](../tasks/00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | needs-info | [TICKET-00015](00015-TICKET.md) | [TASK-00048](../tasks/00048-TASK.md) |
+| [TASK-00043](../tasks/00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | ready-for-agent | [TICKET-00015](00015-TICKET.md) | [TASK-00048](../tasks/00048-TASK.md) |
 <!-- /planning:children -->
 
 ## Progress
@@ -91,6 +89,6 @@ remaining overlapping work, not to the whole parent or to delivered acceptance.
 [TASK-00018](../tasks/00018-TASK.md) covers the independently accepted operator bootstrap, durable invitation
 and recovery, and private HTTPS tools. [TASK-00019](../tasks/00019-TASK.md) covers the independently accepted
 branded activation, sign-in, session restoration and logout slice. This TICKET remains open for atomic bootstrap
-and for [TASK-00020](../tasks/00020-TASK.md), which waits for Artisan parity and the paired Access Control
-password and own-session evidence. [TASK-00021](../tasks/00021-TASK.md) remains a distinct Laravel docs and
+and for [TASK-00020](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00020-TASK.md), which waits for Artisan parity and the paired Access Control
+password and own-session evidence. [TASK-00021](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00021-TASK.md) remains a distinct Laravel docs and
 Swagger UI slice; it still needs the delivered TASK-00020 routes for its initial contract.
