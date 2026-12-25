@@ -5,8 +5,11 @@ if [ "${GITHUB_ACTIONS:-}" != true ]; then
     exec sh scripts/project-command exec build ./bin/.build-full
 fi
 
-# Fresh GitHub-hosted runners own one job-local Compose project, with no ingress or TASK state.
-export FIGHT_AGENT_OS_DEFAULT_USER="$(id -u):$(id -g)"
+# Tooling and application services must write to the same runner-owned checkout as non-root.
+PROJECT_LARAVEL_RUNTIME_UID=$(id -u)
+PROJECT_LARAVEL_RUNTIME_GID=$(id -g)
+export PROJECT_LARAVEL_RUNTIME_UID PROJECT_LARAVEL_RUNTIME_GID
+export FIGHT_AGENT_OS_DEFAULT_USER="$PROJECT_LARAVEL_RUNTIME_UID:$PROJECT_LARAVEL_RUNTIME_GID"
 export PROJECT_LARAVEL_GIT_COMMON="$(git rev-parse --path-format=absolute --git-common-dir)"
 project="laravel-ci-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
 compose() {

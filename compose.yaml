@@ -38,6 +38,9 @@ services:
     build:
       context: .
       dockerfile: etc/docker/fpm/Dockerfile
+      args:
+        PROJECT_LARAVEL_RUNTIME_UID: ${PROJECT_LARAVEL_RUNTIME_UID:-1000}
+        PROJECT_LARAVEL_RUNTIME_GID: ${PROJECT_LARAVEL_RUNTIME_GID:-1000}
     working_dir: /app
     init: true
     environment:
