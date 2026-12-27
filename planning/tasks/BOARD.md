@@ -48,7 +48,9 @@ No TASKs.
 
 ## Waiting
 
-No TASKs.
+| Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| 11 | [TASK-00050](00050-TASK.md) | Use Fight Common to export Laravel account form validation | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00043](00043-TASK.md); TASK-00043 | — |
 
 ## Needs Info
 
