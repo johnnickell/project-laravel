@@ -4,9 +4,11 @@
 
 Wire the atomic operation into Artisan in [TASK-00043](tasks/00043-TASK.md).
 
-Use Common v2.0.0 and AccessControl v0.13.0 together in the [BootstrapSuperAdmin implementation](tasks/00043-TASK.md).
+Use Common v2.1.0 and AccessControl v0.13.0 together in the [BootstrapSuperAdmin implementation](tasks/00043-TASK.md).
 Symfony goes first. Each host tests its native command as it ships. A separate qualification TASK or a
 cross-host evidence report is no longer required. Existing database and authorization boundaries still apply.
+
+After bootstrap, [use the shared validation exporter](tasks/00050-TASK.md) for existing account forms.
 
 Follow the [AccessControl feature sequence](https://github.com/johnnickell/fight-access-control/blob/develop/planning/epics/00022-EPIC.md)
 one operation at a time through v1.0.0. Next come invitations and activation. Create work only for a real gap.
