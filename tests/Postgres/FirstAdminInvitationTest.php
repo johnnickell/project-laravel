@@ -209,6 +209,28 @@ final class FirstAdminInvitationTest extends TestCase
         });
     }
 
+    public function test_unfinished_legacy_reservation_keeps_an_empty_installation_closed(): void
+    {
+        $reserved = UserId::generate()->toString();
+        $this->withInvitationSchema(function (Connection $db) use ($reserved): void {
+            self::assertSame(1, Artisan::call('access:bootstrap:admin', [
+                'email'     => 'first@example.test',
+                '--confirm' => true
+            ]));
+            self::assertSame($reserved, $db->table('access_first_admin')->sole()->user_id);
+            self::assertSame(0, $db->table('access_bootstrap_installation')->count());
+            self::assertSame(0, $db->table('access_users')->count());
+            self::assertSame(0, $db->table('access_activation_grants')->count());
+            Queue::assertNothingPushed();
+        }, static function (Connection $db) use ($reserved): void {
+            $db->table('access_first_admin')->insert([
+                'singleton' => true,
+                'user_id'   => $reserved,
+                'email'     => 'legacy@example.test'
+            ]);
+        });
+    }
+
     public function test_preexisting_invitation_remains_ordinary_and_ineligible_for_bootstrap_recovery(): void
     {
         $at = new DateTimeImmutable();

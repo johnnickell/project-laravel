@@ -20,9 +20,11 @@ audit proof, including the opt-in checkout-private test database. The two servin
 bearer identity and fresh permission admission before protected inputs. [TICKET-00010](planning/tickets/00010-TICKET.md)
 records the Kernel proof. These admin routes do not issue tokens. Persistent HMAC replay prevention remains out of scope.
 
-[TASK-00018](planning/tasks/00018-TASK.md) adds explicit first-admin invitation bootstrap. PostgreSQL commits
-invitation and delivery intent together. A reference-only Redis wakeup starts Horizon delivery; minute cron can
-recover the same generation. [Private HTTPS tools](docs/engineering/LOCAL_TOOLING.md#private-browser-tools)
+[TASK-00043](planning/tasks/00043-TASK.md) adds [atomic Super Admin bootstrap](docs/engineering/FIRST_ADMIN_INVITATION.md)
+through native Artisan. PostgreSQL commits the pending User, both Role memberships, the marked invitation and
+permanent installation evidence together. A reference-only Redis wakeup starts Horizon delivery after commit.
+The operator recovers the original User and exact invitation generation. Minute cron discovers due work and expiry.
+[Private HTTPS tools](docs/engineering/LOCAL_TOOLING.md#private-browser-tools)
 use checkout-specific grants for Mailpit and Horizon on main and worktrees. Agent OS activates and verifies granted
 routes; Laravel keeps the tool backends private and Horizon off the application host. [TASK-00019](planning/tasks/00019-TASK.md) adds explicit browser
 redemption, login, cookie-backed restoration, live principal admission and logout through the
