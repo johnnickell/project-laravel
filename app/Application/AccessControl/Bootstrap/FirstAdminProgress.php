@@ -34,6 +34,8 @@ final readonly class FirstAdminProgress
 {
     public const string ROLE_ID = '16aef4ef-f7d7-4a5b-8b7f-b9194c619e3e';
 
+    private const string MEMBER_ROLE_ID = '01a132ed-a1d6-4d5a-ba84-55c8cafc8f43';
+
     public function __construct(private QueryBus $queryBus, private UserRepository $users)
     {
     }
@@ -48,7 +50,10 @@ final readonly class FirstAdminProgress
                 new ManagedPermissionDefinition($read, PermissionName::fromString(AdminSessionAdmission::READ), PermissionTier::SUPER_ADMIN_ONLY),
                 new ManagedPermissionDefinition($revoke, PermissionName::fromString(AdminSessionAdmission::REVOKE), PermissionTier::SUPER_ADMIN_ONLY)
             ],
-            [new ManagedRoleDefinition($role, RoleName::fromString(Role::SUPER_ADMIN_NAME), [$read, $revoke])],
+            [
+                new ManagedRoleDefinition(RoleId::fromString(self::MEMBER_ROLE_ID), RoleName::fromString('ROLE_USER'), []),
+                new ManagedRoleDefinition($role, RoleName::fromString(Role::SUPER_ADMIN_NAME), [$read, $revoke])
+            ],
             [$read, $revoke]
         );
     }

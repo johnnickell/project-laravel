@@ -4,20 +4,22 @@ declare(strict_types=1);
 
 namespace Tests\Postgres;
 
+use App\Adapter\Persistence\Postgres\StoredActivationGrant;
 use Closure;
 use DateInterval;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryProvider;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationCredential;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUserInvitation;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\ExpireInvitationDelivery;
 use Fight\AccessControl\Domain\AccessControl\Agent\AgentCredentialId;
 use Fight\AccessControl\Domain\AccessControl\Agent\AgentId;
 use Fight\AccessControl\Domain\AccessControl\Agent\AgentRepository;
-use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryClaimToken;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryFailure;
@@ -36,12 +38,14 @@ use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionRepository;
 use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
+use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Application\Error\Exception\RuleViolation;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
+use Fight\Common\Domain\Value\Internet\EmailAddress;
 use Illuminate\Contracts\Mail\Factory;
 use Illuminate\Contracts\Mail\Mailer;
 use Illuminate\Database\Connection;
@@ -50,7 +54,6 @@ use Illuminate\Mail\Message;
 use Illuminate\Mail\SentMessage;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Queue;
-use RuntimeException;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\SentMessage as TransportMessage;
 use Symfony\Component\Mime\Address;
@@ -60,20 +63,6 @@ use Tests\TestCase;
 
 final class FirstAdminInvitationTest extends TestCase
 {
-    public function test_second_operator_cannot_admit_bootstrap_while_the_postgres_lock_is_held(): void
-    {
-        $holder = DisposablePostgres::connect($this->app, 'holder');
-        $contender = DisposablePostgres::connect($this->app, 'contender');
-        $this->app->instance(Connection::class, $contender);
-        $holder->selectOne('select pg_advisory_lock(61835, 178)');
-        try {
-            self::assertSame(1, Artisan::call('access:bootstrap-first-admin', ['email' => 'contender@example.test', '--confirm-bootstrap' => true]));
-            self::assertStringContainsString('Another first-admin bootstrap is in progress.', Artisan::output());
-        } finally {
-            $holder->selectOne('select pg_advisory_unlock(61835, 178)');
-        }
-    }
-
     public function test_empty_agent_authority_has_no_permission_assignment(): void
     {
         $this->withInvitationSchema(function (): void {
@@ -123,33 +112,135 @@ final class FirstAdminInvitationTest extends TestCase
         });
     }
 
-    public function test_rollback_suppresses_issuance_and_explicit_resume_keeps_the_reserved_identity(): void
+    public function test_confirmation_precedes_setup_and_permanent_evidence_outlives_the_account(): void
     {
         $this->withInvitationSchema(function (Connection $db): void {
-            $arguments = ['email' => 'first@example.test', '--confirm-bootstrap' => true];
-            $audit = $this->app->make(AuditEvidenceRepository::class);
-            $fault = self::createStub(AuditEvidenceRepository::class);
-            $fault->method('add')->willReturnCallback(static function ($evidence) use ($audit): void {
-                if (($evidence->toArray()['action'] ?? null) === 'user.invited') {
-                    throw new RuntimeException('Forced rollback before issuing commit.');
-                }
-                $audit->add($evidence);
-            });
-            $this->app->instance(AuditEvidenceRepository::class, $fault);
-
-            self::assertSame(1, Artisan::call('access:bootstrap-first-admin', $arguments));
-            self::assertSame(0, $db->table('access_activation_grants')->count());
+            $arguments = ['email' => 'first@example.test'];
+            self::assertSame(2, Artisan::call('access:bootstrap:admin', $arguments));
             self::assertSame(0, $db->table('access_users')->count());
+            self::assertSame(0, $db->table('access_activation_grants')->count());
             Queue::assertNothingPushed();
-            $reservation = $db->table('access_first_admin')->first(['user_id']);
-            self::assertNotNull($reservation);
-            self::assertSame(1, Artisan::call('access:bootstrap-first-admin', ['email' => 'other@example.test', '--confirm-bootstrap' => true]));
 
-            $this->app->instance(AuditEvidenceRepository::class, $audit);
-            self::assertSame(0, Artisan::call('access:bootstrap-first-admin', $arguments + ['--resume' => $reservation->user_id]));
-            self::assertSame($reservation->user_id, $db->table('access_activation_grants')->sole()->user_id);
-            self::assertSame($reservation->user_id, $db->table('access_user_roles')->sole()->user_id);
+            [$grants, $grant] = $this->bootstrapGrant($db);
+            $userId = $grant->getUserId()->toString();
+            $evidence = $db->table('access_bootstrap_installation')->sole();
+            self::assertSame($userId, $evidence->user_id);
+            self::assertSame($grant->getDelivery()->getId()->toString(), $evidence->activation_delivery_id);
+            self::assertSame($this->app['config']->get('fight.bootstrap.system_id'), $evidence->system_id);
+            self::assertTrue($grant->isBootstrap());
+            self::assertSame(['ROLE_SUPER_ADMIN', 'ROLE_USER'], $db->table('access_user_roles')
+                ->join('access_roles', 'access_user_roles.role_id', '=', 'access_roles.id')->orderBy('name')->pluck('name')->all());
             Queue::assertCount(1);
+
+            $db->table('access_activation_grants')->delete();
+            $db->table('access_user_roles')->delete();
+            $db->table('access_users')->delete();
+            self::assertSame(1, Artisan::call('access:bootstrap:admin', $arguments + ['--confirm' => true]));
+            self::assertStringContainsString('Bootstrap refused', Artisan::output());
+            self::assertSame($userId, $db->table('access_bootstrap_installation')->sole()->user_id);
+            self::assertNull($grants->getLatestByUserId($grant->getUserId()));
+            Queue::assertCount(1);
+        });
+    }
+
+    public function test_bootstrap_recovery_uses_the_current_generation_and_retires_the_old_one(): void
+    {
+        $this->withInvitationSchema(function (Connection $db): void {
+            [$grants, $initial] = $this->bootstrapGrant($db);
+            $id = $initial->getUserId();
+            $delivery = $initial->getDelivery()->getId();
+            $actor = SystemId::generate();
+            $this->setDeliveryClock($initial->getDelivery()->getNextAttemptAt());
+            $provider = self::createStub(CredentialDeliveryProvider::class);
+            $provider->method('deliver')->willReturn(CredentialDeliveryOutcome::PERMANENT_FAILURE);
+            $this->app->instance(CredentialDeliveryProvider::class, $provider);
+            $this->app->make(CommandBus::class)->execute(new DeliverUserInvitation($actor, $id, $delivery));
+
+            $user = ['user' => $id->toString()];
+            self::assertSame(0, Artisan::call('access:bootstrap:invitation', $user));
+            $output = Artisan::output();
+            self::assertStringContainsString($delivery->toString(), $output);
+            self::assertStringContainsString('permanent_failure', $output);
+            self::assertSame(0, Artisan::call('access:bootstrap:invitation', $user + [
+                'operation'  => 'resend',
+                '--confirm'  => true,
+                '--delivery' => $delivery->toString()
+            ]));
+
+            $successor = $grants->getLatestByUserId($id);
+            self::assertNotNull($successor);
+            self::assertTrue($successor->isBootstrap());
+            self::assertNotEquals($delivery, $successor->getDelivery()->getId());
+            self::assertNotNull($grants->getByDeliveryId($delivery)?->getRevokedAt());
+            self::assertSame($delivery->toString(), $db->table('access_bootstrap_installation')->sole()->activation_delivery_id);
+            self::assertSame(1, Artisan::call('access:bootstrap:invitation', $user + [
+                'operation'  => 'resend',
+                '--confirm'  => true,
+                '--delivery' => $delivery->toString()
+            ]));
+            self::assertStringContainsString('Recovery refused', Artisan::output());
+            self::assertSame(2, $db->table('access_activation_grants')->count());
+        });
+    }
+
+    public function test_resend_cannot_cross_the_postgres_live_expiry_fence(): void
+    {
+        $this->withInvitationSchema(function (Connection $db): void {
+            $this->setDeliveryClock(new DateTimeImmutable('-8 days'));
+            [$grants, $initial] = $this->bootstrapGrant($db);
+            $id = $initial->getUserId();
+            $delivery = $initial->getDelivery()->getId();
+            $provider = self::createStub(CredentialDeliveryProvider::class);
+            $provider->method('deliver')->willReturn(CredentialDeliveryOutcome::PERMANENT_FAILURE);
+            $this->app->instance(CredentialDeliveryProvider::class, $provider);
+            $this->app->make(CommandBus::class)->execute(new DeliverUserInvitation(SystemId::generate(), $id, $delivery));
+            $failed = $grants->getLatestByUserId($id);
+            self::assertNotNull($failed);
+            self::assertTrue($failed->canResendAt($initial->getDelivery()->getNextAttemptAt()));
+
+            self::assertSame(1, Artisan::call('access:bootstrap:invitation', [
+                'user'       => $id->toString(),
+                'operation'  => 'resend',
+                '--confirm'  => true,
+                '--delivery' => $delivery->toString()
+            ]));
+            self::assertEquals($failed, $grants->getLatestByUserId($id));
+            self::assertSame(1, $db->table('access_activation_grants')->count());
+        });
+    }
+
+    public function test_preexisting_invitation_remains_ordinary_and_ineligible_for_bootstrap_recovery(): void
+    {
+        $at = new DateTimeImmutable();
+        $id = UserId::generate();
+        $email = EmailAddress::fromString('ordinary@example.test');
+        $legacy = ActivationGrant::issue(
+            ActivationOrigin::PRIVATE_INVITATION,
+            $id,
+            ActivationCredential::fromString('only-test-material'),
+            $at,
+            $at->modify('+7 days'),
+            $email,
+            'synthetic-ciphertext'
+        );
+        $this->withInvitationSchema(function (Connection $db) use ($id, $legacy): void {
+            $grants = $this->app->make(ActivationGrantRepository::class);
+            $current = $grants->getLatestByUserId($id);
+            self::assertNotNull($current);
+            self::assertFalse($current->isBootstrap());
+            self::assertSame($legacy->getDelivery()->getId()->toString(), $current->getDelivery()->getId()->toString());
+            self::assertSame(1, Artisan::call('access:bootstrap:invitation', ['user' => $id->toString()]));
+            self::assertSame(1, Artisan::call('access:bootstrap:admin', ['email' => 'first@example.test', '--confirm' => true]));
+            self::assertSame(1, $db->table('access_users')->count());
+            self::assertSame(1, $db->table('access_activation_grants')->count());
+            Queue::assertNothingPushed();
+        }, function (Connection $db) use ($at, $id, $email, $legacy): void {
+            $db->transaction(function () use ($db, $at, $id, $email, $legacy): void {
+                $this->app->make(UserRepository::class)->add(User::invite($id, $email, $at));
+                $row = StoredActivationGrant::fields($legacy);
+                unset($row['bootstrap']);
+                $db->table('access_activation_grants')->insert($row);
+            });
         });
     }
 
@@ -223,7 +314,7 @@ final class FirstAdminInvitationTest extends TestCase
         $this->withInvitationSchema(function (Connection $db): void {
             [$grants, $initial] = $this->bootstrapGrant($db);
             $id = $initial->getDelivery()->getId();
-            $invitedUser = $db->table('access_first_admin')->sole(['user_id'])->user_id;
+            $invitedUser = $db->table('access_bootstrap_installation')->sole(['user_id'])->user_id;
             $this->setDeliveryClock($initial->getDelivery()->getNextAttemptAt());
             $this->app['config']->set('app.url', 'https://app.example.test');
             $this->app['config']->set('mail.default', 'private');
@@ -322,9 +413,9 @@ final class FirstAdminInvitationTest extends TestCase
     /** @return array{ActivationGrantRepository, ActivationGrant} */
     private function bootstrapGrant(Connection $db): array
     {
-        self::assertSame(0, Artisan::call('access:bootstrap-first-admin', ['email' => 'first@example.test', '--confirm-bootstrap' => true]));
+        self::assertSame(0, Artisan::call('access:bootstrap:admin', ['email' => 'first@example.test', '--confirm' => true]));
         $grants = $this->app->make(ActivationGrantRepository::class);
-        $initial = $grants->getLatestByUserId(UserId::fromString($db->table('access_first_admin')->sole()->user_id));
+        $initial = $grants->getLatestByUserId(UserId::fromString($db->table('access_bootstrap_installation')->sole()->user_id));
         self::assertNotNull($initial);
 
         return [$grants, $initial];
@@ -337,7 +428,7 @@ final class FirstAdminInvitationTest extends TestCase
         $this->app->instance(Clock::class, $clock);
     }
 
-    private function withInvitationSchema(Closure $test): void
+    private function withInvitationSchema(Closure $test, ?Closure $beforeBootstrapMigration = null): void
     {
         $db = DisposablePostgres::connect($this->app);
         $this->app->instance(Connection::class, $db);
@@ -350,12 +441,17 @@ final class FirstAdminInvitationTest extends TestCase
         foreach ($migrations as $migration) {
             $migration->up($db);
         }
+        $beforeBootstrapMigration?->__invoke($db);
+        $bootstrap = require database_path('migrations/2026_09_01_000005_create_atomic_bootstrap_evidence.php');
+        $bootstrap->up($db);
+        $this->app['config']->set('fight.bootstrap.system_id', SystemId::generate()->toString());
         // Avoid empty APP_KEY in arbitrary developer configuration without exposing any credential.
         $this->app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('K', 32)));
         Queue::fake();
         try {
             $test($db);
         } finally {
+            $db->getSchemaBuilder()->drop('access_bootstrap_installation');
             foreach (array_reverse($migrations) as $migration) {
                 $migration->down($db);
             }

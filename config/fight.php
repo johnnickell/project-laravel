@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 return [
-    'security' => [
+    'bootstrap' => ['system_id' => env('FIGHT_BOOTSTRAP_SYSTEM_ID')],
+    'security'  => [
         'hmac'   => [
             'public'         => env('FIGHT_HMAC_PUBLIC'),
             'private'        => env('FIGHT_HMAC_PRIVATE'),

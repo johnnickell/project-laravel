@@ -35,7 +35,7 @@ final readonly class AdminSessionAdmission
     public const string READ = 'READ_SESSIONS';
     public const string REVOKE = 'DELETE_SESSIONS';
 
-    private AuthoritativePrincipalResolver $principals; // @phpstan-ignore property.internalClass (Documented v0.11.1 User composition.)
+    private AuthoritativePrincipalResolver $principals;
 
     public function __construct(
         private AuthenticationContextProvider $authentication,
@@ -45,7 +45,7 @@ final readonly class AdminSessionAdmission
         private PermissionRepository $permissions,
         Clock $clock
     ) {
-        $this->principals = new AuthoritativePrincipalResolver($users, $sessions, $roles, $permissions, $clock); // @phpstan-ignore method.internalClass, new.internalClass (Documented v0.11.1 User composition.)
+        $this->principals = new AuthoritativePrincipalResolver($users, $sessions, $roles, $permissions, $clock);
     }
 
     public static function declarationFor(string $operation): ?PermissionDeclaration
@@ -90,7 +90,7 @@ final readonly class AdminSessionAdmission
     public function admitTarget(string $operation, UserId $target, SecurityContext $context): array
     {
         $principal = $context->getAuthenticatedAuthority();
-        $required = self::declarationFor($operation)?->requirements[0] ?? null;
+        $required = self::declarationFor($operation)?->getRequirements()[0] ?? null;
         if (! $principal instanceof AuthenticatedUserPrincipal || $required === null || ! $context->hasPermission($required)) {
             throw new LogicException('A matching admitted User operation is required.');
         }

@@ -33,7 +33,8 @@ final class StoredActivationGrant extends ActivationGrant
             StoredActivationDelivery::hydrate(ActivationDeliveryId::fromString($row->delivery_id), $user, $expires, $data['delivery']),
             self::date($data['consumed']),
             self::date($data['revoked']),
-            (int) $row->revision
+            (int) $row->revision,
+            $row->bootstrap
         );
     }
 
@@ -50,6 +51,7 @@ final class StoredActivationGrant extends ActivationGrant
             'revision'        => $grant->getRevision(),
             'expires_at'      => self::timestamp($grant->getExpiresAt()),
             'next_attempt_at' => self::timestamp($work->getNextAttemptAt()),
+            'bootstrap'       => $grant->isBootstrap(),
             'recoverable'     => $grant->isIssued() && $work->isExpirableAt($grant->getExpiresAt()),
             'state'           => json_encode([
                 'origin'   => $grant->getOrigin()->value,

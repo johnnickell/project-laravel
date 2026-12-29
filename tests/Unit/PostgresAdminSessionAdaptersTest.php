@@ -199,6 +199,61 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         $repo->add($user);
     }
 
+    #[DataProvider('bootstrapRoleOutcomes')]
+    public function test_pending_bootstrap_user_keeps_the_exact_current_role_assignments(string $outcome): void
+    {
+        $at = new DateTimeImmutable(self::INSTANT);
+        $user = User::invite(UserId::generate(), EmailAddress::fromString('bootstrap@example.test'), $at);
+        $role = Role::defineManaged(RoleId::generate(), RoleName::fromString('ROLE_USER'), [], $at);
+        if ($outcome !== 'mismatched') {
+            $user->assignRole($role->getId(), $at);
+        }
+        [$incarnation, $revision] = explode(':', $role->getRevision()->toString());
+        $roleRow = (object) [
+            'id'             => $role->getId()->toString(),
+            'name'           => 'ROLE_USER',
+            'managed'        => true,
+            'incarnation'    => $incarnation,
+            'revision'       => (int) $revision,
+            'permission_ids' => '[]',
+            'created_at'     => self::INSTANT,
+            'updated_at'     => self::INSTANT
+        ];
+        $db = $this->getMockBuilder(PostgresConnection::class)->setConstructorArgs([null])
+            ->onlyMethods(['select', 'affectingStatement', 'insert', 'transactionLevel'])->getMock();
+        $db->method('transactionLevel')->willReturn(1);
+        $db->expects(self::exactly(match ($outcome) {
+            'mismatched' => 0, 'stale' => 1, default => 2
+        }))
+            ->method('select')->willReturnCallback(static function (string $sql) use ($outcome, $roleRow): array {
+                if (str_contains($sql, '"access_roles"')) {
+                    self::assertStringContainsString('for update', $sql);
+
+                    return $outcome === 'stale' ? [] : [$roleRow];
+                }
+                self::assertStringContainsString('pending_email', $sql);
+
+                return [(object) ['exists' => $outcome === 'reserved']];
+            });
+        $db->expects($outcome === 'persisted' ? self::once() : self::never())->method('affectingStatement')->with(self::stringContains('"access_users"'))->willReturn(1);
+        $db->expects($outcome === 'persisted' ? self::once() : self::never())->method('insert')->with(
+            self::stringContains('"access_user_roles"'),
+            [$role->getId()->toString(), $user->getId()->toString()]
+        )->willReturn(true);
+        if ($outcome === 'reserved') {
+            $this->expectException(DuplicateEmailException::class);
+        }
+
+        self::assertSame($outcome === 'persisted', new EloquentUserRepository($db)->addWithRoleAssignments($user, [$role]));
+    }
+
+    public static function bootstrapRoleOutcomes(): iterable
+    {
+        foreach (['mismatched', 'stale', 'reserved', 'persisted'] as $outcome) {
+            yield $outcome => [$outcome];
+        }
+    }
+
     public function test_assignment_fences_the_current_user_snapshot_and_every_role_reference(): void
     {
         $id = UserId::generate();
@@ -561,8 +616,7 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
                 'replacePendingInvitationEmail'  => [$user, $user],
                 'replacePendingRegistration'     => [$user, $user],
                 'replaceLifecycleState'          => [$user, $user],
-                'getAll'                         => [$page],
-                'addWithRoleAssignments'         => [$user, [$role]]
+                'getAll'                         => [$page]
             ],
             EloquentRoleRepository::class           => [
                 'getAll'                        => [$page],

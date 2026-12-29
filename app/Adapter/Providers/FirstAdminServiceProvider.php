@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Adapter\Providers;
 
-use App\Adapter\Console\BootstrapFirstAdminCommand;
+use App\Adapter\Console\BootstrapInvitationCommand;
+use App\Adapter\Console\BootstrapSuperAdminCommand;
 use App\Adapter\Console\RecoverInvitationsCommand;
 use App\Adapter\Mail\InvitationSecrets;
 use App\Adapter\Mail\LaravelInvitationMail;
@@ -14,15 +15,19 @@ use App\Adapter\Persistence\Repository\EloquentPermissionRepository;
 use App\Adapter\Persistence\Repository\EloquentRoleRepository;
 use App\Adapter\Persistence\Repository\EloquentUserRepository;
 use App\Adapter\Persistence\Repository\PostgresAuditEvidenceRepository;
+use App\Adapter\Persistence\Repository\PostgresBootstrapEvidenceRepository;
 use App\Adapter\Queue\PrivateInvitationDelivery;
+use App\Application\AccessControl\Bootstrap\FirstAdminProgress;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\DeliverUserInvitationHandler;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\ExpireInvitationDeliveryHandler;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\ResendInvitationDeliveryHandler;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\RetryInvitationDeliveryHandler;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\EventSubscriber\InvitationDeliverySubscriber;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\QueryHandler\FindInvitationDeliveryStatusHandler;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\ActivationCredentialGenerator;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\InvitationDeliveryCipher;
+use Fight\AccessControl\Application\AccessControl\Bootstrap\CommandHandler\BootstrapSuperAdminHandler;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryProvider;
-use Fight\AccessControl\Application\AccessControl\ManagedPolicy\CommandHandler\ReconcileManagedPolicyHandler;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\QueryHandler\PreviewManagedPolicyHandler;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\CommandHandler\RevokeSessionHandler;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\QueryHandler\ListActiveSessionsHandler;
@@ -32,7 +37,10 @@ use Fight\AccessControl\Application\AccessControl\User\QueryHandler\GetUserByIdH
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\Agent\AgentRepository;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
+use Fight\AccessControl\Domain\AccessControl\Bootstrap\BootstrapEvidenceRepository;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Adapter\Messaging\Command\Sync\Routing\ServiceAwareCommandRouter;
@@ -71,6 +79,9 @@ final class FirstAdminServiceProvider extends ServiceProvider
         $this->app->bind(AgentRepository::class, EloquentAgentRepository::class);
         $this->app->bind(ActivationGrantRepository::class, EloquentActivationGrantRepository::class);
         $this->app->bind(AuditEvidenceRepository::class, PostgresAuditEvidenceRepository::class);
+        $this->app->bind(BootstrapEvidenceRepository::class, PostgresBootstrapEvidenceRepository::class);
+        $this->app->when(BootstrapSuperAdminHandler::class)->needs(ManagedPolicy::class)
+            ->give(static fn (): ManagedPolicy => FirstAdminProgress::policy(RoleId::fromString(FirstAdminProgress::ROLE_ID)));
         $this->app->bind(ActivationCredentialGenerator::class, InvitationSecrets::class);
         $this->app->bind(InvitationDeliveryCipher::class, InvitationSecrets::class);
         $this->app->bind(CredentialDeliveryProvider::class, LaravelInvitationMail::class);
@@ -78,7 +89,6 @@ final class FirstAdminServiceProvider extends ServiceProvider
         $this->app->singleton(SynchronousCommandBus::class, static function (Application $app): RoutingCommandBus {
             $router = new ServiceAwareCommandRouter($app);
             $handlers = [
-                ReconcileManagedPolicyHandler::class,
                 InvitePendingUserHandler::class,
                 AssignRoleToUserHandler::class,
                 RevokeSessionHandler::class
@@ -96,6 +106,18 @@ final class FirstAdminServiceProvider extends ServiceProvider
             return new RoutingCommandBus($router);
         });
         $this->app->alias(SynchronousCommandBus::class, CommandBus::class);
+
+        // Keep bootstrap operations out of the general bus used by Laravel's queue worker.
+        $this->app->when([BootstrapSuperAdminCommand::class, BootstrapInvitationCommand::class])
+            ->needs(SynchronousCommandBus::class)->give(static function (Application $app): RoutingCommandBus {
+                $router = new ServiceAwareCommandRouter($app);
+                foreach ([BootstrapSuperAdminHandler::class, RetryInvitationDeliveryHandler::class, ResendInvitationDeliveryHandler::class] as $handler) {
+                    $app->bind($handler);
+                    $router->registerHandler($handler::commandRegistration(), $handler);
+                }
+
+                return new RoutingCommandBus($router);
+            });
         $this->app->singleton(QueryBus::class, static function (Application $app): RoutingQueryBus {
             $router = new ServiceAwareQueryRouter($app);
             foreach ([PreviewManagedPolicyHandler::class, FindInvitationDeliveryStatusHandler::class, ListActiveSessionsHandler::class, GetUserByIdHandler::class] as $handler) {
@@ -111,6 +133,6 @@ final class FirstAdminServiceProvider extends ServiceProvider
 
             return $events;
         });
-        $this->commands([BootstrapFirstAdminCommand::class, RecoverInvitationsCommand::class]);
+        $this->commands([BootstrapSuperAdminCommand::class, BootstrapInvitationCommand::class, RecoverInvitationsCommand::class]);
     }
 }
