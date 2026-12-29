@@ -2,13 +2,9 @@
 
 ## Current release priority
 
-Wire the atomic operation into Artisan in [TASK-00043](tasks/00043-TASK.md).
-
-Use Common v2.1.0 and AccessControl v0.13.0 together in the [BootstrapSuperAdmin implementation](tasks/00043-TASK.md).
-Symfony goes first. Each host tests its native command as it ships. A separate qualification TASK or a
-cross-host evidence report is no longer required. Existing database and authorization boundaries still apply.
-
-After bootstrap, [use the shared validation exporter](tasks/00050-TASK.md) for existing account forms.
+[Use the shared validation exporter](tasks/00050-TASK.md) for existing account forms. The accepted
+[Artisan bootstrap cutover](tasks/00043-TASK.md) adopts Common v2.1.0 and AccessControl v0.13.0 together.
+Each host verifies its native command and retains its database and authorization boundaries.
 
 Follow the [AccessControl feature sequence](https://github.com/johnnickell/fight-access-control/blob/develop/planning/epics/00022-EPIC.md)
 one operation at a time through v1.0.0. Next come invitations and activation. Create work only for a real gap.
@@ -24,7 +20,7 @@ Use the [current release priority](#current-release-priority).
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
-| Ready Frontier | [TASK-00043](tasks/00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | ready-for-agent | — |
+| Ready Frontier | [TASK-00050](tasks/00050-TASK.md) | Use Fight Common for Laravel account input and form validation | ready-for-agent | — |
 <!-- /planning:execution -->
 
 ## EPIC status

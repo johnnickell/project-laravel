@@ -69,10 +69,8 @@ Follows [TICKET-00010](00010-TICKET.md) and reuses its policy, PostgreSQL, and H
 and [WF-008](../wayfinder/tickets/WF-008-portable-react-spa.md). Recheck provisional Composer versions and actual
 Laravel middleware compatibility before execution. Symfony's earlier pack is behavior evidence, not target acceptance.
 
-Keep this requirement accepted so [TASK-00043](../tasks/00043-TASK.md) can be the first product cutover once
-its tooling, Symfony evidence and exact package pin requirements are met. The accepted workspace and staged
-operator procedure remain in use until independently verified Artisan parity. The pause applies to the
-remaining overlapping work, not to the whole parent or to delivered acceptance.
+[TASK-00043](../tasks/00043-TASK.md) switched the operator procedure after independent Artisan parity.
+[TASK-00050](../tasks/00050-TASK.md) carries the shared validation adoption for the existing account forms.
 
 ## TASKs
 
@@ -81,7 +79,7 @@ remaining overlapping work, not to the whole parent or to delivered acceptance.
 | --- | --- | --- | --- | --- |
 | [TASK-00018](../tasks/00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | done | [TICKET-00015](00015-TICKET.md) | [TASK-00017](../tasks/00017-TASK.md) |
 | [TASK-00019](../tasks/00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | done | [TICKET-00015](00015-TICKET.md) | [TASK-00018](../tasks/00018-TASK.md), [TASK-00030](../tasks/00030-TASK.md), [TASK-00032](../tasks/00032-TASK.md) |
-| [TASK-00043](../tasks/00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | ready-for-agent | [TICKET-00015](00015-TICKET.md) | [TASK-00048](../tasks/00048-TASK.md) |
+| [TASK-00043](../tasks/00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | done | [TICKET-00015](00015-TICKET.md) | [TASK-00048](../tasks/00048-TASK.md) |
 | [TASK-00050](../tasks/00050-TASK.md) | Use Fight Common for Laravel account input and form validation | ready-for-agent | [TICKET-00015](00015-TICKET.md) | [TASK-00043](../tasks/00043-TASK.md) |
 <!-- /planning:children -->
 
@@ -89,7 +87,7 @@ remaining overlapping work, not to the whole parent or to delivered acceptance.
 
 [TASK-00018](../tasks/00018-TASK.md) covers the independently accepted operator bootstrap, durable invitation
 and recovery, and private HTTPS tools. [TASK-00019](../tasks/00019-TASK.md) covers the independently accepted
-branded activation, sign-in, session restoration and logout slice. This TICKET remains open for atomic bootstrap
-and for [TASK-00020](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00020-TASK.md), which waits for Artisan parity and the paired Access Control
-password and own-session evidence. [TASK-00021](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00021-TASK.md) remains a distinct Laravel docs and
+branded activation, sign-in, session restoration and logout slice. [TASK-00043](../tasks/00043-TASK.md) covers
+the accepted atomic bootstrap. This TICKET remains open for the validation adoption and remaining account journeys. [TASK-00020](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00020-TASK.md)
+still needs the paired AccessControl password and own-session evidence. [TASK-00021](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00021-TASK.md) remains a distinct Laravel docs and
 Swagger UI slice; it still needs the delivered TASK-00020 routes for its initial contract.

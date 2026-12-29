@@ -94,6 +94,14 @@ external provider acceptance or real inbox arrival.
 
 ## Invitation flow
 
+Existing implementation at
+[`c8b1afa00a823601ce1c85dfe093ce358f199a81`](https://github.com/johnnickell/project-laravel/tree/c8b1afa00a823601ce1c85dfe093ce358f199a81).
+The view shows successful setup, worker delivery, exact-generation recovery and the minute scan. Ordinary
+invitations, error branches, redemption and downstream mail acceptance are outside its scope.
+
+Solid arrows show calls or effects, and dashed arrows show returns or asynchronous signals. “Indirect” marks
+a hop through a registered bus, scheduler or adapter. Messages read from top to bottom.
+
 ```mermaid
 sequenceDiagram
     participant CLI as Trusted Artisan shell
@@ -103,32 +111,32 @@ sequenceDiagram
     participant HW as Horizon worker
     participant SMTP as Configured SMTP
     participant Cron as Minute cron
-    CLI->>Bus: Confirm local setup and supply User ID
-    Bus->>PG: Guard eligibility and commit User, memberships, grant and permanent evidence
+    CLI->>Bus: Indirect command bus dispatch with the confirmed User ID
+    Bus->>PG: Indirect through repositories, guard eligibility and commit User, roles, grant and evidence
     PG-->>Bus: Commit succeeds
     Bus-->>CLI: Return confirmed setup
-    CLI-->>Redis: Wake delivery for the exact User and delivery ID
+    CLI-->>Redis: Indirect queue adapter wakeup for the exact User and delivery ID
     Redis-->>HW: Run reference job
-    HW->>Bus: Dispatch exact delivery
-    Bus->>PG: Commit guarded claim
-    Bus->>SMTP: Send outside transaction
-    Bus->>PG: Record outcome
-    CLI->>Bus: Inspect original User and current invitation
+    HW->>Bus: Indirect command bus dispatch for exact delivery
+    Bus->>PG: Indirect repository write, commit guarded claim
+    Bus->>SMTP: Indirect Laravel mail adapter send outside transaction
+    Bus->>PG: Indirect repository write, record outcome
+    CLI->>Bus: Indirect query bus reads of original User and current invitation
     opt Explicit retry or resend of the exact current delivery
-        CLI->>Bus: Dispatch confirmed recovery
-        Bus->>PG: Commit guarded recovery
-        Bus-->>Redis: Wake the resulting delivery after commit
+        CLI->>Bus: Indirect command bus dispatch for confirmed recovery
+        Bus->>PG: Indirect repository write, commit guarded recovery
+        Bus-->>Redis: Indirect event subscriber and queue adapter wakeup after commit
     end
-    Cron->>PG: Scan bounded due work and expired grants
-    Cron-->>Redis: Signal delivery or expiry by reference
+    Cron->>PG: Indirect scheduler and repository scan of due work and expired grants
+    Cron-->>Redis: Indirect bounded recovery queue signals for delivery or expiry
 ```
 
-[Artisan bootstrap](../../app/Adapter/Console/BootstrapSuperAdminCommand.php) calls the package operation
-synchronously. Its [PostgreSQL adapter](../../app/Adapter/Persistence/Repository/PostgresBootstrapEvidenceRepository.php)
-guards admission and records permanent evidence. [Operator recovery](../../app/Adapter/Console/BootstrapInvitationCommand.php)
+[Artisan bootstrap](https://github.com/johnnickell/project-laravel/blob/c8b1afa00a823601ce1c85dfe093ce358f199a81/app/Adapter/Console/BootstrapSuperAdminCommand.php) calls the package operation
+synchronously. Its [PostgreSQL adapter](https://github.com/johnnickell/project-laravel/blob/c8b1afa00a823601ce1c85dfe093ce358f199a81/app/Adapter/Persistence/Repository/PostgresBootstrapEvidenceRepository.php)
+guards admission and records permanent evidence. [Operator recovery](https://github.com/johnnickell/project-laravel/blob/c8b1afa00a823601ce1c85dfe093ce358f199a81/app/Adapter/Console/BootstrapInvitationCommand.php)
 inspects the same User and targets only the selected generation.
 
-[Laravel composition](../../app/Adapter/Providers/FirstAdminServiceProvider.php) binds package delivery to
-[PostgreSQL storage](../../app/Adapter/Persistence/Repository/EloquentActivationGrantRepository.php) and
-[SMTP](../../app/Adapter/Mail/LaravelInvitationMail.php). The [minute schedule](../../routes/console.php)
-runs [bounded recovery](../../app/Adapter/Console/RecoverInvitationsCommand.php) for due and expired work.
+[Laravel composition](https://github.com/johnnickell/project-laravel/blob/c8b1afa00a823601ce1c85dfe093ce358f199a81/app/Adapter/Providers/FirstAdminServiceProvider.php) binds package delivery to
+[PostgreSQL storage](https://github.com/johnnickell/project-laravel/blob/c8b1afa00a823601ce1c85dfe093ce358f199a81/app/Adapter/Persistence/Repository/EloquentActivationGrantRepository.php) and
+[SMTP](https://github.com/johnnickell/project-laravel/blob/c8b1afa00a823601ce1c85dfe093ce358f199a81/app/Adapter/Mail/LaravelInvitationMail.php). The [minute schedule](https://github.com/johnnickell/project-laravel/blob/c8b1afa00a823601ce1c85dfe093ce358f199a81/routes/console.php)
+runs [bounded recovery](https://github.com/johnnickell/project-laravel/blob/c8b1afa00a823601ce1c85dfe093ce358f199a81/app/Adapter/Console/RecoverInvitationsCommand.php) for due and expired work.
