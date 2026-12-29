@@ -15,7 +15,6 @@ use Fight\Common\Application\Messaging\Command\AsynchronousCommandBus;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
-use Illuminate\Console\Command;
 use Illuminate\Contracts\Config\Repository;
 use Override;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -24,7 +23,7 @@ use Throwable;
 /**
  * Prepares one pending Super Admin from a confirmed local operator shell.
  */
-final class BootstrapSuperAdminCommand extends Command
+final class BootstrapSuperAdminCommand extends BootstrapCommand
 {
     #[Override]
     protected $signature = 'access:bootstrap:admin {email} {--confirm : Confirm a fresh installation}';

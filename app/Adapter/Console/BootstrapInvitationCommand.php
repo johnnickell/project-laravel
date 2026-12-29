@@ -17,7 +17,6 @@ use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
-use Illuminate\Console\Command;
 use Illuminate\Contracts\Config\Repository;
 use Override;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -26,7 +25,7 @@ use Throwable;
 /**
  * Inspects the original User and recovers only an explicitly selected bootstrap generation.
  */
-final class BootstrapInvitationCommand extends Command
+final class BootstrapInvitationCommand extends BootstrapCommand
 {
     #[Override]
     protected $signature = 'access:bootstrap:invitation {user} {operation=inspect} {--delivery=} {--confirm}';
