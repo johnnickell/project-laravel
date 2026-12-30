@@ -58,6 +58,7 @@ use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\SentMessage as TransportMessage;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
+use Symfony\Component\Process\Process;
 use Tests\Support\DisposablePostgres;
 use Tests\TestCase;
 
@@ -186,7 +187,10 @@ final class FirstAdminInvitationTest extends TestCase
     public function test_resend_cannot_cross_the_postgres_live_expiry_fence(): void
     {
         $this->withInvitationSchema(function (Connection $db): void {
-            $this->setDeliveryClock(new DateTimeImmutable('-8 days'));
+            $expiresAt = new DateTimeImmutable(
+                $db->selectOne("select clock_timestamp() + interval '5 seconds' as expires_at")->expires_at
+            );
+            $this->setDeliveryClock($expiresAt->sub(new DateInterval('P7D')));
             [$grants, $initial] = $this->bootstrapGrant($db);
             $id = $initial->getUserId();
             $delivery = $initial->getDelivery()->getId();
@@ -198,12 +202,26 @@ final class FirstAdminInvitationTest extends TestCase
             self::assertNotNull($failed);
             self::assertTrue($failed->canResendAt($initial->getDelivery()->getNextAttemptAt()));
 
-            self::assertSame(1, Artisan::call('access:bootstrap:invitation', [
-                'user'       => $id->toString(),
-                'operation'  => 'resend',
-                '--confirm'  => true,
-                '--delivery' => $delivery->toString()
-            ]));
+            $holder = $this->grantWriteLockHolder($db, $expiresAt);
+            $db->statement("SET lock_timeout = '10s'");
+            try {
+                $holder->start();
+                self::assertTrue($holder->waitUntil(
+                    static fn (string $type, string $output): bool => $type === Process::OUT && $output === "locked\n"
+                ));
+                $result = Artisan::call('access:bootstrap:invitation', [
+                    'user'       => $id->toString(),
+                    'operation'  => 'resend',
+                    '--confirm'  => true,
+                    '--delivery' => $delivery->toString()
+                ]);
+                self::assertSame(0, $holder->wait(), $holder->getErrorOutput());
+                self::assertSame(1, $result);
+                self::assertStringContainsString('Recovery refused', Artisan::output());
+            } finally {
+                $holder->stop(0);
+                $db->statement('RESET lock_timeout');
+            }
             self::assertEquals($failed, $grants->getLatestByUserId($id));
             self::assertSame(1, $db->table('access_activation_grants')->count());
         });
@@ -441,6 +459,41 @@ final class FirstAdminInvitationTest extends TestCase
         self::assertNotNull($initial);
 
         return [$grants, $initial];
+    }
+
+    private function grantWriteLockHolder(Connection $db, DateTimeImmutable $expiresAt): Process
+    {
+        $script = <<<'PHP'
+            require 'vendor/autoload.php';
+            $app = require 'bootstrap/app.php';
+            $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+            $db = Tests\Support\DisposablePostgres::connect($app);
+            $db->beginTransaction();
+            $db->statement('LOCK TABLE access_activation_grants IN SHARE MODE');
+            echo "locked\n";
+
+            do {
+                $state = $db->selectOne(
+                    'select clock_timestamp() < ?::timestamptz as live, pg_backend_pid() = any(pg_blocking_pids(?::int)) as blocking',
+                    [$argv[2], $argv[1]]
+                );
+                if (! $state->live) {
+                    fwrite(STDERR, "Resend did not block before expiry.\n");
+                    exit(1);
+                }
+                if (! $state->blocking) {
+                    usleep(10000);
+                }
+            } while (! $state->blocking);
+
+            $db->selectOne('select pg_sleep_until(?::timestamptz)', [$argv[2]]);
+            $db->commit();
+            PHP;
+        $backend = (string) $db->selectOne('select pg_backend_pid() as pid')->pid;
+
+        return new Process([PHP_BINARY, '-r', $script, $backend, $expiresAt->format('Y-m-d H:i:s.uP')], base_path(), [
+            'APP_ENV' => 'testing'
+        ], timeout: 12);
     }
 
     private function setDeliveryClock(DateTimeImmutable $at): void
