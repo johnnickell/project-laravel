@@ -57,9 +57,8 @@ final class BootstrapInvitationCommand extends BootstrapCommand
             $user = $queries->fetch(new GetUserById($userId));
             $invitation = $queries->fetch(new FindInvitationDeliveryStatus($userId));
             if (
-                ! $user instanceof UserView || ! $user->getUserId()->equals($userId)
+                ! $user instanceof UserView
                 || ! $invitation instanceof InvitationDeliveryStatusView || ! $invitation->isBootstrap()
-                || ! $invitation->getUserId()->equals($userId)
             ) {
                 throw new StateConflict('The recorded state does not match a bootstrap invitation.');
             }

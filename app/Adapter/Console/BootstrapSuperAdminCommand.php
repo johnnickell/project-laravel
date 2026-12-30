@@ -85,10 +85,7 @@ final class BootstrapSuperAdminCommand extends BootstrapCommand
         $this->output->writeln('Pending Super Admin prepared.', OutputInterface::VERBOSITY_QUIET);
         try {
             $invitation = $queries->fetch(new FindInvitationDeliveryStatus($userId));
-            if (
-                $invitation instanceof InvitationDeliveryStatusView
-                && $invitation->isBootstrap() && $invitation->getUserId()->equals($userId)
-            ) {
+            if ($invitation instanceof InvitationDeliveryStatusView && $invitation->isBootstrap()) {
                 $queue->execute(new DeliverUserInvitation($systemId, $userId, $invitation->getActivationDeliveryId()));
             }
         } catch (Throwable) {
