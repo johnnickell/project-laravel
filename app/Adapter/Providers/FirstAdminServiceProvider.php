@@ -118,7 +118,12 @@ final class FirstAdminServiceProvider extends ServiceProvider
         $this->app->when([BootstrapSuperAdminCommand::class, BootstrapInvitationCommand::class])
             ->needs(SynchronousCommandBus::class)->give(static function (Application $app): RoutingCommandBus {
                 $router = new ServiceAwareCommandRouter($app);
-                foreach ([BootstrapSuperAdminHandler::class, RetryInvitationDeliveryHandler::class, ResendInvitationDeliveryHandler::class] as $handler) {
+                $handlers = [
+                    BootstrapSuperAdminHandler::class,
+                    RetryInvitationDeliveryHandler::class,
+                    ResendInvitationDeliveryHandler::class
+                ];
+                foreach ($handlers as $handler) {
                     $app->bind($handler);
                     $router->registerHandler($handler::commandRegistration(), $handler);
                 }
@@ -140,9 +145,16 @@ final class FirstAdminServiceProvider extends ServiceProvider
 
             return $events;
         });
-        $this->commands([BootstrapSuperAdminCommand::class, BootstrapInvitationCommand::class, RecoverInvitationsCommand::class]);
+        $this->commands([
+            BootstrapSuperAdminCommand::class,
+            BootstrapInvitationCommand::class,
+            RecoverInvitationsCommand::class
+        ]);
     }
 
+    /**
+     * Defines the installed roles and permissions required at bootstrap
+     */
     private static function bootstrapPolicy(): ManagedPolicy
     {
         $read = PermissionId::fromString('00a3052b-6006-41e2-9a72-69d73d21e86f');
@@ -150,12 +162,28 @@ final class FirstAdminServiceProvider extends ServiceProvider
 
         return new ManagedPolicy(
             [
-                new ManagedPermissionDefinition($read, PermissionName::fromString(AdminSessionAdmission::READ), PermissionTier::SUPER_ADMIN_ONLY),
-                new ManagedPermissionDefinition($revoke, PermissionName::fromString(AdminSessionAdmission::REVOKE), PermissionTier::SUPER_ADMIN_ONLY)
+                new ManagedPermissionDefinition(
+                    $read,
+                    PermissionName::fromString(AdminSessionAdmission::READ),
+                    PermissionTier::SUPER_ADMIN_ONLY
+                ),
+                new ManagedPermissionDefinition(
+                    $revoke,
+                    PermissionName::fromString(AdminSessionAdmission::REVOKE),
+                    PermissionTier::SUPER_ADMIN_ONLY
+                )
             ],
             [
-                new ManagedRoleDefinition(RoleId::fromString('01a132ed-a1d6-4d5a-ba84-55c8cafc8f43'), RoleName::fromString('ROLE_USER'), []),
-                new ManagedRoleDefinition(RoleId::fromString('16aef4ef-f7d7-4a5b-8b7f-b9194c619e3e'), RoleName::fromString(Role::SUPER_ADMIN_NAME), [$read, $revoke])
+                new ManagedRoleDefinition(
+                    RoleId::fromString('01a132ed-a1d6-4d5a-ba84-55c8cafc8f43'),
+                    RoleName::fromString('ROLE_USER'),
+                    []
+                ),
+                new ManagedRoleDefinition(
+                    RoleId::fromString('16aef4ef-f7d7-4a5b-8b7f-b9194c619e3e'),
+                    RoleName::fromString(Role::SUPER_ADMIN_NAME),
+                    [$read, $revoke]
+                )
             ],
             [$read, $revoke]
         );

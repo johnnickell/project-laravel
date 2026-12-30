@@ -11,6 +11,7 @@ use App\Adapter\Persistence\Postgres\StoredUser;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
 use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
 use Fight\AccessControl\Domain\AccessControl\User\Exception\DuplicateEmailException;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
@@ -24,7 +25,10 @@ use LogicException;
 
 final readonly class EloquentUserRepository implements UserRepository
 {
-    public function __construct(private Connection $connection)
+    /**
+     * Constructs EloquentUserRepository
+     */
+    public function __construct(private Connection $connection, private RoleRepository $roleRepository)
     {
     }
 
@@ -196,23 +200,30 @@ final readonly class EloquentUserRepository implements UserRepository
         $this->insertPendingUser($user);
     }
 
-    /** @param list<Role> $expectedRoles */
+    /**
+     * Adds a pending user with their validated role assignments
+     *
+     * @param  list<Role>  $expectedRoles
+     */
     public function addWithRoleAssignments(User $user, array $expectedRoles): bool
     {
         $this->requireTransaction();
         $expected = array_map(static fn (Role $role): string => $role->getId()->toString(), $expectedRoles);
         sort($expected);
-        if ($user->getState() !== UserState::PENDING_ACTIVATION || $expected === [] || $expected !== self::roles($user)) {
+        if (
+            $user->getState() !== UserState::PENDING_ACTIVATION
+            || $expected === [] || $expected !== self::roles($user)
+        ) {
             return false;
         }
 
-        $roles = new EloquentRoleRepository($this->connection);
         foreach ($expectedRoles as $role) {
-            if (! $roles->validateCurrent($role)) {
+            if (! $this->roleRepository->validateCurrent($role)) {
                 return false;
             }
         }
-        if ($this->records()->whereRaw('lower(pending_email collate "C") = ?', [$user->getEmail()->canonical()])->exists()) {
+        $canonicalEmail = $user->getEmail()->canonical();
+        if ($this->records()->whereRaw('lower(pending_email collate "C") = ?', [$canonicalEmail])->exists()) {
             throw new DuplicateEmailException('The pending invitation conflicts with a reserved address.');
         }
 

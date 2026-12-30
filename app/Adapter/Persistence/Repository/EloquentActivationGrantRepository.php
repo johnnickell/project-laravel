@@ -134,8 +134,14 @@ final readonly class EloquentActivationGrantRepository implements ActivationGran
         return $query->update($fields) === 1;
     }
 
-    public function replaceWithSuccessor(ActivationGrant $predecessor, ActivationGrant $terminalPredecessor, ActivationGrant $successor): bool
-    {
+    /**
+     * Replaces the current grant with its terminal state and inserts the successor
+     */
+    public function replaceWithSuccessor(
+        ActivationGrant $predecessor,
+        ActivationGrant $terminalPredecessor,
+        ActivationGrant $successor
+    ): bool {
         $this->requireTransaction();
         $userId = $predecessor->getUserId();
         $user = $this->connection->table('access_users')->where('id', $userId->toString())->lockForUpdate()
@@ -159,7 +165,9 @@ final readonly class EloquentActivationGrantRepository implements ActivationGran
         $terminal = StoredActivationGrant::fields($terminalPredecessor);
         if (
             $row === null || $revokedAt === null || ! $predecessor->canResendAt($revokedAt)
-            || StoredActivationGrant::fields(StoredActivationGrant::hydrate($row)) !== StoredActivationGrant::fields($predecessor)
+            || StoredActivationGrant::fields(
+                StoredActivationGrant::hydrate($row)
+            ) !== StoredActivationGrant::fields($predecessor)
             || StoredActivationGrant::fields($predecessor->revoke($revokedAt)) !== $terminal
         ) {
             return false;

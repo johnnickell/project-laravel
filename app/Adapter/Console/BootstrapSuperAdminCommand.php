@@ -30,6 +30,9 @@ final class BootstrapSuperAdminCommand extends BootstrapCommand
     #[Override]
     protected $description = 'Prepare the first pending Super Admin from a trusted operator shell';
 
+    /**
+     * Prepares the pending administrator and wakes delivery after commit
+     */
     public function handle(
         Repository $config,
         SynchronousCommandBus $commands,
@@ -40,7 +43,10 @@ final class BootstrapSuperAdminCommand extends BootstrapCommand
             return self::INVALID;
         }
         if (! $this->laravel->runningInConsole() || ! $this->option('confirm')) {
-            $this->output->writeln('Explicit local operator confirmation is required.', OutputInterface::VERBOSITY_QUIET);
+            $this->output->writeln(
+                'Explicit local operator confirmation is required.',
+                OutputInterface::VERBOSITY_QUIET
+            );
 
             return self::INVALID;
         }
@@ -49,7 +55,10 @@ final class BootstrapSuperAdminCommand extends BootstrapCommand
             $systemId = SystemId::fromString((string) $config->get('fight.bootstrap.system_id'));
             $userId = UserId::generate();
         } catch (Throwable) {
-            $this->output->writeln('Check the mailbox input and configured bootstrap System ID.', OutputInterface::VERBOSITY_QUIET);
+            $this->output->writeln(
+                'Check the mailbox input and configured bootstrap System ID.',
+                OutputInterface::VERBOSITY_QUIET
+            );
 
             return self::INVALID;
         }
@@ -58,11 +67,17 @@ final class BootstrapSuperAdminCommand extends BootstrapCommand
         try {
             $commands->execute(new BootstrapSuperAdmin($systemId, $userId, $address));
         } catch (StateConflict) {
-            $this->output->writeln('Bootstrap refused. Check installation eligibility and managed policy.', OutputInterface::VERBOSITY_QUIET);
+            $this->output->writeln(
+                'Bootstrap refused. Check installation eligibility and managed policy.',
+                OutputInterface::VERBOSITY_QUIET
+            );
 
             return self::FAILURE;
         } catch (Throwable) {
-            $this->output->writeln('Bootstrap did not return a confirmed result. Inspect this User ID before retrying.', OutputInterface::VERBOSITY_QUIET);
+            $this->output->writeln(
+                'Bootstrap did not return a confirmed result. Inspect this User ID before retrying.',
+                OutputInterface::VERBOSITY_QUIET
+            );
 
             return self::FAILURE;
         }
@@ -70,11 +85,17 @@ final class BootstrapSuperAdminCommand extends BootstrapCommand
         $this->output->writeln('Pending Super Admin prepared.', OutputInterface::VERBOSITY_QUIET);
         try {
             $invitation = $queries->fetch(new FindInvitationDeliveryStatus($userId));
-            if ($invitation instanceof InvitationDeliveryStatusView && $invitation->isBootstrap() && $invitation->getUserId()->equals($userId)) {
+            if (
+                $invitation instanceof InvitationDeliveryStatusView
+                && $invitation->isBootstrap() && $invitation->getUserId()->equals($userId)
+            ) {
                 $queue->execute(new DeliverUserInvitation($systemId, $userId, $invitation->getActivationDeliveryId()));
             }
         } catch (Throwable) {
-            $this->output->writeln('The delivery wakeup was interrupted. Recovery will inspect committed work.', OutputInterface::VERBOSITY_QUIET);
+            $this->output->writeln(
+                'The delivery wakeup was interrupted. Recovery will inspect committed work.',
+                OutputInterface::VERBOSITY_QUIET
+            );
         }
 
         return self::SUCCESS;

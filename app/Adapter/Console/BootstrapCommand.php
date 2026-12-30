@@ -16,6 +16,9 @@ use Throwable;
  */
 abstract class BootstrapCommand extends Command
 {
+    /**
+     * Restricts bootstrap execution to the trusted local console
+     */
     #[Override]
     public function run(InputInterface $input, OutputInterface $output): int
     {
@@ -26,7 +29,10 @@ abstract class BootstrapCommand extends Command
 
             return self::INVALID;
         } catch (Throwable) {
-            $output->writeln('Bootstrap did not return a confirmed result. Inspect the original User ID if shown.', OutputInterface::VERBOSITY_QUIET);
+            $output->writeln(
+                'Bootstrap did not return a confirmed result. Inspect the original User ID if shown.',
+                OutputInterface::VERBOSITY_QUIET
+            );
 
             return self::FAILURE;
         }

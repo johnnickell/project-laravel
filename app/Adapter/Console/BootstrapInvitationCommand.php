@@ -32,6 +32,9 @@ final class BootstrapInvitationCommand extends BootstrapCommand
     #[Override]
     protected $description = 'Inspect, retry or resend the original pending Super Admin invitation';
 
+    /**
+     * Inspects or recovers the original invitation at the selected generation
+     */
     public function handle(Repository $config, QueryBus $queries, SynchronousCommandBus $commands): int
     {
         if ($this->output->isSilent()) {
@@ -42,7 +45,10 @@ final class BootstrapInvitationCommand extends BootstrapCommand
             ! $this->laravel->runningInConsole() || ! in_array($operation, ['inspect', 'retry', 'resend'], true)
             || ($operation !== 'inspect' && (! $this->option('confirm') || $this->option('delivery') === null))
         ) {
-            $this->output->writeln('Use inspect, or confirm retry or resend with the exact delivery ID.', OutputInterface::VERBOSITY_QUIET);
+            $this->output->writeln(
+                'Use inspect, or confirm retry or resend with the exact delivery ID.',
+                OutputInterface::VERBOSITY_QUIET
+            );
 
             return self::INVALID;
         }
@@ -77,18 +83,28 @@ final class BootstrapInvitationCommand extends BootstrapCommand
             }
 
             $systemId = SystemId::fromString((string) $config->get('fight.bootstrap.system_id'));
-            $commands->execute($operation === 'retry' ? new RetryInvitationDelivery($systemId, $userId, $expected) : new ResendInvitationDelivery($systemId, $userId, $expected));
+            $command = $operation === 'retry' ? RetryInvitationDelivery::class : ResendInvitationDelivery::class;
+            $commands->execute(new $command($systemId, $userId, $expected));
         } catch (StateConflict) {
-            $this->output->writeln('Recovery refused. Inspect the original User and exact invitation.', OutputInterface::VERBOSITY_QUIET);
+            $this->output->writeln(
+                'Recovery refused. Inspect the original User and exact invitation.',
+                OutputInterface::VERBOSITY_QUIET
+            );
 
             return self::FAILURE;
         } catch (Throwable) {
-            $this->output->writeln('Recovery was not confirmed. Inspect the original User before repeating any operation.', OutputInterface::VERBOSITY_QUIET);
+            $this->output->writeln(
+                'Recovery was not confirmed. Inspect the original User before repeating any operation.',
+                OutputInterface::VERBOSITY_QUIET
+            );
 
             return self::FAILURE;
         }
 
-        $this->output->writeln('Recovery accepted. Inspect current invitation status for the same User ID.', OutputInterface::VERBOSITY_QUIET);
+        $this->output->writeln(
+            'Recovery accepted. Inspect current invitation status for the same User ID.',
+            OutputInterface::VERBOSITY_QUIET
+        );
 
         return self::SUCCESS;
     }
