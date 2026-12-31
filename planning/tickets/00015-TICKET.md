@@ -81,6 +81,7 @@ Laravel middleware compatibility before execution. Symfony's earlier pack is beh
 | [TASK-00019](../tasks/00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | done | [TICKET-00015](00015-TICKET.md) | [TASK-00018](../tasks/00018-TASK.md), [TASK-00030](../tasks/00030-TASK.md), [TASK-00032](../tasks/00032-TASK.md) |
 | [TASK-00043](../tasks/00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | done | [TICKET-00015](00015-TICKET.md) | [TASK-00048](../tasks/00048-TASK.md) |
 | [TASK-00050](../tasks/00050-TASK.md) | Use Fight Common for Laravel account input and form validation | ready-for-agent | [TICKET-00015](00015-TICKET.md) | [TASK-00043](../tasks/00043-TASK.md) |
+| [TASK-00051](../tasks/00051-TASK.md) | Simplify first administrator setup to one Artisan command | ready-for-agent | [TICKET-00015](00015-TICKET.md) | [TASK-00043](../tasks/00043-TASK.md) |
 <!-- /planning:children -->
 
 ## Progress
