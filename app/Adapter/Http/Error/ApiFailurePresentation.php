@@ -8,6 +8,8 @@ use Fight\Common\Adapter\Http\Error\SafeHttpMetadata;
 use Fight\Common\Adapter\Http\Error\SafeHttpPresentation;
 use Fight\Common\Adapter\Http\Error\SafeHttpProjector;
 use Fight\Common\Adapter\Validation\PublicFormValidationFailed;
+use Fight\Common\Application\Error\Exception\InvalidInput;
+use Fight\Common\Application\Validation\Exception\ValidationException;
 use Throwable;
 
 /**
@@ -15,6 +17,24 @@ use Throwable;
  */
 final class ApiFailurePresentation implements SafeHttpProjector
 {
+    /**
+     * Presents field errors only when every message exactly matches a rule exported for that field.
+     *
+     * @param  array<string, array{client_field: string, rules: list<array{message: string}>}>  $fields
+     */
+    public static function formFailure(array $fields, ValidationException $failure): InvalidInput|PublicFormValidationFailed
+    {
+        $publicErrors = [];
+        foreach ($failure->getErrors() as $field => $messages) {
+            if (array_diff($messages, array_column($fields[$field]['rules'] ?? [], 'message')) !== []) {
+                return new InvalidInput();
+            }
+            $publicErrors['body.'.$field] = $messages;
+        }
+
+        return PublicFormValidationFailed::fromErrors($publicErrors);
+    }
+
     public function project(Throwable $failure, int $status): ?SafeHttpPresentation
     {
         return match (true) {

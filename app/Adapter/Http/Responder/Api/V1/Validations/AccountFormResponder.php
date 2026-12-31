@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Responder\Api\V1\Validations;
 
+use App\Adapter\Http\Error\ApiFailurePresentation;
 use Fight\Common\Adapter\Validation\PublicFormValidationFailed;
 use Fight\Common\Application\Error\Exception\InvalidInput;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
@@ -33,18 +34,12 @@ final class AccountFormResponder
         ]);
     }
 
+    /**
+     * Uses the published schema to select the safe failure for a form submission.
+     */
     public function failure(string $form, ValidationException $failure): InvalidInput|PublicFormValidationFailed
     {
-        $fields = $this->schema($form)['fields'] ?? [];
-        $publicErrors = [];
-        foreach ($failure->getErrors() as $field => $messages) {
-            if (array_diff($messages, array_column($fields[$field]['rules'] ?? [], 'message')) !== []) {
-                return new InvalidInput();
-            }
-            $publicErrors['body.'.$field] = $messages;
-        }
-
-        return PublicFormValidationFailed::fromErrors($publicErrors);
+        return ApiFailurePresentation::formFailure($this->schema($form)['fields'] ?? [], $failure);
     }
 
     /** @return FormSchema|null */

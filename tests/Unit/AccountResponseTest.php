@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Adapter\Http\Action\Api\V1\Auth\CsrfBootstrapAction;
+use App\Adapter\Http\Action\Api\V1\Validations\AccountFormAction;
 use App\Adapter\Http\Authentication\Api\V1\AccountAttempts;
 use App\Adapter\Http\Authentication\Api\V1\AccountTransport;
 use App\Adapter\Http\Middleware\Api\V1\ApiTransport;
@@ -14,6 +15,7 @@ use App\Adapter\Http\Responder\Api\V1\Auth\LoginResponder;
 use App\Adapter\Http\Responder\Api\V1\Auth\LogoutResponder;
 use App\Adapter\Http\Responder\Api\V1\Auth\RefreshResponder;
 use App\Adapter\Http\Responder\Api\V1\Auth\SessionResponse;
+use App\Adapter\Http\Responder\Api\V1\Validations\AccountFormResponder;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Application\AccessControl\User\Security\AccessToken;
@@ -23,6 +25,8 @@ use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
+use Fight\Common\Application\Error\Exception\InvalidInput;
+use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Config\Repository;
@@ -172,6 +176,24 @@ final class AccountResponseTest extends TestCase
         self::assertSame(1800000900, $response->getData(true)['data']['expires_at']);
         self::assertStringStartsWith('1800000900.', $response->getData(true)['data']['proof']);
         self::assertSame(self::NONCE, $response->headers->getCookies()[0]->getName());
+    }
+
+    public function test_form_action_requires_an_admitted_read_before_resolving_the_form(): void
+    {
+        $action = new AccountFormAction(self::transport(self::createStub(Clock::class)), new AccountFormResponder());
+        $request = Request::create('https://workspace.example.test/api/v1/validations/Login', server: ['CONTENT_TYPE' => 'application/json']);
+
+        $this->expectException(InvalidInput::class);
+        $action->handle($request, 'Login');
+    }
+
+    public function test_form_action_delegates_the_requested_name_without_normalizing_it(): void
+    {
+        $action = new AccountFormAction(self::transport(self::createStub(Clock::class)), new AccountFormResponder());
+        $request = Request::create('https://workspace.example.test/api/v1/validations/Login');
+
+        $this->expectException(ResourceNotFound::class);
+        $action->handle($request, 'Login');
     }
 
     private function sessionResponse(ExceptionHandler $errors): SessionResponse

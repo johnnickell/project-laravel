@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Input\Api\V1\Auth;
 
+/**
+ * Defines shared public account form limits and messages.
+ */
 final class AccountForm
 {
     public const int PASSWORD_MAX = 128;

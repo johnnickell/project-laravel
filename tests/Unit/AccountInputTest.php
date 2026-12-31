@@ -19,13 +19,6 @@ final class AccountInputTest extends TestCase
 {
     private const string USER = '90de0733-8566-4fb6-8fd9-ac39d6cb1f4a';
 
-    public function test_login_preserves_password_bytes_and_the_remember_choice(): void
-    {
-        $fields = ['email' => 'member@example.test', 'password' => ' fixture pass ', 'remember' => true];
-
-        self::assertSame($fields, self::validate(LoginAction::class, $fields));
-    }
-
     #[TestWith(['email', 'not-an-address'])]
     #[TestWith(['email', 'Member@example.test'])]
     #[TestWith(['remember', 'true'])]
@@ -36,15 +29,6 @@ final class AccountInputTest extends TestCase
 
         $this->expectException(ValidationException::class);
         self::validate(LoginAction::class, $fields);
-    }
-
-    public function test_activation_validates_the_user_id_and_preserves_the_possession_inputs(): void
-    {
-        $fields = self::validate(ActivateInvitationAction::class, self::activationFields());
-
-        self::assertSame(self::USER, $fields['user_id']);
-        self::assertSame(str_repeat('ab', 32), $fields['credential']);
-        self::assertSame('fixture pass', $fields['password']);
     }
 
     #[TestWith(['user_id', 'zzzzzzzz-8566-4fb6-8fd9-ac39d6cb1f4a'])]

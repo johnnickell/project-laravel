@@ -99,7 +99,11 @@ final class ValidateInput
         return JsonObjectDecoder::decode($raw);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * Decodes an admitted account request and applies its attempt budget when configured.
+     *
+     * @return array<string, mixed>
+     */
     private function account(#[SensitiveParameter] Request $request, ?string $operation, int $limit): array
     {
         // Resolve the HTTPS-bound transport only for browser account routes.
