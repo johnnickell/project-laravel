@@ -33,7 +33,7 @@ See the [release plan](../ROADMAP.md#current-release-priority) and [earlier deci
 
 No active Wayfinder decision. [Complete Laravel AccessControl API and SPA](../wayfinder/complete-access-control-api-and-spa-map.md)
 is closed. [WF-009](../wayfinder/tickets/WF-009-capability-spine-handoff.md) hands the scope to
-[EPIC-00001](../epics/00001-EPIC.md). The approved account-adoption TASKs follow Board execution order.
+[EPIC-00001](../epics/00001-EPIC.md). Use the ready frontier above for current implementation routing.
 
 <!-- planning:tasks -->
 ## Active Work
@@ -45,7 +45,6 @@ No TASKs.
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [TASK-00053](00053-TASK.md) | Simplify Laravel admin session admission and dispatch | — | ready-for-agent | [TASK-00017](00017-TASK.md) | — |
-| 11 | [TASK-00050](00050-TASK.md) | Use Fight Common for Laravel account input and form validation | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00043](00043-TASK.md) | — |
 
 ## Waiting
 
@@ -96,6 +95,7 @@ No TASKs.
 | 8 | [TASK-00032](00032-TASK.md) | Simplify Laravel Session and First-Admin Entrypoints | — | done | [TASK-00030](00030-TASK.md) | https://github.com/johnnickell/project-laravel/pull/51 |
 | 9 | [TASK-00019](00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | [TICKET-00015](../tickets/00015-TICKET.md) | done | [TASK-00018](00018-TASK.md), [TASK-00030](00030-TASK.md), [TASK-00032](00032-TASK.md) | https://github.com/johnnickell/project-laravel/pull/59 |
 | 10 | [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | [TICKET-00015](../tickets/00015-TICKET.md) | done | [TASK-00048](00048-TASK.md) | https://github.com/johnnickell/project-laravel/pull/90 |
+| 11 | [TASK-00050](00050-TASK.md) | Use Fight Common for Laravel account input and form validation | [TICKET-00015](../tickets/00015-TICKET.md) | done | [TASK-00043](00043-TASK.md) | https://github.com/johnnickell/project-laravel/pull/95 |
 | 12 | [TASK-00051](00051-TASK.md) | Simplify first administrator setup to one Artisan command | [TICKET-00015](../tickets/00015-TICKET.md) | done | [TASK-00043](00043-TASK.md) | https://github.com/johnnickell/project-laravel/pull/93 |
 | — | [TASK-00002](00002-TASK.md) | Establish the Canonical Full-Stack Laravel Starter Foundation | [TICKET-00001](../tickets/00001-TICKET.md) | done | — | — |
 | — | [TASK-00003](00003-TASK.md) | Adopt Fight Common 1.2 | [TICKET-00002](../tickets/00002-TICKET.md) | done | — | — |

@@ -96,6 +96,31 @@ public rules to `resources/validations/` using Fight Common. Package that genera
 application and keep the document root at `public/`. The build checks the copied files against the Actions
 using production dependencies. Laravel reads the files; it does not generate browser rules during requests.
 
+### How declared rules reach the browser and gate submissions
+
+Existing implementation at `5f5c0beb1772e09551ba3e6d7603b972a26bd2cf`. Solid arrows show data flow;
+the package export and request-time validation are separate paths.
+
+```mermaid
+flowchart TD
+    A["Laravel Actions: declared validation"] -->|public rules| E["Common ValidationExporter at build time"]
+    E -->|write or check| F["Packaged JSON under resources/validations"]
+    F -->|read| R["Laravel AccountFormResponder: public schema"]
+    Q["Admitted matching request"] -->|decode once| D["Common JsonObjectDecoder"]
+    D -->|validate once against matched Action| V["Common ValidationService"]
+    V -->|rejected input| X["Laravel: published field errors or generic failure"]
+    V -->|validated data| Y["Laravel Action dispatch"]
+```
+
+| Path | Source trace |
+| --- | --- |
+| Declare → export → package | [`LoginAction`](../../app/Adapter/Http/Action/Api/V1/Auth/LoginAction.php) and [`ActivateInvitationAction`](../../app/Adapter/Http/Action/Api/V1/Auth/ActivateInvitationAction.php) declare `#[Validation]`. [`form-validations.php`](../../scripts/form-validations.php) discovers route Actions and calls Common's `export()` or `check()`. |
+| Packaged file → schema | [`AccountFormResponder::respond()`](../../app/Adapter/Http/Responder/Api/V1/Validations/AccountFormResponder.php) reads the named local JSON through Laravel File. Only login and activation are exported. |
+| Admitted request → error or dispatch | [`ValidateInput::handle()`](../../app/Adapter/Http/Middleware/Api/V1/ValidateInput.php) selects the matched Action and calls `validateDeclared()` on decoded input. [`AccountTransport::object()`](../../app/Adapter/Http/Authentication/Api/V1/AccountTransport.php) handles browser admission and Common decoding; Laravel keeps attempt limits. `AccountFormResponder::failure()` limits field feedback to the packaged public messages; only validated data reaches the Action. |
+
+This source trace omits admission internals, separate query parsing, and downstream AccessControl and session
+operations. It does not depict deployment or measure runtime behavior.
+
 ## Request and session contract
 
 ```text
