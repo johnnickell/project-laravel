@@ -8,7 +8,7 @@ use App\Adapter\Http\Action\Api\V1\Auth\CsrfBootstrapAction;
 use App\Adapter\Http\Action\Api\V1\Validations\AccountFormAction;
 use App\Adapter\Http\Authentication\Api\V1\AccountAttempts;
 use App\Adapter\Http\Authentication\Api\V1\AccountTransport;
-use App\Adapter\Http\Responder\Api\V1\Auth\AccountResponseHeaders;
+use App\Adapter\Http\Middleware\Api\V1\ApiTransport;
 use App\Adapter\Http\Responder\Api\V1\Auth\ActivateInvitationResponder;
 use App\Adapter\Http\Responder\Api\V1\Auth\CsrfBootstrapResponder;
 use App\Adapter\Http\Responder\Api\V1\Auth\LoginResponder;
@@ -28,6 +28,7 @@ use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Config\Repository;
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Http\JsonResponse as LaravelJsonResponse;
 use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -105,17 +106,32 @@ final class AccountResponseTest extends TestCase
         self::assertRetiredCookies($response->headers);
     }
 
-    public function test_no_store_keeps_the_original_headers_and_cookies(): void
+    public function test_account_transport_keeps_the_json_response_and_scoped_cookies_without_storage(): void
     {
-        $original = new ResponseHeaderBag(['X-Request-Id' => 'example-request', 'Cache-Control' => 'private, max-age=60']);
-        $cookie = Cookie::create(self::NONCE, 'fixture-nonce');
-        $original->setCookie($cookie);
+        $request = Request::create('https://workspace.example.test/api/v1/auth/refresh', 'POST');
+        $pipe = new ApiTransport(new Repository(), self::createStub(ExceptionHandler::class));
+        $original = new LaravelJsonResponse(['status' => 'fail'], 401, [
+            'WWW-Authenticate' => 'Bearer',
+            'Cache-Control'    => 'private, max-age=60'
+        ]);
+        $original->setProtocolVersion('2.0');
+        $nonce = Cookie::create(self::NONCE, 'fixture-nonce', 0, '/api/v1/auth', null, true, true, true, Cookie::SAMESITE_STRICT);
+        $retired = Cookie::create(self::REFRESH, null, 1, '/api/v1/auth', null, true, true, true, Cookie::SAMESITE_STRICT);
+        $original->headers->setCookie($nonce);
+        $original->headers->setCookie($retired);
 
-        $headers = AccountResponseHeaders::from($original);
+        $response = $pipe->handle($request, static fn (): LaravelJsonResponse => $original);
 
-        self::assertSame('no-store', $headers->get('Cache-Control'));
-        self::assertSame('example-request', $headers->get('X-Request-Id'));
-        self::assertSame([$cookie], $headers->getCookies());
+        self::assertSame(401, $response->getStatusCode());
+        self::assertSame('2.0', $response->getProtocolVersion());
+        self::assertSame('{"status":"fail"}', $response->getContent());
+        self::assertSame('application/json', $response->headers->get('Content-Type'));
+        self::assertSame('Bearer', $response->headers->get('WWW-Authenticate'));
+        self::assertSame('no-store', $response->headers->get('Cache-Control'));
+        $correlation = $response->headers->get('X-Correlation-ID');
+        self::assertMatchesRegularExpression('/\A[a-f0-9]{32}\z/', $correlation);
+        self::assertSame($request->attributes->get(ApiTransport::CORRELATION), $correlation);
+        self::assertSame([$nonce, $retired], $response->headers->getCookies());
     }
 
     public function test_csrf_presentation_does_not_send_a_cookie_when_the_nonce_is_unchanged(): void
