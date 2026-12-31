@@ -8,7 +8,7 @@ with Compose v2, rsync in the build image, and registry and dependency access.
 
 ## Select the checkout
 
-Use the bound `fight_project` tool in Pi. At a shell, use the installed command and the actual assigned TASK:
+Use the installed command and the assigned TASK.
 
 ```sh
 fight-project project-laravel up TASK-NNNNN
@@ -51,7 +51,7 @@ numbered labels show startup order. The gate and retirement are separate invocat
 
 ```mermaid
 flowchart TD
-    Agent[Pi assignment or explicit TASK] -.->|Select TASK and action| Shared[Agent OS fight-project]
+    Agent[Assigned TASK] -.->|Select TASK and action| Shared[Agent OS fight-project]
     Shared -.->|1 Start and wait| Compose[Laravel compose.yaml]
     Compose -.->|2 Run locked dependency install| Prepare[Laravel dependencies service]
     Prepare -.->|3 Allow dependent services to start| Services[Laravel API and build services]
@@ -62,7 +62,7 @@ flowchart TD
 
 | Flow | Implementation trace |
 | --- | --- |
-| TASK → shared command → Compose | `fight_project` invokes the installed launcher on the assignment. [`ProjectEnvironment::run`][environment] resolves the target and calls `ProjectCompose::run` → [`ProjectCompose::start`][compose-start], which runs Compose `up --wait` on the selected model. |
+| TASK → shared command → Compose | `fight-project` uses the assigned checkout. [`ProjectEnvironment::run`][environment] resolves the target and calls `ProjectCompose::run` → [`ProjectCompose::start`][compose-start], which runs Compose `up --wait` on the selected model. |
 | Compose → dependency install → services | [`compose.yaml`](../../compose.yaml) runs `scripts/prepare-dependencies` in `dependencies`. API and build use `service_completed_successfully`, so they wait for its successful exit. |
 | Shared command → HTTPS | [`ProjectCompose::start`][compose-start] runs the readiness hook before calling `IngressPreview::start` with the selected binding. The Laravel [profile](../../etc/local-tooling.json) declares `server`, `app-network` and HTTP port 80. |
 | Offline comparison → checks (indirect) | [`build-verification.php`](../../scripts/build-verification.php) validates planning and returns early for planning-only. Otherwise [`run-application-gate`](../../scripts/run-application-gate) invokes [`project-command`](../../scripts/project-command), which delegates to `fight-project exec … build ./bin/.build-full`. |
@@ -83,7 +83,7 @@ not a runtime locator or the newest scratch directory. Keep historical manifests
 ## Retire Docker before source
 
 For a new managed assignment, only the authorized owner uses `fight-project project-laravel down TASK-NNNNN`
-from **outside** that checkout with the required publication or disposable-QA proof. In Pi use the bound tool.
+from **outside** that checkout with the required publication or disposable-QA proof.
 Agent OS checks and removes that assignment's runtime, binding and disposable volumes, then retires eligible
 source and local Git state. A source hold need not block safe runtime teardown; resume only the remaining work
 using the same command, installation and assignment. It never retires a peer, external storage, the remote
@@ -92,10 +92,8 @@ recover an interrupted operation.
 
 ### Cutover and recovery
 
-Existing environments, saved pre-cutover Builds and pending cleanup keep their original tools and state. Finish
-on the verified original Pi profile, executable, project revision, PHP pair when recorded, and Docker engine.
-Do not apply the new lifecycle to an old allocation, or replay an operation through a second implementation.
-A saved session does not select its harness. For rollback, select the verified previous installation and matching
+Existing allocations and interrupted cleanup keep their original installation, project revision, recorded PHP
+pair and Docker engine. For rollback, select the verified previous installation and matching
 repository revision for **fresh** work. Follow the [shared cutover and recovery procedure][project]. Historical
 Laravel adapter instructions and receipt readers are retained in the [pre-cutover revision][legacy], not run by
 this checkout. If an original operation cannot resume, retain its data and evidence and escalate to its owner.
@@ -138,7 +136,7 @@ supplier that support [managed private tools][project-tools]. On the supplier, f
 `--project-root /absolute/canonical/project-laravel` and either `--primary` for main or
 `--worktree /absolute/registered/checkout --task TASK-NNNNN` for a linked checkout. Review the exact checkout,
 tool URL and grant change before applying. For a running checkout, [stop it before applying][grant-change],
-then start the same selection with `fight_project` in a bound Pi session or `fight-project project-laravel up`
+then start the same selection with `fight-project project-laravel up`
 with the TASK ID or `--main`. Open only the verified tool URLs returned by `up`; do not construct a hostname.
 
 The [profile](../../etc/local-tooling.json) declares private `mailpit:8025` and `horizon-ui:80`. Horizon workers

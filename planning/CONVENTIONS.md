@@ -53,7 +53,7 @@ For an approved executable TASK needing new implementation or confirmed implemen
 recommend `/skill:build TASK-NNNNN` with its actual ID by default. Use `/skill:work TASK-NNNNN` only when the
 operator explicitly requests implementation alone. A recommendation neither invokes a workflow nor grants
 mutation, delegation or publication authority. During an already authorized Build, its coordinator owns stage
-continuation and the shared revision allowance; do not start a nested Build or reset that allowance.
+continuation. Respect operator limits and avoid starting a nested Build.
 
 Use the [Laravel workflow binding](agents/workflow-binding.md#resolve-the-target-and-capability) for provider
 capability resolution. If the resource or authority cannot be established, name the missing prerequisite and
@@ -196,7 +196,7 @@ provider defaults for optional CI or pending merge checks.
    if the literal final head must itself be independently accepted before creating that same head through a
    completion commit) go to the requirements owner for an explicit decision, not an assumed exception or
    repeated status commits. A demonstrated implementation defect invalidates applicable acceptance: preserve
-   the original evidence and consumed revision allowance, and route to authorized reopening/repair, fresh
+   the original evidence and operator limits, and route to authorized reopening/repair, fresh
    independent Review and affected QA, not a Land implementation fix.
 
 The sequence ends at accepted A → permitted B → verified B → ready PR and ownership-proven cleanup. Land
@@ -221,7 +221,7 @@ Git/Docker retirement and postcondition/resume contract (TASK-00534 plus qualifi
 gates. Publication, document synchronization and eligible local retirement are separate required obligations;
 held resources mean incomplete cleanup. Verified merged cleanup-only needs no metadata correction PR or repeated
 acceptance gate. Discover orphan stacks independently of worktrees with source/path/topology/data corroboration.
-After worker exit continue from the safe checkout with original model/ledger/authority; preserve active sessions.
+After worker exit continue from the safe checkout with the original assignment and authority; preserve active sessions.
 Positively qualify Docker VM read-only sharing against all containers (including stopped), parent mounts, host
 cwd/writers and stable preservation manifests. Unknown readers hold; never stop the shared VM. Preserve active,
 dirty/shared resources, independent reports, credentials and durable data. Capture exact creating-container
