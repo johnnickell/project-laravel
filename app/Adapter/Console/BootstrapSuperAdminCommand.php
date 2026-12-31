@@ -15,7 +15,6 @@ use Fight\Common\Application\Messaging\Command\AsynchronousCommandBus;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
-use Illuminate\Contracts\Config\Repository;
 use Override;
 use Symfony\Component\Console\Output\OutputInterface;
 use Throwable;
@@ -34,7 +33,6 @@ final class BootstrapSuperAdminCommand extends BootstrapCommand
      * Prepares the pending administrator and wakes delivery after commit
      */
     public function handle(
-        Repository $config,
         SynchronousCommandBus $commands,
         QueryBus $queries,
         AsynchronousCommandBus $queue
@@ -52,11 +50,11 @@ final class BootstrapSuperAdminCommand extends BootstrapCommand
         }
         try {
             $address = EmailAddress::fromString((string) $this->argument('email'));
-            $systemId = SystemId::fromString((string) $config->get('fight.bootstrap.system_id'));
+            $systemId = SystemId::generate();
             $userId = UserId::generate();
         } catch (Throwable) {
             $this->output->writeln(
-                'Check the mailbox input and configured bootstrap System ID.',
+                'Check the mailbox input.',
                 OutputInterface::VERBOSITY_QUIET
             );
 

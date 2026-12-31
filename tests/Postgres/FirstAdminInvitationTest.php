@@ -154,7 +154,7 @@ final class FirstAdminInvitationTest extends TestCase
             $evidence = $db->table('access_bootstrap_installation')->sole();
             self::assertSame($userId, $evidence->user_id);
             self::assertSame($grant->getDelivery()->getId()->toString(), $evidence->activation_delivery_id);
-            self::assertSame($this->app['config']->get('fight.bootstrap.system_id'), $evidence->system_id);
+            self::assertSame(SystemId::generate()->toString(), $evidence->system_id);
             self::assertTrue($grant->isBootstrap());
             self::assertSame(['ROLE_SUPER_ADMIN', 'ROLE_USER'], $db->table('access_user_roles')
                 ->join('access_roles', 'access_user_roles.role_id', '=', 'access_roles.id')->orderBy('name')->pluck('name')->all());
@@ -546,7 +546,6 @@ final class FirstAdminInvitationTest extends TestCase
         $beforeBootstrapMigration?->__invoke($db);
         $bootstrap = require database_path('migrations/2026_09_01_000005_create_atomic_bootstrap_evidence.php');
         $bootstrap->up($db);
-        $this->app['config']->set('fight.bootstrap.system_id', SystemId::generate()->toString());
         // Avoid empty APP_KEY in arbitrary developer configuration without exposing any credential.
         $this->app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('K', 32)));
         Queue::fake();

@@ -8,9 +8,8 @@ an administrator, or sends an invitation. Confirmation does not override databas
 
 Start the [selected checkout](LOCAL_TOOLING.md#select-the-checkout) through Agent OS and verify its returned
 enrolled HTTPS origin before using Artisan. Credential mail requires the configured HTTPS origin.
-The configured `FIGHT_BOOTSTRAP_SYSTEM_ID` supplies AccessControl audit attribution. Use
-`00000000-0000-0000-0000-000000000000` for local setup. Apply migrations explicitly. Use disposable data to
-check this procedure.
+Bootstrap and invitation recovery use AccessControl's built-in System actor for audit attribution.
+Apply migrations explicitly. Use disposable data to check this procedure.
 
 ```sh
 ./bin/artisan migrate --force

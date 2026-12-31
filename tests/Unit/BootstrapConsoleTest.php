@@ -25,7 +25,6 @@ use Fight\Common\Application\Messaging\Command\AsynchronousCommandBus;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
-use Illuminate\Config\Repository;
 use Illuminate\Foundation\Application;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -45,7 +44,6 @@ final class BootstrapConsoleTest extends TestCase
     protected function setUp(): void
     {
         $this->app = new Application();
-        $this->app->instance('config', new Repository());
     }
 
     #[DataProvider('invalidNativeArguments')]
@@ -72,15 +70,12 @@ final class BootstrapConsoleTest extends TestCase
     {
         $this->app->instance(QueryBus::class, self::createStub(QueryBus::class));
         $this->app->instance(AsynchronousCommandBus::class, self::createStub(AsynchronousCommandBus::class));
-        $configuredSystem = SystemId::generate()->toString();
-        $this->app['config']->set('fight.bootstrap.system_id', $configuredSystem);
         $commands = self::createMock(SynchronousCommandBus::class);
         $commands->expects(self::never())->method('execute');
         $this->replaceBootstrapBus($commands);
 
         self::assertSame(2, $this->runCommand('access:bootstrap:admin', ['email' => 'invalid-secret', '--confirm' => true]));
-        self::assertStringContainsString('Check the mailbox input', $this->output->fetch());
-        self::assertStringNotContainsString('invalid-secret', $this->output->fetch());
+        self::assertSame("Check the mailbox input.\n", $this->output->fetch());
         self::assertSame(2, $this->runCommand('access:bootstrap:admin', ['email' => 'fixture@example.test']));
         self::assertStringContainsString('confirmation', $this->output->fetch());
         self::assertSame(2, $this->runCommand('access:bootstrap:admin', ['email' => 'fixture@example.test', '--confirm' => true], new BufferedOutput(OutputInterface::VERBOSITY_SILENT)));
@@ -90,14 +85,11 @@ final class BootstrapConsoleTest extends TestCase
     public function test_bootstrap_reports_safe_failure_and_retains_the_attempt_id(Throwable $failure, string $message): void
     {
         $this->app->instance(QueryBus::class, self::createStub(QueryBus::class));
-        $system = SystemId::generate();
-        $this->app['config']->set('fight.bootstrap.system_id', $system->toString());
         $commands = self::createMock(SynchronousCommandBus::class);
-        $id = null;
+        $attempt = null;
         $commands->expects(self::once())->method('execute')->willReturnCallback(
-            static function (BootstrapSuperAdmin $command) use ($system, $failure, &$id): never {
-                self::assertEquals($system, $command->getSystemId());
-                $id = $command->getUserId()->toString();
+            static function (BootstrapSuperAdmin $command) use ($failure, &$attempt): never {
+                $attempt = $command;
                 throw $failure;
             }
         );
@@ -109,7 +101,9 @@ final class BootstrapConsoleTest extends TestCase
 
         self::assertSame(1, $this->runCommand('access:bootstrap:admin', ['email' => 'fixture@example.test', '--confirm' => true], $output));
         $result = $output->fetch();
-        self::assertStringContainsString('Bootstrap User ID: '.$id, $result);
+        self::assertInstanceOf(BootstrapSuperAdmin::class, $attempt);
+        self::assertEquals(SystemId::generate(), $attempt->getSystemId());
+        self::assertStringContainsString('Bootstrap User ID: '.$attempt->getUserId()->toString(), $result);
         self::assertStringContainsString($message, $result);
         self::assertStringNotContainsString('fixture@example.test', $result);
         self::assertStringNotContainsString('private raw diagnostics', $result);
@@ -123,13 +117,12 @@ final class BootstrapConsoleTest extends TestCase
 
     public function test_confirmed_setup_reports_pending_even_when_the_exact_delivery_wakeup_fails(): void
     {
-        $system = SystemId::generate();
         $delivery = ActivationDeliveryId::generate();
-        $this->app['config']->set('fight.bootstrap.system_id', $system->toString());
         $commands = self::createMock(SynchronousCommandBus::class);
         $user = null;
         $commands->expects(self::once())->method('execute')->willReturnCallback(
             static function (BootstrapSuperAdmin $command) use (&$user): void {
+                self::assertEquals(SystemId::generate(), $command->getSystemId());
                 $user = $command->getUserId();
             }
         );
@@ -142,9 +135,10 @@ final class BootstrapConsoleTest extends TestCase
             }
         );
         $queue = self::createMock(AsynchronousCommandBus::class);
+        $wakeup = null;
         $queue->expects(self::once())->method('execute')->willReturnCallback(
-            static function (DeliverUserInvitation $command) use (&$user, $system, $delivery): never {
-                self::assertEquals(new DeliverUserInvitation($system, $user, $delivery), $command);
+            static function (DeliverUserInvitation $command) use (&$wakeup): never {
+                $wakeup = $command;
                 throw new RuntimeException('private raw diagnostics');
             }
         );
@@ -154,6 +148,7 @@ final class BootstrapConsoleTest extends TestCase
 
         self::assertSame(0, $this->runCommand('access:bootstrap:admin', ['email' => 'fixture@example.test', '--confirm' => true]));
         $output = $this->output->fetch();
+        self::assertEquals(new DeliverUserInvitation(SystemId::generate(), $user, $delivery), $wakeup);
         self::assertStringContainsString('Pending Super Admin prepared', $output);
         self::assertStringContainsString('Recovery will inspect committed work', $output);
         self::assertStringNotContainsString('private raw diagnostics', $output);
@@ -161,10 +156,8 @@ final class BootstrapConsoleTest extends TestCase
 
     public function test_recovery_inspection_and_retry_keep_the_same_user_and_generation(): void
     {
-        $system = SystemId::generate();
         $id = UserId::generate();
         $delivery = ActivationDeliveryId::generate();
-        $this->app['config']->set('fight.bootstrap.system_id', $system->toString());
         $queries = self::createStub(QueryBus::class);
         $queries->method('fetch')->willReturnCallback(static function (GetUserById | FindInvitationDeliveryStatus $query) use ($id, $delivery): mixed {
             self::assertEquals($id, $query->getUserId());
@@ -173,7 +166,7 @@ final class BootstrapConsoleTest extends TestCase
             return $query instanceof GetUserById ? new UserView($id, EmailAddress::fromString('fixture@example.test'), UserState::PENDING_ACTIVATION, [], $at, $at) : self::invitation($id, $delivery);
         });
         $commands = self::createMock(SynchronousCommandBus::class);
-        $commands->expects(self::once())->method('execute')->with(new RetryInvitationDelivery($system, $id, $delivery));
+        $commands->expects(self::once())->method('execute')->with(new RetryInvitationDelivery(SystemId::generate(), $id, $delivery));
         $this->app->instance(QueryBus::class, $queries);
         $this->replaceBootstrapBus($commands);
 
@@ -203,6 +196,9 @@ final class BootstrapConsoleTest extends TestCase
         $commands = self::createMock(SynchronousCommandBus::class);
         $commands->expects(self::never())->method('execute');
         $this->replaceBootstrapBus($commands);
+
+        self::assertSame(1, $this->runCommand('access:bootstrap:invitation', ['user' => 'not-a-user']));
+        self::assertStringContainsString('Inspect the original User', $this->output->fetch());
 
         $input = ['user' => UserId::generate()->toString()];
         self::assertSame(2, $this->runCommand('access:bootstrap:invitation', $input, new BufferedOutput(OutputInterface::VERBOSITY_SILENT)));
