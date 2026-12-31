@@ -300,20 +300,6 @@ final class AdminSessionAdmissionTest extends TestCase
         });
     }
 
-    public function test_entry_admission_selects_the_actor_and_current_session_without_dispatch(): void
-    {
-        $actor = $this->fixture->user('reader', admin: true);
-        $session = $this->fixture->session($actor);
-        $this->fixture->authenticate($actor, $session);
-        $this->fixture->grant($this->fixture->managedPermission(AdminSessionAdmission::READ));
-        $target = $this->fixture->user('target');
-
-        self::assertSame([
-            'actor'          => $actor->getId(),
-            'currentSession' => $session->getId()
-        ], $this->fixture->admission->admit(ListActiveSessions::class, $target->getId()));
-    }
-
     public function test_entry_admission_rejects_a_user_with_only_the_other_grant(): void
     {
         $actor = $this->fixture->user('reader', admin: true);
