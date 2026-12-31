@@ -31,6 +31,7 @@ use Fight\AccessControl\Domain\AccessControl\RefreshSession\SessionRevocationRea
 use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
 use Fight\AccessControl\Domain\AccessControl\User\Exception\DuplicateEmailException;
 use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
@@ -245,6 +246,38 @@ final class PostgresAdminSessionAdaptersTest extends TestCase
         }
 
         self::assertSame($outcome === 'persisted', new EloquentUserRepository($db, new EloquentRoleRepository($db))->addWithRoleAssignments($user, [$role]));
+    }
+
+    #[DataProvider('bootstrapRoleOutcomes')]
+    public function test_pending_bootstrap_user_writes_only_the_exact_validated_assignments(string $outcome): void
+    {
+        $at = new DateTimeImmutable(self::INSTANT);
+        $user = User::invite(UserId::generate(), EmailAddress::fromString('bootstrap@example.test'), $at);
+        $role = Role::defineManaged(RoleId::generate(), RoleName::fromString('ROLE_USER'), [], $at);
+        if ($outcome !== 'mismatched') {
+            $user->assignRole($role->getId(), $at);
+        }
+        $roles = self::createMock(RoleRepository::class);
+        $roles->expects($outcome === 'mismatched' ? self::never() : self::once())->method('validateCurrent')
+            ->with(self::identicalTo($role))->willReturn($outcome !== 'stale');
+
+        $db = $this->getMockBuilder(PostgresConnection::class)->setConstructorArgs([null])
+            ->onlyMethods(['select', 'affectingStatement', 'insert', 'transactionLevel'])->getMock();
+        $db->method('transactionLevel')->willReturn(1);
+        $db->expects(in_array($outcome, ['reserved', 'persisted'], true) ? self::once() : self::never())
+            ->method('select')->with(self::stringContains('pending_email'), ['bootstrap@example.test'])
+            ->willReturn([(object) ['exists' => $outcome === 'reserved']]);
+        $writes = $outcome === 'persisted' ? self::once() : self::never();
+        $db->expects($writes)->method('affectingStatement')->with(self::stringContains('"access_users"'))->willReturn(1);
+        $db->expects($outcome === 'persisted' ? self::once() : self::never())->method('insert')->with(
+            self::stringContains('"access_user_roles"'),
+            [$role->getId()->toString(), $user->getId()->toString()]
+        )->willReturn(true);
+        if ($outcome === 'reserved') {
+            $this->expectException(DuplicateEmailException::class);
+        }
+
+        self::assertSame($outcome === 'persisted', new EloquentUserRepository($db, $roles)->addWithRoleAssignments($user, [$role]));
     }
 
     public static function bootstrapRoleOutcomes(): iterable

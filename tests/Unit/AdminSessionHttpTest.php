@@ -97,6 +97,17 @@ final class AdminSessionHttpTest extends TestCase
         AdminSessionInput::$method('invalid');
     }
 
+    #[TestWith(['mistyped-user', '90de0733-8566-4fb6-8fd9-ac39d6cb1f4a'])]
+    #[TestWith(['90de0733-8566-4fb6-8fd9-ac39d6cb1f4a', 'mistyped-session'])]
+    public function test_revoke_rejects_each_mistyped_route_id_before_dispatch(string $userId, string $sessionId): void
+    {
+        [$request, $admission] = $this->serving($userId, $sessionId);
+        $request->attributes->set(ApplicationData::class, new ApplicationData(['reason' => 'Retired device']));
+
+        $this->expectException(InvalidInput::class);
+        $this->input($admission)->handle($request, static fn () => self::fail('A malformed route ID reached the Action.'), 'revoke');
+    }
+
     public function test_http_dispatch_requires_active_admission_even_after_a_successful_middleware_chain(): void
     {
         $userId = $this->fixture->user('target')->getId()->toString();

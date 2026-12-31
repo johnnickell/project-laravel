@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
+use App\Application\AccessControl\Admission\RefreshSession\AdminSessionUserMissing;
 use App\Application\AccessControl\Admission\RefreshSession\AdmittedSessionOperation;
 use Closure;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
+use Fight\AccessControl\Application\AccessControl\Authorization\Service\SecurityContext;
+use Fight\AccessControl\Domain\AccessControl\Authorization\AuthenticatedUserPrincipal;
+use Fight\AccessControl\Domain\AccessControl\Authorization\PrincipalPermission;
 use Fight\AccessControl\Domain\AccessControl\Permission\Permission;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\Command\RevokeSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Event\RefreshSessionRevoked;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Exception\SessionAdministrationAuthorizationException;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\ListActiveSessions;
@@ -292,6 +298,76 @@ final class AdminSessionAdmissionTest extends TestCase
             $admitted->assertAllowed(ListActiveSessions::class, $actor);
             $admitted->assertAllowed(ListActiveSessions::class, $actor);
         });
+    }
+
+    public function test_entry_admission_rejects_a_user_with_only_the_other_grant(): void
+    {
+        $actor = $this->fixture->user('reader', admin: true);
+        $this->fixture->authenticate($actor, $this->fixture->session($actor));
+        $this->fixture->grant($this->fixture->managedPermission(AdminSessionAdmission::READ));
+        $target = $this->fixture->user('target');
+
+        $this->expectException(PermissionDenied::class);
+        $this->expectExceptionMessage('Session administration rejected.');
+        $this->fixture->admission->admit(RevokeSession::class, $target->getId());
+    }
+
+    #[TestWith(['self', PermissionDenied::class])]
+    #[TestWith(['missing', AdminSessionUserMissing::class])]
+    #[TestWith(['wrong grant', LogicException::class])]
+    public function test_target_admission_requires_the_exact_grant_and_another_existing_user(string $outcome, string $exception): void
+    {
+        [$actor, $context] = $this->targetContext(AdminSessionAdmission::READ, $outcome !== 'wrong grant');
+        $target = $this->fixture->user('target');
+        $id = match ($outcome) {
+            'self'    => $actor,
+            'missing' => UserId::generate(),
+            default   => $target->getId(),
+        };
+
+        $this->expectException($exception);
+        $this->fixture->admission->admitTarget(ListActiveSessions::class, $id, $context);
+    }
+
+    public function test_target_admission_cannot_use_a_snapshot_for_the_other_operation(): void
+    {
+        [, $context] = $this->targetContext(AdminSessionAdmission::READ);
+        $target = $this->fixture->user('target');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('A matching admitted User operation is required.');
+        $this->fixture->admission->admitTarget(RevokeSession::class, $target->getId(), $context);
+    }
+
+    public function test_revocation_scope_maps_the_selected_target_session(): void
+    {
+        [$actor, $context] = $this->targetContext(AdminSessionAdmission::REVOKE);
+        $target = $this->fixture->user('target');
+        $session = $this->fixture->session($target);
+
+        $command = $this->fixture->admission->admitRevocation($target->getId(), $session->getId(), $this->reason(), $context);
+
+        self::assertSame($actor, $command->getActorId());
+        self::assertSame($session->getId(), $command->getTargetSessionId());
+    }
+
+    public function test_revocation_scope_refuses_a_missing_session(): void
+    {
+        [, $context] = $this->targetContext(AdminSessionAdmission::REVOKE);
+        $target = $this->fixture->user('target');
+
+        $this->expectException(StateConflict::class);
+        $this->fixture->admission->admitRevocation($target->getId(), RefreshSessionId::generate(), $this->reason(), $context);
+    }
+
+    private function targetContext(string $permission, bool $correctGrant = true): array
+    {
+        $definition = $this->fixture->managedPermission($permission);
+        $this->fixture->grant($definition);
+        $actor = UserId::generate();
+        $grant = new PrincipalPermission($correctGrant ? $definition->getId() : PermissionId::generate(), $definition->getName());
+
+        return [$actor, new SecurityContext(new AuthenticatedUserPrincipal($actor, RefreshSessionId::generate(), 1, [], [$grant]))];
     }
 
     private function transaction(): TransactionalUnitOfWork

@@ -11,7 +11,6 @@ use App\Adapter\Http\Responder\Api\V1\Auth\RefreshResponder;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\SessionLifecycle;
 use Fight\AccessControl\Domain\AccessControl\Audit\AnonymousId;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
-use Fight\Common\Application\Error\Exception\StateConflict;
 use Illuminate\Http\Request;
 use SensitiveParameter;
 use Symfony\Component\HttpFoundation\Response;
@@ -36,11 +35,11 @@ final readonly class RefreshAction
             if ($credential === null) {
                 throw new AuthenticationRequired();
             }
-            $tokens = $this->sessions->refresh($credential, AnonymousId::generate())->getTokenSet();
+            $result = $this->sessions->refresh($credential, AnonymousId::generate());
         } catch (AuthenticationRequired $failure) {
             return $this->responder->terminal($request, $failure);
         }
 
-        return $this->responder->respond($tokens ?? throw new StateConflict());
+        return $this->responder->respond($result);
     }
 }
