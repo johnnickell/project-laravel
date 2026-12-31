@@ -31,9 +31,13 @@ use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Validation\Exception\ValidationException;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Config\Repository;
+use Illuminate\Container\Container;
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Filesystem\Filesystem;
+use Illuminate\Foundation\Application;
 use Illuminate\Http\JsonResponse as LaravelJsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\File;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -45,6 +49,8 @@ final class AccountResponseTest extends TestCase
     private const string NONCE = '__Secure-fight_laravel_csrf';
 
     private const string REFRESH = '__Secure-fight_laravel_refresh';
+
+    private const string SCHEMA_APP_PATH = '/application';
 
     #[TestWith([LoginResponder::class, true, true])]
     #[TestWith([ActivateInvitationResponder::class, false, true])]
@@ -197,11 +203,73 @@ final class AccountResponseTest extends TestCase
         $action->handle($request, 'Login');
     }
 
+    public function test_the_responder_returns_the_selected_forms_schema(): void
+    {
+        $schema = [
+            'schema_version' => 1,
+            'revision'       => str_repeat('a', 64),
+            'form_name'      => 'invitation_activation',
+            'fields'         => [
+                'password'              => ['client_field' => 'password', 'rules' => []],
+                'password_confirmation' => [
+                    'client_field' => 'password_confirmation',
+                    'rules'        => [[
+                        'type'       => 'Same',
+                        'args'       => ['password'],
+                        'message'    => 'The passwords must match.',
+                        'depends_on' => ['password']
+                    ]]
+                ]
+            ]
+        ];
+        $path = self::SCHEMA_APP_PATH.'/resources/validations/invitation_activation.validations.json';
+        $files = self::createMock(Filesystem::class);
+        $files->expects(self::once())->method('isFile')->with($path)->willReturn(true);
+        $files->expects(self::once())->method('json')->with($path, JSON_THROW_ON_ERROR)->willReturn($schema);
+
+        self::withSchemaFilesystem($files, static function () use ($schema): void {
+            $response = new AccountFormResponder()->respond('invitation_activation');
+
+            self::assertSame(200, $response->getStatusCode());
+            self::assertSame(['status' => 'success', 'data' => $schema], $response->getData(true));
+        });
+    }
+
+    public function test_the_responder_does_not_read_json_for_a_missing_form(): void
+    {
+        $files = self::createMock(Filesystem::class);
+        $files->expects(self::once())->method('isFile')
+            ->with(self::SCHEMA_APP_PATH.'/resources/validations/password_change.validations.json')->willReturn(false);
+        $files->expects(self::never())->method('json');
+
+        $this->expectException(ResourceNotFound::class);
+        self::withSchemaFilesystem($files, static function (): void {
+            new AccountFormResponder()->respond('password_change');
+        });
+    }
+
     public function test_an_unrecognized_form_name_does_not_expose_validation_details(): void
     {
         $failure = ValidationException::fromErrors(['password' => ['The passwords must match.']]);
 
         self::assertInstanceOf(InvalidInput::class, new AccountFormResponder()->failure('Login', $failure));
+    }
+
+    private static function withSchemaFilesystem(Filesystem $files, callable $test): void
+    {
+        $previous = Container::getInstance();
+        $previousFacade = File::getFacadeApplication();
+        $app = new Application(self::SCHEMA_APP_PATH);
+        $app->instance('files', $files);
+        File::clearResolvedInstance('files');
+        File::setFacadeApplication($app);
+        try {
+            $test();
+        } finally {
+            File::clearResolvedInstance('files');
+            File::setFacadeApplication($previousFacade);
+            Container::setInstance($previous);
+        }
     }
 
     private function sessionResponse(ExceptionHandler $errors): SessionResponse

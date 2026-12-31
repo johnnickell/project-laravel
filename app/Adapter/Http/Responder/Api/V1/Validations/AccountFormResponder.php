@@ -51,7 +51,7 @@ final class AccountFormResponder
         $path = base_path(self::DIRECTORY.'/'.$form.'.validations.json');
 
         /** @var FormSchema|null $schema The build checks the packaged JSON against the declarations. */
-        $schema = is_file($path) ? File::json($path, JSON_THROW_ON_ERROR) : null;
+        $schema = File::isFile($path) ? File::json($path, JSON_THROW_ON_ERROR) : null;
 
         return $schema;
     }
