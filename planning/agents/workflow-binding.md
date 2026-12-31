@@ -13,18 +13,14 @@ its Git root, common directory, registrations, remote, branch, base and status. 
 [context](../../CONTEXT.md), [planning conventions](../CONVENTIONS.md), relevant records and local instructions.
 The skill's source checkout is not the target.
 
-Resolve each skill and its relative references from the actual harness-supplied metadata, trusted stage binding,
-or an exact resource supplied by the operator. Resource names below identify what to resolve, not where it's
-installed. An explicit-only skill can be absent from the advertised model list. If availability, a needed
-reference, trusted role or checkout identity cannot be established, name the missing capability or fact, affected
-action and owner (operator, harness or evidence owner), and stop that action. Do not guess paths, scan private
-runs, copy skills, install tools, switch executors or silently substitute Work for Build.
+Resolve shared skills and their references from the supplied Fight Agent OS skill directory.
+Use this repository's instructions, TASK, checkout, base, commands and publication limits.
 
 | Need | Provider capability, when available and authorized |
 | --- | --- |
 | Recommend what's next | `next` if supplied; use Laravel's Board-first entry even without a skill invocation. |
 | Resolve a Wayfinder decision or decompose approved scope | `wayfinder` for the map's decision; `grill` for an approved EPIC destination, `to-tickets` for an approved EPIC's requirements, `to-tasks` for accepted TICKET requirements. `fix` prepares a bounded standalone bug TASK for approval, not implementation. Follow the selected skill's inputs and local approvals. |
-| Coordinate approved implementation or confirmed repair | `/skill:build TASK-NNNNN` with an actual TASK ID, when the operator selects it and the supported stage engine can bind fresh roles. The coordinator owns stage continuation and the original ledger, subject lock, model pins and shared revision allowance; resume those rather than starting a nested Build or resetting usage. |
+| Coordinate approved implementation or confirmed repair | Use `build TASK-NNNNN` for the selected TASK within the delegated authority. |
 | Implement alone, or carry out an assigned Engineer stage | `work` with the exact TASK; deliver a committed candidate and gate/resource handoff, not independent acceptance. |
 | Independently assess the committed candidate | `review` with the exact TASK; publish the canonical technical report. |
 | Independently exercise applicable behavior | The `qa` agent with the exact TASK after technical acceptance runs the checks and collects evidence for the canonical QA report. Executable instructions can need QA without a UI. |
@@ -35,9 +31,7 @@ actual evidence, not the default recommendation alone. The local lifecycle is EP
 `EPIC-NNNNN`, `TICKET-NNNNN` and `TASK-NNNNN` live in `planning/epics/NNNNN-EPIC.md`,
 `planning/tickets/NNNNN-TICKET.md` and `planning/tasks/NNNNN-TASK.md`. Preserve numeric IDs and dependency edges;
 TICKETs are requirements, not execution subjects. [Standalone bugs](issue-tracker.md) retain `kind: bug` and an
-empty `ticket:`. Do not use retired aliases or a provider's Board. Delegated runs pass the resolved target and
-provider resources, TASK/requirements revision, selected checkout, canonical base and exact candidate in the
-private project context under the provider's `docs/engineering/PROJECT_CONTEXT.md`; a context file is not a role binding.
+empty `ticket:`. Pass the TASK, requirements, permissions, base, exact revision and relevant resources to each role.
 
 ## Use Laravel's commands and proof
 
@@ -79,7 +73,7 @@ match the selected checkout to its own registration. The **canonical base** is t
 selected feature worktree, a branch name, or the checkout supplying a skill. The **base commit** of a report is
 its assessed Git baseline, not necessarily the primary checkout's current HEAD. Build, Work and Sync use the
 [declared layout](../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support) only for fresh allocations.
-Resume the exact registered path and recover the run by project, TASK, run ID and revision. Land uses that path
+Resume the exact registered path and match evidence by project, TASK and revision. Land uses that path
 and its locator for teardown. The canonical evidence below does not move with source or runtime.
 
 Use only these canonical locations, under that base:
@@ -88,8 +82,7 @@ Use only these canonical locations, under that base:
 | --- | --- |
 | `.runs/reviews/<TASK-ID>/review.md` | Independent Review, `docs/engineering/REVIEW.md` (Review v3). |
 | `.runs/qa/<TASK-ID>/qa.md` | Independent QA, `docs/engineering/QA.md` and `QA_REPORT_TEMPLATE.md` (QA v1). Per-run reports/artifacts are under the TASK's `runs/<run-id>/`. |
-| `.runs/build/<TASK-ID>/active/` | Build/Sync's exclusive TASK lock; only the owning coordinator releases it. |
-| `.runs/build/<TASK-ID>/<run>/` | Build/Sync's private ledger, context and stage attempts; not independent verdicts. |
+| `.runs/build/<TASK-ID>/` | Historical Build and Sync context when available. |
 | `.runs/tasks/<TASK-ID>/runs/<run>/` | Work, Sync integration and Land handoffs, task logs, probes, manifests and delivery/cleanup receipts. |
 | `.runs/handoffs/<scope>/` | Genuine cross-task or package handoffs and their necessary attachments. |
 | `.runs/notes/<scope>/` | Working notes that do not belong to a TASK run. |
@@ -100,50 +93,16 @@ dated roots, direct TASK folders or separate Land tree. Runtime state and logs d
 - **Review:** Do not follow symlinks in the canonical report path. Reject a symlink in any directory component
   below the verified base or at `review.md` itself, even if it points inside the base.
 - **QA:** Follow `QA.md`, including rejecting symlinked output paths that escape the owned ignored directory.
-- **Build/Sync:** Use the same `<run>` for the ledger and TASK evidence. Use the run bound by the trusted stage
-  and give each attempt its own entry or file. Keep paths to the Work, Land and independent handoffs in the
-  ledger. Verify current lock ownership when continuing; reading a run does not claim it or release its lock.
-- **Work:** Use the assigned TASK run. Standalone Work allocates a unique run for new work and reuses that exact
-  run when continuing. Preserve the earlier attempts and record the candidate and gate evidence.
-- **Land:** Write TASK delivery and cleanup receipts in the same run as the assigned Work/Build/Sync handoff.
-  For a new standalone Land with no owning run, allocate a unique TASK run before writing. For a retry,
-  follow the exact original receipt and revision, including after source removal; keep an older linked receipt
-  readable in place. For a new write on a legacy continuation, record the historical link in the verified
-  TASK run rather than appending to a legacy tree or replacing the old receipt. If the original run cannot be
-  verified, hold for the evidence owner; do not choose the newest directory or invent a new run.
+- **Work and Land:** Preserve the original handoffs and exact revision. Record new results in the TASK run.
+  Check the live PR and remote branch before repeating any publication action. Resume interrupted retirement
+  with the original installation and locator. Retain older receipts as references.
 
-A fresh session starts from canonical Git metadata and the exact project, TASK, run and candidate. Follow the
-bound ledger or recorded handoff links, even if the source checkout no longer exists. Older receipt paths are
-read-only references and do not authorize cleanup. For Sync a legacy integration handoff is usable only if the
-provider verifies the settled Engineer attempt and exact integrated candidate for that run. Do not backfill a
-legacy path to get a new attempt admitted. An ambiguous, unwritable, aliased or unsafe base/path means an
-incomplete handoff to the repository/evidence owner, not a duplicate copy in the worktree or a chat verdict.
+Check the registered checkout, exact revision, active writers and matching evidence before resuming.
+Use fresh agents or direct handoffs for independent Standards and Spec reviews, then independent QA.
+A failed launch supplies no verdict. Start the missing assessment directly without a dispatcher or session receipt.
 
-### Adopt a compatible provider
-
-Laravel has no tracked `.pi/skills` overrides. The shared Harness binds the SDK evidence directory and exact
-Sync handoff; these Laravel instructions govern local writers, including standalone and manual handoffs. For a
-new or updated local override, use the table above and keep the shared role, authority and recovery checks.
-Do not copy the shared skills into Laravel or redirect their output with symlinks.
-
-Use a reviewed Fight Agent OS revision containing [PR #495](https://github.com/johnnickell/fight-agent-os/pull/495)
-and the historical [pilot #498](https://github.com/johnnickell/fight-agent-os/pull/498), or a compatible successor.
-An operator at a safe boundary should follow the provider's
-[install instructions](https://github.com/johnnickell/fight-agent-os/blob/17e6b612ce470c971008e2735c296de30e3c5570/harness/pi/README.md#install)
-and [adoption checks](https://github.com/johnnickell/fight-agent-os/blob/17e6b612ce470c971008e2735c296de30e3c5570/harness/pi/WORKFLOW.md#safe-boundary-adoption).
-For the provider's personal installation, run `./bin/install-harness` and `./bin/install-harness --check`
-from the reviewed Agent OS root. Select the matching shared skills as described in the provider guide; never
-load two engines. Then start a fresh client and verify the installed pair with a disposable run. Continue
-active older runs with their original compatible
-copy or hold the affected stage if it is unavailable. Do not migrate registrations, restart workers, or change
-shared configuration to clear a hold. A provider source revision or this document alone does not verify rollout.
-
-Review and QA each coordinate one canonical writer for that TASK, preserve history, publish by same-directory
-temporary file and atomic rename, and verify read-back under their provider contracts. QA preserves the prior
-report in run history and publishes INCOMPLETE at rerun start, before replacing it with the completed report.
-Keep existing numbered Review history; a canonical Review v2 remains usable if valid for the subject under the
-shared compatibility rules. Do not convert history or choose old files over a newer failed or incomplete report.
-Engineers, coordinators and Land consume reports; they do not write, repair or relabel independent verdicts.
+Independent Review and QA own their canonical reports. Preserve earlier results and publish updates atomically.
+Work, Build and Land cannot supply or change independent verdicts.
 
 ## Match the handoff before advancing
 
@@ -151,7 +110,7 @@ Match the canonical report and its referenced evidence to this repository, TASK 
 branch, full assessed base/head OIDs and working-tree state. For a dirty subject, verify the recorded file
 versions and any referenced ignored evidence. Read the independence declaration, findings, limitations and
 verdict, and confirm QA actually references the applicable technical review. A matching ID, clean status, old
-PASS, green build or completed SDK run is not acceptance. A missing report is normal at first Work intake;
+PASS, green build or worker exit is not acceptance. A missing report is normal at first Work intake;
 it cannot satisfy a later role's evidence prerequisite.
 
 When the candidate changes, follow the provider's `docs/engineering/LANDING.md` advancing-base, reconciliation
