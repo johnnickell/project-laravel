@@ -27,6 +27,9 @@ final class PostgresBootstrapEvidenceRepositoryTest extends TestCase
         $db->expects($state === 'no transaction' ? self::never() : self::once())->method('statement')
             ->with(self::stringContains('IN SHARE ROW EXCLUSIVE MODE NOWAIT'))->willReturn(true);
         $db->method('select')->willReturnCallback(static function (string $sql) use ($state): array {
+            if (str_contains($sql, 'pg_catalog.pg_db_role_setting')) {
+                return $state === 'restore fenced' ? [(object) ['fenced' => 1]] : [];
+            }
             if (str_contains($sql, '"access_bootstrap_installation"')) {
                 return $state === 'no sentinel' ? [] : [(object) ['user_id' => $state === 'committed' ? 'recorded' : null]];
             }
@@ -51,6 +54,7 @@ final class PostgresBootstrapEvidenceRepositoryTest extends TestCase
         yield ['legacy reservation', BootstrapEligibility::PENDING];
         yield ['marked grant', BootstrapEligibility::PENDING];
         yield ['existing user', BootstrapEligibility::OCCUPIED];
+        yield ['restore fenced', BootstrapEligibility::UNKNOWN];
         yield ['fresh sentinel', BootstrapEligibility::ELIGIBLE];
     }
 

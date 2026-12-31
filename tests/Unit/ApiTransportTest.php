@@ -9,6 +9,7 @@ use App\Adapter\Http\Error\ApiFailurePresentation;
 use App\Adapter\Http\Error\RedactedHttpDiagnostics;
 use App\Adapter\Http\Middleware\Api\V1\ApiTransport;
 use DateTimeImmutable;
+use Fight\Common\Adapter\Validation\PublicFormValidationFailed;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Illuminate\Config\Repository;
 use Illuminate\Container\Container;
@@ -88,6 +89,14 @@ final class ApiTransportTest extends TestCase
 
         self::assertSame('Bearer', $projector->project(new AuthenticationRequired(), 401)?->metadata()?->challenge());
         self::assertNull($projector->project(new RuntimeException('private failure'), 500));
+    }
+
+    public function test_public_validation_failure_projects_only_the_safe_field_errors(): void
+    {
+        $fields = ['body.password_confirmation' => ['The passwords must match.']];
+        $failure = PublicFormValidationFailed::fromErrors($fields);
+
+        self::assertSame(['fields' => $fields], new ApiFailurePresentation()->project($failure, 400)?->data());
     }
 
     public function test_diagnostics_share_only_the_server_correlation_never_the_failure(): void

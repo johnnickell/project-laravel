@@ -53,12 +53,15 @@ final readonly class ApiTransport
             $response = $next($request);
         }
 
-        if ($accountWire) {
-            $response->headers = AccountResponseHeaders::from($response->headers);
-        } else {
-            $response->headers->set('Cache-Control', 'no-store, private');
-        }
         $response->headers->set('X-Correlation-ID', $correlation);
+        if ($accountWire) {
+            return new Response(
+                (string) $response->getContent(),
+                $response->getStatusCode(),
+                AccountResponseHeaders::from($response->headers)
+            )->setProtocolVersion($response->getProtocolVersion());
+        }
+        $response->headers->set('Cache-Control', 'no-store, private');
 
         return $response;
     }

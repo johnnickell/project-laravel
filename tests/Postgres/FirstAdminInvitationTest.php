@@ -115,22 +115,28 @@ final class FirstAdminInvitationTest extends TestCase
 
     public function test_ambiguous_restore_refuses_confirmed_bootstrap_without_writes(): void
     {
-        $this->withInvitationSchema(function (Connection $db): void {
-            $this->app['config']->set('fight.bootstrap.fresh_install', false);
-            $installation = $db->table('access_bootstrap_installation')->sole();
-            self::assertNull($installation->user_id);
+        $db = DisposablePostgres::connect($this->app);
+        // Fence before loading the schema. This already-open connection did not inherit the database default.
+        $db->statement('ALTER DATABASE fight_test SET fight.bootstrap_restore = blocked');
+        try {
+            $this->withInvitationSchema(function (Connection $db): void {
+                $installation = $db->table('access_bootstrap_installation')->sole();
+                self::assertNull($installation->user_id);
 
-            self::assertSame(1, Artisan::call('access:bootstrap:admin', [
-                'email'     => 'first@example.test',
-                '--confirm' => true
-            ]));
-            self::assertStringContainsString('Fresh installation provisioning is required', Artisan::output());
-            self::assertEquals($installation, $db->table('access_bootstrap_installation')->sole());
-            foreach (['access_users', 'access_user_roles', 'access_roles', 'access_permissions', 'access_activation_grants'] as $table) {
-                self::assertSame(0, $db->table($table)->count());
-            }
-            Queue::assertNothingPushed();
-        });
+                self::assertSame(1, Artisan::call('access:bootstrap:admin', [
+                    'email'     => 'first@example.test',
+                    '--confirm' => true
+                ]));
+                self::assertStringContainsString('Bootstrap refused', Artisan::output());
+                self::assertEquals($installation, $db->table('access_bootstrap_installation')->sole());
+                foreach (['access_users', 'access_user_roles', 'access_roles', 'access_permissions', 'access_activation_grants'] as $table) {
+                    self::assertSame(0, $db->table($table)->count());
+                }
+                Queue::assertNothingPushed();
+            }, connection: $db);
+        } finally {
+            $db->statement('ALTER DATABASE fight_test RESET fight.bootstrap_restore');
+        }
     }
 
     public function test_confirmation_precedes_setup_and_permanent_evidence_outlives_the_account(): void
@@ -144,10 +150,11 @@ final class FirstAdminInvitationTest extends TestCase
 
             [$grants, $grant] = $this->bootstrapGrant($db);
             $userId = $grant->getUserId()->toString();
+            self::assertStringContainsString('Bootstrap User ID: '.$userId, Artisan::output());
             $evidence = $db->table('access_bootstrap_installation')->sole();
             self::assertSame($userId, $evidence->user_id);
             self::assertSame($grant->getDelivery()->getId()->toString(), $evidence->activation_delivery_id);
-            self::assertSame($this->app['config']->get('fight.bootstrap.system_id'), $evidence->system_id);
+            self::assertSame(SystemId::generate()->toString(), $evidence->system_id);
             self::assertTrue($grant->isBootstrap());
             self::assertSame(['ROLE_SUPER_ADMIN', 'ROLE_USER'], $db->table('access_user_roles')
                 ->join('access_roles', 'access_user_roles.role_id', '=', 'access_roles.id')->orderBy('name')->pluck('name')->all());
@@ -251,7 +258,6 @@ final class FirstAdminInvitationTest extends TestCase
     {
         $reserved = UserId::generate()->toString();
         $this->withInvitationSchema(function (Connection $db) use ($reserved): void {
-            $this->app['config']->set('fight.bootstrap.fresh_install', true);
             self::assertSame(1, Artisan::call('access:bootstrap:admin', [
                 'email'     => 'first@example.test',
                 '--confirm' => true
@@ -285,7 +291,6 @@ final class FirstAdminInvitationTest extends TestCase
             'synthetic-ciphertext'
         );
         $this->withInvitationSchema(function (Connection $db) use ($id, $legacy): void {
-            $this->app['config']->set('fight.bootstrap.fresh_install', true);
             $grants = $this->app->make(ActivationGrantRepository::class);
             $current = $grants->getLatestByUserId($id);
             self::assertNotNull($current);
@@ -475,7 +480,6 @@ final class FirstAdminInvitationTest extends TestCase
     /** @return array{ActivationGrantRepository, ActivationGrant} */
     private function bootstrapGrant(Connection $db): array
     {
-        $this->app['config']->set('fight.bootstrap.fresh_install', true);
         self::assertSame(0, Artisan::call('access:bootstrap:admin', ['email' => 'first@example.test', '--confirm' => true]));
         $grants = $this->app->make(ActivationGrantRepository::class);
         $initial = $grants->getLatestByUserId(UserId::fromString($db->table('access_bootstrap_installation')->sole()->user_id));
@@ -526,9 +530,9 @@ final class FirstAdminInvitationTest extends TestCase
         $this->app->instance(Clock::class, $clock);
     }
 
-    private function withInvitationSchema(Closure $test, ?Closure $beforeBootstrapMigration = null): void
+    private function withInvitationSchema(Closure $test, ?Closure $beforeBootstrapMigration = null, ?Connection $connection = null): void
     {
-        $db = DisposablePostgres::connect($this->app);
+        $db = $connection ?? DisposablePostgres::connect($this->app);
         $this->app->instance(Connection::class, $db);
         $this->app->instance('db.connection', $db);
         $migrations = [
@@ -542,7 +546,6 @@ final class FirstAdminInvitationTest extends TestCase
         $beforeBootstrapMigration?->__invoke($db);
         $bootstrap = require database_path('migrations/2026_09_01_000005_create_atomic_bootstrap_evidence.php');
         $bootstrap->up($db);
-        $this->app['config']->set('fight.bootstrap.system_id', SystemId::generate()->toString());
         // Avoid empty APP_KEY in arbitrary developer configuration without exposing any credential.
         $this->app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('K', 32)));
         Queue::fake();

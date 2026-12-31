@@ -27,8 +27,13 @@ use Symfony\Component\HttpFoundation\Response;
 final class ValidateInput
 {
     /** @param Closure(Request): Response $next */
-    public function handle(#[SensitiveParameter] Request $request, Closure $next, string $source, ?string $operation = null, string $limit = '0'): Response
-    {
+    public function handle(
+        #[SensitiveParameter] Request $request,
+        Closure $next,
+        string $source,
+        ?string $operation = null,
+        string $limit = '0'
+    ): Response {
         $route = $request->route();
         $declaration = null;
         if ($route instanceof Route && ($class = $route->getControllerClass()) !== null) {
@@ -83,7 +88,10 @@ final class ValidateInput
     {
         $raw = stream_get_contents($request->getContent(true), 8193);
         $type = strtolower(trim(explode(';', (string) $request->headers->get('Content-Type'), 2)[0]));
-        if ($type !== 'application/json' || $raw === false || strlen($raw) > 8192 || $request->server->get('QUERY_STRING', '') !== '') {
+        if (
+            $type !== 'application/json' || $raw === false || strlen($raw) > 8192
+            || $request->server->get('QUERY_STRING', '') !== ''
+        ) {
             throw new InvalidInput();
         }
 

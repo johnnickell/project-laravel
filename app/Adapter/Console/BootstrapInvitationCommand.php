@@ -17,7 +17,6 @@ use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
-use Illuminate\Contracts\Config\Repository;
 use Override;
 use Symfony\Component\Console\Output\OutputInterface;
 use Throwable;
@@ -35,7 +34,7 @@ final class BootstrapInvitationCommand extends BootstrapCommand
     /**
      * Inspects or recovers the original invitation at the selected generation
      */
-    public function handle(Repository $config, QueryBus $queries, SynchronousCommandBus $commands): int
+    public function handle(QueryBus $queries, SynchronousCommandBus $commands): int
     {
         if ($this->output->isSilent()) {
             return self::INVALID;
@@ -81,9 +80,8 @@ final class BootstrapInvitationCommand extends BootstrapCommand
                 throw new StateConflict('The requested bootstrap invitation is no longer current and pending.');
             }
 
-            $systemId = SystemId::fromString((string) $config->get('fight.bootstrap.system_id'));
             $command = $operation === 'retry' ? RetryInvitationDelivery::class : ResendInvitationDelivery::class;
-            $commands->execute(new $command($systemId, $userId, $expected));
+            $commands->execute(new $command(SystemId::generate(), $userId, $expected));
         } catch (StateConflict) {
             $this->output->writeln(
                 'Recovery refused. Inspect the original User and exact invitation.',

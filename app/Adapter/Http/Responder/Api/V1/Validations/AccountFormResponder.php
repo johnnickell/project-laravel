@@ -14,7 +14,12 @@ use Illuminate\Support\Facades\File;
 /**
  * Serves the build's public schema and uses it to allowlist field error messages.
  *
- * @phpstan-type FormSchema array{schema_version: int, form_name: string, revision: string, fields: array<string, array{client_field: string, rules: list<array{message: string}>}>}
+ * @phpstan-type FormSchema array{
+ *     schema_version: int,
+ *     form_name: string,
+ *     revision: string,
+ *     fields: array<string, array{client_field: string, rules: list<array{message: string}>}>
+ * }
  */
 final class AccountFormResponder
 {
@@ -22,7 +27,10 @@ final class AccountFormResponder
 
     public function respond(string $form): JsonResponse
     {
-        return new JsonResponse(['status' => 'success', 'data' => $this->schema($form) ?? throw new ResourceNotFound()]);
+        return new JsonResponse([
+            'status' => 'success',
+            'data'   => $this->schema($form) ?? throw new ResourceNotFound()
+        ]);
     }
 
     public function failure(string $form, ValidationException $failure): InvalidInput|PublicFormValidationFailed

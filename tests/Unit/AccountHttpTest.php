@@ -276,17 +276,21 @@ final class AccountHttpTest extends TestCase
     {
         $login = $this->send('GET', '/validations/login')->assertOk()->assertJsonPath('data.form_name', 'login');
         self::assertSame(['email', 'password'], array_keys($login->json('data.fields')));
+        self::assertSame(1, $login->json('data.schema_version'));
+        self::assertSame(['254'], array_column($login->json('data.fields.email.rules'), 'args', 'type')['MaxLength']);
         $result = $this->send('GET', '/validations/invitation_activation')->assertOk()->assertJsonPath('data.schema_version', 1);
         self::assertSame(['password', 'password_confirmation'], array_keys($result->json('data.fields')));
+        $confirmation = array_column($result->json('data.fields.password_confirmation.rules'), null, 'type')['Same'];
+        self::assertSame(['password'], $confirmation['depends_on']);
         self::assertMatchesRegularExpression('/\A[a-f0-9]{64}\z/', $result->json('data.revision'));
         self::assertSame($login->json('data.revision'), $result->json('data.revision'));
-        foreach (['password_change', 'Login', 'admin_session_list', 'admin_session_revoke'] as $form) {
+        foreach (['password_change', 'Login', 'admin_session_list', 'admin_session_revoke', 'internal'] as $form) {
             $this->send('GET', '/validations/'.$form)->assertNotFound()->assertHeader('Cache-Control', 'no-store');
         }
         $this->send('GET', '/auth/login')->assertStatus(405)->assertHeader('Allow', 'POST');
     }
 
-    public function test_mismatched_activation_passwords_return_the_published_field_error_without_consuming_the_grant(): void
+    public function test_activation_password_mismatch_returns_the_published_error_without_consuming_the_grant(): void
     {
         $this->bootstrapProof();
         $response = $this->mutate('activate', [
@@ -295,7 +299,10 @@ final class AccountHttpTest extends TestCase
             'password'              => self::PASSWORD,
             'password_confirmation' => 'Different password'
         ])->assertStatus(400)->assertHeaderMissing('Set-Cookie');
-        self::assertSame(['status' => 'fail', 'data' => ['fields' => ['body.password_confirmation' => ['The passwords must match.']]]], $response->json());
+        self::assertSame([
+            'status' => 'fail',
+            'data'   => ['fields' => ['body.password_confirmation' => ['The passwords must match.']]]
+        ], $response->json());
         self::assertFalse($this->grant->isConsumed());
     }
 

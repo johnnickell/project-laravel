@@ -21,24 +21,41 @@ use SensitiveParameter;
 
 final readonly class ActivateInvitationAction
 {
-    private const string PASSWORD_RULES = 'required|type[string]|min_length[8]|max_length['.AccountForm::PASSWORD_MAX.']';
+    private const string PASSWORD = 'required|type[string]|min_length[8]|max_length['.AccountForm::PASSWORD_MAX.']';
 
-    public function __construct(private UserAuthentication $authentication, private ActivateInvitationResponder $responder)
-    {
+    public function __construct(
+        private UserAuthentication $authentication,
+        private ActivateInvitationResponder $responder
+    ) {
     }
 
     #[Middleware(ValidateInput::class.':account,activation,15')]
     #[Validation(formName: 'invitation_activation', rules: [
-        ['field' => 'password', 'label' => 'new password', 'rules' => self::PASSWORD_RULES, 'errors' => AccountForm::MESSAGES],
+        [
+            'field'  => 'password',
+            'label'  => 'new password',
+            'rules'  => self::PASSWORD,
+            'errors' => AccountForm::MESSAGES
+        ],
         ['field' => 'password', 'label' => 'new password', 'rules' => 'match[/\A[^\x00]*\z/]', 'serverOnly' => true],
         [
             'field'  => 'password_confirmation',
             'label'  => 'password confirmation',
-            'rules'  => self::PASSWORD_RULES.'|same[password]',
+            'rules'  => self::PASSWORD.'|same[password]',
             'errors' => AccountForm::MESSAGES + ['same' => 'The passwords must match.']
         ],
-        ['field' => 'user_id', 'label' => 'user', 'rules' => 'required|type[string]|max_length[36]|uuid', 'serverOnly' => true],
-        ['field' => 'credential', 'label' => 'invitation credential', 'rules' => 'required|type[string]|match[/\A[0-9a-f]{64}\z/]', 'serverOnly' => true]
+        [
+            'field'      => 'user_id',
+            'label'      => 'user',
+            'rules'      => 'required|type[string]|max_length[36]|uuid',
+            'serverOnly' => true
+        ],
+        [
+            'field'      => 'credential',
+            'label'      => 'invitation credential',
+            'rules'      => 'required|type[string]|match[/\A[0-9a-f]{64}\z/]',
+            'serverOnly' => true
+        ]
     ])]
     public function handle(#[SensitiveParameter] Request $request): JsonResponse
     {
@@ -48,7 +65,13 @@ final readonly class ActivateInvitationAction
         $fields = $input->toArray();
         ['user_id' => $userId, 'credential' => $credential, 'password' => $password] = $fields;
         try {
-            $tokens = $this->authentication->activate(UserId::fromString($userId), $credential, $password, false, AnonymousId::generate());
+            $tokens = $this->authentication->activate(
+                UserId::fromString($userId),
+                $credential,
+                $password,
+                false,
+                AnonymousId::generate()
+            );
         } catch (AuthenticationRequired | StateConflict) {
             throw new StateConflict();
         }

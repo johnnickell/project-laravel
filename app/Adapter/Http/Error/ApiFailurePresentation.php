@@ -18,8 +18,12 @@ final class ApiFailurePresentation implements SafeHttpProjector
     public function project(Throwable $failure, int $status): ?SafeHttpPresentation
     {
         return match (true) {
-            $status === 401                                => new SafeHttpPresentation(metadata: new SafeHttpMetadata(challenge: 'Bearer')),
-            $failure instanceof PublicFormValidationFailed => new SafeHttpPresentation(data: ['fields' => $failure->getErrors()]),
+            $status === 401                                => new SafeHttpPresentation(
+                metadata: new SafeHttpMetadata(challenge: 'Bearer')
+            ),
+            $failure instanceof PublicFormValidationFailed => new SafeHttpPresentation(
+                data: ['fields' => $failure->getErrors()]
+            ),
             default                                        => null,
         };
     }

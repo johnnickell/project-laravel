@@ -107,6 +107,17 @@ final class AccountTransportTest extends TestCase
         $this->transport->object($request);
     }
 
+    public function test_mutation_decodes_the_object_and_reads_the_scoped_refresh_cookie(): void
+    {
+        $request = $this->mutation('{"remember":true}');
+        $credential = str_repeat('ab', 32);
+        self::assertNull($this->transport->credential($request));
+        $request->headers->set('Cookie', $request->headers->get('Cookie').'; __Secure-fight_laravel_refresh='.$credential);
+
+        self::assertSame(['remember' => true], $this->transport->object($request));
+        self::assertSame($credential, $this->transport->credential($request));
+    }
+
     public function test_read_bootstrap_does_not_accept_a_body(): void
     {
         $this->expectException(InvalidInput::class);
