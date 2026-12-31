@@ -20,7 +20,9 @@ require __DIR__.'/../vendor/autoload.php';
 /** @var Application $app */
 $app = require_once __DIR__.'/../bootstrap/app.php';
 
-$request = Request::capture();
+// Keep the raw JSON body for the admitted route to decode, not Laravel's eager JSON bag.
+Request::enableHttpMethodParameterOverride();
+$request = Request::createFromGlobals();
 // Unenrolled previews and production have no managed relay record.
 $identity = @file_get_contents('/run/preview-identity/relay.json', length: 1024);
 if ($identity !== false) {

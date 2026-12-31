@@ -274,11 +274,29 @@ final class AccountHttpTest extends TestCase
 
     public function test_public_schema_is_versioned_without_publishing_identity_or_private_operations(): void
     {
-        $this->send('GET', '/validations/login')->assertOk()->assertJsonPath('data.form_name', 'login');
+        $login = $this->send('GET', '/validations/login')->assertOk()->assertJsonPath('data.form_name', 'login');
+        self::assertSame(['email', 'password'], array_keys($login->json('data.fields')));
         $result = $this->send('GET', '/validations/invitation_activation')->assertOk()->assertJsonPath('data.schema_version', 1);
         self::assertSame(['password', 'password_confirmation'], array_keys($result->json('data.fields')));
-        $this->send('GET', '/validations/password_change')->assertNotFound()->assertHeader('Cache-Control', 'no-store');
+        self::assertMatchesRegularExpression('/\A[a-f0-9]{64}\z/', $result->json('data.revision'));
+        self::assertSame($login->json('data.revision'), $result->json('data.revision'));
+        foreach (['password_change', 'Login', 'admin_session_list', 'admin_session_revoke'] as $form) {
+            $this->send('GET', '/validations/'.$form)->assertNotFound()->assertHeader('Cache-Control', 'no-store');
+        }
         $this->send('GET', '/auth/login')->assertStatus(405)->assertHeader('Allow', 'POST');
+    }
+
+    public function test_mismatched_activation_passwords_return_the_published_field_error_without_consuming_the_grant(): void
+    {
+        $this->bootstrapProof();
+        $response = $this->mutate('activate', [
+            'user_id'               => $this->user->getId()->toString(),
+            'credential'            => self::CREDENTIAL,
+            'password'              => self::PASSWORD,
+            'password_confirmation' => 'Different password'
+        ])->assertStatus(400)->assertHeaderMissing('Set-Cookie');
+        self::assertSame(['status' => 'fail', 'data' => ['fields' => ['body.password_confirmation' => ['The passwords must match.']]]], $response->json());
+        self::assertFalse($this->grant->isConsumed());
     }
 
     #[TestWith(['login', ['email' => 'not-an-email', 'password' => 'anything', 'remember' => false]])]
@@ -290,7 +308,10 @@ final class AccountHttpTest extends TestCase
     public function test_declined_input_does_not_change_cookie_authority(string $operation, array $fields): void
     {
         $this->bootstrapProof();
-        $this->mutate($operation, $fields)->assertStatus(400)->assertHeaderMissing('Set-Cookie');
+        $this->mutate($operation, $fields)->assertStatus(400)->assertHeaderMissing('Set-Cookie')->assertExactJson([
+            'status' => 'fail',
+            'data'   => ['message' => 'Invalid input.']
+        ]);
     }
 
     public function test_throttled_endpoint_reports_a_safe_retry_after_without_testing_passwords(): void

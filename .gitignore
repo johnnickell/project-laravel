@@ -23,6 +23,7 @@ graphify-out/
 /public/fonts-manifest.dev.json
 /public/hot
 /public/storage
+/resources/validations/
 /storage/*.key
 /storage/pail
 /vendor

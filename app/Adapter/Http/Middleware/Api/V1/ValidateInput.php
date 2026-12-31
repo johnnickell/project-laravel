@@ -4,16 +4,21 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Middleware\Api\V1;
 
+use App\Adapter\Http\Authentication\Api\V1\AccountAttempts;
+use App\Adapter\Http\Authentication\Api\V1\AccountTransport;
+use App\Adapter\Http\Responder\Api\V1\Validations\AccountFormResponder;
 use Closure;
 use Fight\Common\Application\Attribute\Validation;
 use Fight\Common\Application\Error\Exception\InvalidInput;
 use Fight\Common\Application\Validation\Data\ApplicationData;
+use Fight\Common\Application\Validation\Data\JsonObjectDecoder;
 use Fight\Common\Application\Validation\Exception\ValidationException;
 use Fight\Common\Application\Validation\ValidationService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use LogicException;
 use ReflectionMethod;
+use SensitiveParameter;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -22,7 +27,7 @@ use Symfony\Component\HttpFoundation\Response;
 final class ValidateInput
 {
     /** @param Closure(Request): Response $next */
-    public function handle(Request $request, Closure $next, string $source): Response
+    public function handle(#[SensitiveParameter] Request $request, Closure $next, string $source, ?string $operation = null, string $limit = '0'): Response
     {
         $route = $request->route();
         $declaration = null;
@@ -36,17 +41,15 @@ final class ValidateInput
         $input = match ($source) {
             'query'      => $this->query($request),
             'json-field' => $this->jsonField($request),
+            'account'    => $this->account($request, $operation, (int) $limit),
             default      => throw new LogicException('Unknown validation input source.')
         };
-        $rules = $declaration->newInstance()->rules();
-        if (array_diff_key($input, array_column($rules, 'rules', 'field')) !== []) {
-            throw new InvalidInput();
-        }
-        /** @var array<string, string> $input Only declared field names remain. */
+        $validation = $declaration->newInstance();
         try {
-            $data = new ValidationService()->validate($input, $rules);
-        } catch (ValidationException) {
-            throw new InvalidInput();
+            $data = new ValidationService()->validateDeclared($input, $validation);
+        } catch (ValidationException $failure) {
+            $form = $validation->formName();
+            throw $form === null ? new InvalidInput() : app(AccountFormResponder::class)->failure($form, $failure);
         }
 
         $request->attributes->set(ApplicationData::class, $data);
@@ -75,23 +78,28 @@ final class ValidateInput
         return $values;
     }
 
-    /** @return array<array-key, string> */
-    private function jsonField(Request $request): array
+    /** @return array<string, mixed> */
+    private function jsonField(#[SensitiveParameter] Request $request): array
     {
-        $raw = $request->getContent();
+        $raw = stream_get_contents($request->getContent(true), 8193);
         $type = strtolower(trim(explode(';', (string) $request->headers->get('Content-Type'), 2)[0]));
-        // Check for exactly one string member before decoding could collapse duplicate names.
-        $string = '"(?:[^"\\\\]++|\\\\.)*"';
-        if (
-            $type !== 'application/json' || strlen($raw) > 8192
-            || preg_match('~\A[ \t\r\n]*\{[ \t\r\n]*'.$string.'[ \t\r\n]*:[ \t\r\n]*'.$string.'[ \t\r\n]*\}[ \t\r\n]*\z~s', $raw) !== 1
-            || $request->server->get('QUERY_STRING', '') !== ''
-        ) {
+        if ($type !== 'application/json' || $raw === false || strlen($raw) > 8192 || $request->server->get('QUERY_STRING', '') !== '') {
             throw new InvalidInput();
         }
-        /** @var array<array-key, string>|null $input The wire shape above permits only a string key and value. */
-        $input = json_decode($raw, true);
 
-        return $input ?? throw new InvalidInput();
+        // Revoke's closed declaration requires its one string field.
+        return JsonObjectDecoder::decode($raw);
+    }
+
+    /** @return array<string, mixed> */
+    private function account(#[SensitiveParameter] Request $request, ?string $operation, int $limit): array
+    {
+        // Resolve the HTTPS-bound transport only for browser account routes.
+        $input = app(AccountTransport::class)->object($request);
+        if ($operation !== null) {
+            app(AccountAttempts::class)->check($request, $operation, $limit);
+        }
+
+        return $input;
     }
 }

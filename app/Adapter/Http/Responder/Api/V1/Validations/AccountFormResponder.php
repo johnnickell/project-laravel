@@ -4,48 +4,52 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Responder\Api\V1\Validations;
 
-use App\Adapter\Http\Input\Api\V1\Auth\AccountInput;
+use Fight\Common\Adapter\Validation\PublicFormValidationFailed;
+use Fight\Common\Application\Error\Exception\InvalidInput;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
+use Fight\Common\Application\Validation\Exception\ValidationException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\File;
 
 /**
- * Publishes only supported public form rules, never package authority or internal spec.
+ * Serves the build's public schema and uses it to allowlist field error messages.
+ *
+ * @phpstan-type FormSchema array{schema_version: int, form_name: string, revision: string, fields: array<string, array{client_field: string, rules: list<array{message: string}>}>}
  */
 final class AccountFormResponder
 {
+    public const string DIRECTORY = 'resources/validations';
+
     public function respond(string $form): JsonResponse
     {
-        $fields = match ($form) {
-            'login' => [
-                'email'    => self::field('email', 'email address', 1, AccountInput::EMAIL_MAX),
-                'password' => self::field('password', 'password', 1, AccountInput::PASSWORD_MAX)
-            ],
-            'invitation_activation' => [
-                'password'              => self::field('password', 'new password', AccountInput::NEW_PASSWORD_MIN, AccountInput::PASSWORD_MAX),
-                'password_confirmation' => self::field('passwordConfirmation', 'password confirmation', AccountInput::NEW_PASSWORD_MIN, AccountInput::PASSWORD_MAX,
-                    ['type' => 'Same', 'args' => ['password'], 'message' => 'The passwords must match.', 'depends_on' => ['password']])
-            ],
-            default => throw new ResourceNotFound(),
-        };
-        $schema = ['schema_version' => 1, 'form_name' => $form, 'fields' => $fields];
-        $schema['revision'] = hash('sha256', json_encode($schema, JSON_THROW_ON_ERROR));
-
-        return new JsonResponse(['status' => 'success', 'data' => $schema]);
+        return new JsonResponse(['status' => 'success', 'data' => $this->schema($form) ?? throw new ResourceNotFound()]);
     }
 
-    /**
-     * @param  array{type: string, args: list<string>, message: string, depends_on: list<string>}  ...$additional
-     *
-     * @return array{client_field: string, rules: list<array{type: string, args: list<string>, message: string, depends_on: list<string>}>}
-     */
-    private static function field(string $name, string $label, int $min, int $max, array ...$additional): array
+    public function failure(string $form, ValidationException $failure): InvalidInput|PublicFormValidationFailed
     {
-        return ['client_field' => $name, 'rules' => [
-            ['type' => 'Required', 'args' => [], 'message' => 'Enter your '.$label.'.', 'depends_on' => []],
-            ['type' => 'Type', 'args' => ['string'], 'message' => 'Enter text.', 'depends_on' => []],
-            ['type' => 'MinLength', 'args' => [(string) $min], 'message' => 'Enter at least '.$min.' characters.', 'depends_on' => []],
-            ['type' => 'MaxLength', 'args' => [(string) $max], 'message' => 'Enter no more than '.$max.' characters.', 'depends_on' => []],
-            ...$additional
-        ]];
+        $fields = $this->schema($form)['fields'] ?? [];
+        $publicErrors = [];
+        foreach ($failure->getErrors() as $field => $messages) {
+            if (array_diff($messages, array_column($fields[$field]['rules'] ?? [], 'message')) !== []) {
+                return new InvalidInput();
+            }
+            $publicErrors['body.'.$field] = $messages;
+        }
+
+        return PublicFormValidationFailed::fromErrors($publicErrors);
+    }
+
+    /** @return FormSchema|null */
+    private function schema(string $form): ?array
+    {
+        if (preg_match('/\A[a-z][a-z0-9_]{0,63}\z/', $form) !== 1) {
+            return null;
+        }
+        $path = base_path(self::DIRECTORY.'/'.$form.'.validations.json');
+
+        /** @var FormSchema|null $schema The build checks the packaged JSON against the declarations. */
+        $schema = is_file($path) ? File::json($path, JSON_THROW_ON_ERROR) : null;
+
+        return $schema;
     }
 }

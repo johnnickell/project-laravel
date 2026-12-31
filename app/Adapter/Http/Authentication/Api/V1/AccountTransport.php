@@ -8,12 +8,11 @@ use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Application\AccessControl\User\Security\TokenSet;
 use Fight\Common\Application\Error\Exception\InvalidInput;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
+use Fight\Common\Application\Validation\Data\JsonObjectDecoder;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Http\Request;
-use JsonException;
 use LogicException;
 use SensitiveParameter;
-use stdClass;
 use Symfony\Component\HttpFoundation\Cookie;
 
 /**
@@ -67,7 +66,8 @@ final readonly class AccountTransport
         return [['proof' => $expires.'.'.$this->sign($nonce, (string) $expires), 'expires_at' => $expires], $cookie];
     }
 
-    public function object(#[SensitiveParameter] Request $request): stdClass
+    /** @return array<string, mixed> */
+    public function object(#[SensitiveParameter] Request $request): array
     {
         $this->assertOrigin($request, 'POST');
         $type = $request->headers->all('Content-Type');
@@ -89,20 +89,8 @@ final readonly class AccountTransport
         if ($body === false || strlen($body) > 8192) {
             throw new InvalidInput();
         }
-        try {
-            $input = json_decode($body, false, 3, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            throw new InvalidInput();
-        }
-        // Count property tokens to refuse duplicates (including escaped spellings).
-        if (
-            ! $input instanceof stdClass || preg_match_all('~"(?:[^"\\\\]++|\\\\.)*+"(\s*:)?~s', $body, $tokens) === false
-            || count(array_filter($tokens[1])) !== count(get_object_vars($input))
-        ) {
-            throw new InvalidInput();
-        }
 
-        return $input;
+        return JsonObjectDecoder::decode($body);
     }
 
     public function credential(Request $request): ?string
