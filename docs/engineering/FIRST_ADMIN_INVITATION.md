@@ -1,16 +1,19 @@
 # Bootstrap the first administrator
 
 Run bootstrap once from a trusted operator shell. Startup never migrates the database, creates an administrator,
-or sends an invitation. Shell access to this deployment and the explicit confirmation are the authority for this
-command; the package system identity is audit attribution, not an authorization grant.
+or sends an invitation. Bootstrap requires a trusted local shell, fresh-install provenance from provisioning,
+and the operator's explicit confirmation. The package System ID provides audit attribution.
 
 ## Local setup
 
 Start the [selected checkout](LOCAL_TOOLING.md#select-the-checkout) through Agent OS and verify its returned
-enrolled HTTPS origin before using Artisan. Credential mail requires the configured HTTPS origin. In the selected
-API service configuration, set `FIGHT_BOOTSTRAP_SYSTEM_ID=00000000-0000-0000-0000-000000000000`, the canonical
-AccessControl System ID. Apply migrations explicitly after verifying the target database. Use disposable data
-when checking this procedure.
+enrolled HTTPS origin before using Artisan. Credential mail requires the configured HTTPS origin.
+After verifying that the target PostgreSQL database was newly provisioned and never restored, have provisioning
+set `FIGHT_BOOTSTRAP_FRESH_INSTALL=true` in the selected Artisan environment. This setting defaults to false.
+Keep it outside the database and out of all backup and restore inputs. Configure
+`FIGHT_BOOTSTRAP_SYSTEM_ID=00000000-0000-0000-0000-000000000000` for AccessControl System attribution.
+If the selected runtime caches Laravel configuration, clear or rebuild that cache from the provisioned
+environment before running Artisan. Apply migrations explicitly. Use disposable data to check this procedure.
 
 ```sh
 ./bin/artisan migrate --force
@@ -21,7 +24,9 @@ when checking this procedure.
 Save the printed Bootstrap User ID. A successful command prepares a pending Super Admin with `ROLE_USER` and
 `ROLE_SUPER_ADMIN`. PostgreSQL commits the User, both memberships, the marked activation grant and permanent
 installation evidence in a single transaction. Delivery starts after commit. The User still has to redeem
-the invitation before signing in.
+the invitation before signing in. Remove the fresh-install setting after bootstrap and refresh any cached
+configuration. If the outcome is uncertain, close bootstrap and inspect the original User ID before taking
+further action.
 
 PostgreSQL, Redis, Horizon, cron and Mailpit are private to the checkout. Redis and Mailpit data persist across
 pause and restart. Mailpit captures mail at `mailpit:1025`; its inspection API is `http://mailpit:8025/api/v1/`
@@ -57,6 +62,22 @@ keeps the original delivery ID. An expired invitation, missing User, conflicting
 reservation requires operator investigation. Preserve all evidence and do not rerun setup, clear a reservation,
 or change a mailbox to bypass eligibility. Once bootstrap commits, removing the account or invitation leaves
 the installation closed to another bootstrap.
+
+## Keep bootstrap closed during a restore
+
+Before restoring PostgreSQL, pause automation that invokes bootstrap or invitation recovery. Unset
+`FIGHT_BOOTSTRAP_FRESH_INSTALL` or set it to `false` in the selected Artisan environment, and clear or rebuild
+any cached Laravel configuration from that closed environment. Keep the setting disabled throughout the restore
+and on the restored installation. Artisan refuses setup before dispatch even with `--confirm`.
+
+Back up and restore the complete account store, including the permanent row in
+`access_bootstrap_installation`. Preserve the original System ID, User ID, delivery ID and recorded timestamp.
+The record must survive deletion of the User or grant. A migration can create an empty row when Users and legacy
+reservations are absent. That row alone cannot establish whether the installation was ever bootstrapped.
+
+If you cannot verify that the complete account store and its permanent evidence were retained, keep bootstrap
+closed and leave retry and resend paused. Use read-only invitation inspection with the original User ID if
+available, and ask the installation maintainer to verify the restore before resuming recovery.
 
 ## Delivery and deployment settings
 

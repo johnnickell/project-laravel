@@ -113,6 +113,26 @@ final class FirstAdminInvitationTest extends TestCase
         });
     }
 
+    public function test_ambiguous_restore_refuses_confirmed_bootstrap_without_writes(): void
+    {
+        $this->withInvitationSchema(function (Connection $db): void {
+            $this->app['config']->set('fight.bootstrap.fresh_install', false);
+            $installation = $db->table('access_bootstrap_installation')->sole();
+            self::assertNull($installation->user_id);
+
+            self::assertSame(1, Artisan::call('access:bootstrap:admin', [
+                'email'     => 'first@example.test',
+                '--confirm' => true
+            ]));
+            self::assertStringContainsString('Fresh installation provisioning is required', Artisan::output());
+            self::assertEquals($installation, $db->table('access_bootstrap_installation')->sole());
+            foreach (['access_users', 'access_user_roles', 'access_roles', 'access_permissions', 'access_activation_grants'] as $table) {
+                self::assertSame(0, $db->table($table)->count());
+            }
+            Queue::assertNothingPushed();
+        });
+    }
+
     public function test_confirmation_precedes_setup_and_permanent_evidence_outlives_the_account(): void
     {
         $this->withInvitationSchema(function (Connection $db): void {
@@ -231,6 +251,7 @@ final class FirstAdminInvitationTest extends TestCase
     {
         $reserved = UserId::generate()->toString();
         $this->withInvitationSchema(function (Connection $db) use ($reserved): void {
+            $this->app['config']->set('fight.bootstrap.fresh_install', true);
             self::assertSame(1, Artisan::call('access:bootstrap:admin', [
                 'email'     => 'first@example.test',
                 '--confirm' => true
@@ -264,6 +285,7 @@ final class FirstAdminInvitationTest extends TestCase
             'synthetic-ciphertext'
         );
         $this->withInvitationSchema(function (Connection $db) use ($id, $legacy): void {
+            $this->app['config']->set('fight.bootstrap.fresh_install', true);
             $grants = $this->app->make(ActivationGrantRepository::class);
             $current = $grants->getLatestByUserId($id);
             self::assertNotNull($current);
@@ -453,6 +475,7 @@ final class FirstAdminInvitationTest extends TestCase
     /** @return array{ActivationGrantRepository, ActivationGrant} */
     private function bootstrapGrant(Connection $db): array
     {
+        $this->app['config']->set('fight.bootstrap.fresh_install', true);
         self::assertSame(0, Artisan::call('access:bootstrap:admin', ['email' => 'first@example.test', '--confirm' => true]));
         $grants = $this->app->make(ActivationGrantRepository::class);
         $initial = $grants->getLatestByUserId(UserId::fromString($db->table('access_bootstrap_installation')->sole()->user_id));
