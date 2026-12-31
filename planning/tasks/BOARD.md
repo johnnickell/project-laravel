@@ -46,6 +46,7 @@ No TASKs.
 | --- | --- | --- | --- | --- | --- | --- |
 | 11 | [TASK-00050](00050-TASK.md) | Use Fight Common for Laravel account input and form validation | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00043](00043-TASK.md) | — |
 | 12 | [TASK-00051](00051-TASK.md) | Simplify first administrator setup to one Artisan command | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00043](00043-TASK.md) | — |
+| — | [TASK-00052](00052-TASK.md) | Close the Laravel Unit coverage baseline gap | — | ready-for-agent | — | — |
 
 ## Waiting
 
