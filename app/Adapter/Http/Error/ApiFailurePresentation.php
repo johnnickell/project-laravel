@@ -22,8 +22,10 @@ final class ApiFailurePresentation implements SafeHttpProjector
      *
      * @param  array<string, array{client_field: string, rules: list<array{message: string}>}>  $fields
      */
-    public static function formFailure(array $fields, ValidationException $failure): InvalidInput|PublicFormValidationFailed
-    {
+    public static function formFailure(
+        array $fields,
+        ValidationException $failure
+    ): InvalidInput|PublicFormValidationFailed {
         $publicErrors = [];
         foreach ($failure->getErrors() as $field => $messages) {
             if (array_diff($messages, array_column($fields[$field]['rules'] ?? [], 'message')) !== []) {

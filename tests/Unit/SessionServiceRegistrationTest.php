@@ -112,7 +112,11 @@ final class SessionServiceRegistrationTest extends TestCase
         self::assertNotSame($admission, $app->make(AdminSessionAdmission::class));
     }
 
-    #[TestWith([Authenticator::class, HmacAuthenticator::class, ['hmac.public', 'hmac.private', 'hmac.time_tolerance']])]
+    #[TestWith([
+        Authenticator::class,
+        HmacAuthenticator::class,
+        ['hmac.public', 'hmac.private', 'hmac.time_tolerance']
+    ])]
     #[TestWith([RequestService::class, HmacRequestService::class, ['hmac.public', 'hmac.private']])]
     #[TestWith([TokenDecoder::class, JwtDecoder::class, ['jwt.secret', 'jwt.algorithm']])]
     #[TestWith([TokenEncoder::class, JwtEncoder::class, ['jwt.secret', 'jwt.algorithm']])]
@@ -131,11 +135,13 @@ final class SessionServiceRegistrationTest extends TestCase
         ];
         $read = [];
         $config = self::createStub(Repository::class);
-        $config->method('get')->willReturnCallback(static function (string $key, mixed $default = null) use ($settings, &$read): mixed {
-            $read[] = $key;
+        $config->method('get')->willReturnCallback(
+            static function (string $key, mixed $default = null) use ($settings, &$read): mixed {
+                $read[] = $key;
 
-            return $settings[substr($key, strlen('fight.security.'))] ?? $default;
-        });
+                return $settings[substr($key, strlen('fight.security.'))] ?? $default;
+            }
+        );
         $app->instance('config', $config);
 
         $adapter = $app->make($port);

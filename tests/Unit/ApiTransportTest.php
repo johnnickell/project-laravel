@@ -112,8 +112,10 @@ final class ApiTransportTest extends TestCase
 
     #[TestWith(['password_confirmation', 'The passwords must match'])]
     #[TestWith(['credential', 'The passwords must match.'])]
-    public function test_mixed_public_and_unpublished_field_errors_fall_back_to_generic_invalid_input(string $field, string $message): void
-    {
+    public function test_mixed_public_and_unpublished_field_errors_fall_back_to_generic_invalid_input(
+        string $field,
+        string $message
+    ): void {
         $errors = ['password_confirmation' => ['The passwords must match.']];
         $errors[$field][] = $message;
         $failure = ApiFailurePresentation::formFailure(self::PUBLIC_FIELDS, ValidationException::fromErrors($errors));

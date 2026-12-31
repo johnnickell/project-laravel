@@ -155,20 +155,24 @@ final class AdminSessionHttpTest extends TestCase
         [$request, $admission] = $this->serving($userId);
         $response = new Response();
 
-        $result = $admission->handle($request, function (Request $request) use ($admission, $userId, $actor, $response): Response {
-            self::assertFalse($request->attributes->has(SecurityContext::class));
-            $principal = $admission->take($request, ListActiveSessions::class, $userId)->getAuthenticatedAuthority();
-            self::assertInstanceOf(AuthenticatedUserPrincipal::class, $principal);
-            self::assertSame($actor, $principal->getUserId());
-            try {
-                $admission->take($request, ListActiveSessions::class, $userId);
-                self::fail('Request admission was not consumed.');
-            } catch (LogicException $refusal) {
-                self::assertSame('The route has no matching active session admission.', $refusal->getMessage());
-            }
+        $result = $admission->handle(
+            $request,
+            function (Request $request) use ($admission, $userId, $actor, $response): Response {
+                self::assertFalse($request->attributes->has(SecurityContext::class));
+                $principal = $admission->take($request, ListActiveSessions::class, $userId)
+                    ->getAuthenticatedAuthority();
+                self::assertInstanceOf(AuthenticatedUserPrincipal::class, $principal);
+                self::assertSame($actor, $principal->getUserId());
+                try {
+                    $admission->take($request, ListActiveSessions::class, $userId);
+                    self::fail('Request admission was not consumed.');
+                } catch (LogicException $refusal) {
+                    self::assertSame('The route has no matching active session admission.', $refusal->getMessage());
+                }
 
-            return $response;
-        });
+                return $response;
+            }
+        );
 
         self::assertSame($response, $result);
     }
@@ -241,7 +245,10 @@ final class AdminSessionHttpTest extends TestCase
 
     public function test_missing_revocation_target_is_translated_before_entering_the_continuation(): void
     {
-        [$request, $admission] = $this->serving(UserId::generate()->toString(), RefreshSessionId::generate()->toString());
+        [$request, $admission] = $this->serving(
+            UserId::generate()->toString(),
+            RefreshSessionId::generate()->toString()
+        );
         $request->attributes->set(ApplicationData::class, new ApplicationData(['reason' => 'Device retired']));
         $input = $this->input($admission);
 

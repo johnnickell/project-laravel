@@ -89,7 +89,9 @@ final class FirstAdminRegistrationTest extends TestCase
 
         self::assertInstanceOf(RoutingCommandBus::class, $bus);
         self::assertSame($bus, $app->make(CommandBus::class));
-        foreach ([InvitePendingUserHandler::class, AssignRoleToUserHandler::class, RevokeSessionHandler::class] as $handler) {
+        foreach (
+            [InvitePendingUserHandler::class, AssignRoleToUserHandler::class, RevokeSessionHandler::class] as $handler
+        ) {
             self::assertTrue($app->bound($handler));
         }
         self::assertFalse($app->bound(BootstrapSuperAdminHandler::class));
@@ -102,7 +104,13 @@ final class FirstAdminRegistrationTest extends TestCase
 
         self::assertInstanceOf(RoutingCommandBus::class, $factory($app));
         self::assertSame($factory, $app->contextual[BootstrapInvitationCommand::class][SynchronousCommandBus::class]);
-        foreach ([BootstrapSuperAdminHandler::class, RetryInvitationDeliveryHandler::class, ResendInvitationDeliveryHandler::class] as $handler) {
+        foreach (
+            [
+                BootstrapSuperAdminHandler::class,
+                RetryInvitationDeliveryHandler::class,
+                ResendInvitationDeliveryHandler::class
+            ] as $handler
+        ) {
             self::assertTrue($app->bound($handler));
         }
         self::assertFalse($app->bound(InvitePendingUserHandler::class));
@@ -116,7 +124,14 @@ final class FirstAdminRegistrationTest extends TestCase
 
         self::assertInstanceOf(RoutingQueryBus::class, $queries);
         self::assertSame($queries, $app->make(QueryBus::class));
-        foreach ([PreviewManagedPolicyHandler::class, FindInvitationDeliveryStatusHandler::class, ListActiveSessionsHandler::class, GetUserByIdHandler::class] as $handler) {
+        foreach (
+            [
+                PreviewManagedPolicyHandler::class,
+                FindInvitationDeliveryStatusHandler::class,
+                ListActiveSessionsHandler::class,
+                GetUserByIdHandler::class
+            ] as $handler
+        ) {
             self::assertTrue($app->bound($handler));
         }
     }

@@ -188,7 +188,10 @@ final class AccountResponseTest extends TestCase
     public function test_form_action_requires_an_admitted_read_before_resolving_the_form(): void
     {
         $action = new AccountFormAction(self::transport(self::createStub(Clock::class)), new AccountFormResponder());
-        $request = Request::create('https://workspace.example.test/api/v1/validations/Login', server: ['CONTENT_TYPE' => 'application/json']);
+        $request = Request::create(
+            'https://workspace.example.test/api/v1/validations/Login',
+            server: ['CONTENT_TYPE' => 'application/json']
+        );
 
         $this->expectException(InvalidInput::class);
         $action->handle($request, 'Login');

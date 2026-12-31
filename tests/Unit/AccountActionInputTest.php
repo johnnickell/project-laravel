@@ -114,11 +114,17 @@ final class AccountActionInputTest extends TestCase
         $previous = Container::getInstance();
         Container::setInstance($container);
         try {
-            $response = self::validate($request, $action, static function (Request $request) use ($fields, $controller): Response {
-                self::assertSame($fields, $request->attributes->get(ApplicationData::class)->toArray());
+            $response = self::validate(
+                $request,
+                $action,
+                static function (Request $request) use ($fields, $controller): Response {
+                    self::assertSame($fields, $request->attributes->get(ApplicationData::class)->toArray());
 
-                return $controller->handle($request);
-            }, $budget, $limit);
+                    return $controller->handle($request);
+                },
+                $budget,
+                $limit
+            );
         } finally {
             Container::setInstance($previous);
         }
@@ -141,9 +147,11 @@ final class AccountActionInputTest extends TestCase
         $users->method('replaceAuthenticationAuthorityAndAddRefreshSession')->willReturn(true);
         if ($login) {
             $user->activate($hash, $now);
-            $users->expects(self::once())->method('getByEmail')->with(EmailAddress::fromString(self::EMAIL))->willReturn($user);
+            $users->expects(self::once())->method('getByEmail')
+                ->with(EmailAddress::fromString(self::EMAIL))->willReturn($user);
             $validator = self::createMock(PasswordValidator::class);
-            $validator->expects(self::once())->method('validate')->with(self::PASSWORD, $hash->toString())->willReturn(true);
+            $validator->expects(self::once())->method('validate')
+                ->with(self::PASSWORD, $hash->toString())->willReturn(true);
             $container->instance(PasswordValidator::class, $validator);
             $throttle = self::createStub(LoginThrottle::class);
             $throttle->method('allows')->willReturn(true);
@@ -179,7 +187,12 @@ final class AccountActionInputTest extends TestCase
 
     public function test_activation_translates_an_unavailable_invitation_to_a_generic_conflict(): void
     {
-        [$container, $request] = $this->entry('activate', 'activation', self::createStub(ExceptionHandler::class), hits: null);
+        [$container, $request] = $this->entry(
+            'activate',
+            'activation',
+            self::createStub(ExceptionHandler::class),
+            hits: null
+        );
         $this->bindInMemoryTransaction($container);
         $users = self::createMock(UserRepository::class);
         $users->expects(self::once())->method('getById')->with(UserId::fromString(self::USER))->willReturn(null);
@@ -196,8 +209,10 @@ final class AccountActionInputTest extends TestCase
 
     #[TestWith(['logout', LogoutAction::class])]
     #[TestWith(['refresh', RefreshAction::class])]
-    public function test_unknown_session_credential_preserves_the_refusal_and_retires_browser_state(string $path, string $action): void
-    {
+    public function test_unknown_session_credential_preserves_the_refusal_and_retires_browser_state(
+        string $path,
+        string $action
+    ): void {
         $failure = new JsonResponse(['status' => 'fail'], 401, ['WWW-Authenticate' => 'Bearer']);
         $errors = self::createMock(ExceptionHandler::class);
         [$container, $request] = $this->entry($path, $path, $errors);
@@ -208,8 +223,8 @@ final class AccountActionInputTest extends TestCase
         $sessions->expects(self::once())->method('getByCredential')->with($credential)->willReturn(null);
         $sessions->expects(self::never())->method('replace');
         $container->instance(RefreshSessionRepository::class, $sessions);
-        $errors->expects(self::once())->method('render')->with($request, self::isInstanceOf(AuthenticationRequired::class))
-            ->willReturn($failure);
+        $errors->expects(self::once())->method('render')
+            ->with($request, self::isInstanceOf(AuthenticationRequired::class))->willReturn($failure);
 
         $response = $container->make($action)->handle($request);
 
@@ -230,7 +245,12 @@ final class AccountActionInputTest extends TestCase
         $encoder = self::createStub(TokenEncoder::class);
         $encoder->method('encode')->willReturn('renewed.access.token');
         $container->instance(TokenEncoder::class, $encoder);
-        $session = $container->make(TokenIssuer::class)->startSession($user, $credential, $now->modify('-1 minute'), false);
+        $session = $container->make(TokenIssuer::class)->startSession(
+            $user,
+            $credential,
+            $now->modify('-1 minute'),
+            false
+        );
         $sessions = self::createStub(RefreshSessionRepository::class);
         $sessions->method('getByCredential')->willReturnCallback(
             static fn (RefreshCredential $presented) => $session->matchesCredential($presented) ? $session : null
@@ -247,7 +267,10 @@ final class AccountActionInputTest extends TestCase
         $response = $container->make(RefreshAction::class)->handle($request);
 
         self::assertSame(200, $response->getStatusCode());
-        self::assertSame('renewed.access.token', json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR)['data']['access_token']);
+        self::assertSame(
+            'renewed.access.token',
+            json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR)['data']['access_token']
+        );
         [$cookie] = $response->headers->getCookies();
         self::assertSame('__Secure-fight_laravel_refresh', $cookie->getName());
         self::assertSame($rotated->toString(), $cookie->getValue());
@@ -275,11 +298,15 @@ final class AccountActionInputTest extends TestCase
         $previous = Container::getInstance();
         Container::setInstance($container);
         try {
-            $response = self::validate($request, LogoutAction::class, static function (Request $request) use ($logout): Response {
-                self::assertSame([], $request->attributes->get(ApplicationData::class)->toArray());
+            $response = self::validate(
+                $request,
+                LogoutAction::class,
+                static function (Request $request) use ($logout): Response {
+                    self::assertSame([], $request->attributes->get(ApplicationData::class)->toArray());
 
-                return $logout->handle($request);
-            });
+                    return $logout->handle($request);
+                }
+            );
         } finally {
             Container::setInstance($previous);
         }
@@ -334,7 +361,8 @@ final class AccountActionInputTest extends TestCase
         if ($hits === null) {
             $limiter->expects(self::never())->method('hit');
         } else {
-            $limiter->expects(self::once())->method('hit')->with('account:'.$budget.':'.hash('sha256', '192.0.2.1'), 900)->willReturn($hits);
+            $limiter->expects(self::once())->method('hit')
+                ->with('account:'.$budget.':'.hash('sha256', '192.0.2.1'), 900)->willReturn($hits);
         }
         $attempts = new AccountAttempts($limiter);
         $transaction = self::createMock(TransactionalUnitOfWork::class);
