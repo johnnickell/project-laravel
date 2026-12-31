@@ -7,6 +7,7 @@ namespace Tests\Unit;
 use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
 use App\Application\AccessControl\Admission\RefreshSession\AdminSessionUserMissing;
 use App\Application\AccessControl\Admission\RefreshSession\AdmittedSessionOperation;
+use App\Application\AccessControl\Admission\RefreshSession\SessionOperationAuthorization;
 use Closure;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\SecurityContext;
@@ -297,6 +298,21 @@ final class AdminSessionAdmissionTest extends TestCase
         $admitted->run(ListActiveSessions::class, $actor, static function () use ($admitted, $actor): void {
             $admitted->assertAllowed(ListActiveSessions::class, $actor);
             $admitted->assertAllowed(ListActiveSessions::class, $actor);
+        });
+    }
+
+    public function test_handler_authorization_consumes_the_matching_scope(): void
+    {
+        $scope = new AdmittedSessionOperation();
+        $actor = UserId::generate();
+        $target = UserId::generate();
+        $authorization = new SessionOperationAuthorization($scope, ListActiveSessions::class);
+
+        $scope->run(ListActiveSessions::class, $actor, function () use ($authorization, $actor, $target): void {
+            $authorization->assertCanManageSessions($actor, $target);
+
+            $this->expectException(SessionAdministrationAuthorizationException::class);
+            $authorization->assertCanManageSessions($actor, $target);
         });
     }
 

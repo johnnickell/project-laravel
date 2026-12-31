@@ -28,6 +28,7 @@ use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\InvalidInput;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Error\Exception\StateConflict;
+use Fight\Common\Application\Validation\Exception\ValidationException;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Config\Repository;
 use Illuminate\Contracts\Debug\ExceptionHandler;
@@ -194,6 +195,13 @@ final class AccountResponseTest extends TestCase
 
         $this->expectException(ResourceNotFound::class);
         $action->handle($request, 'Login');
+    }
+
+    public function test_an_unrecognized_form_name_does_not_expose_validation_details(): void
+    {
+        $failure = ValidationException::fromErrors(['password' => ['The passwords must match.']]);
+
+        self::assertInstanceOf(InvalidInput::class, new AccountFormResponder()->failure('Login', $failure));
     }
 
     private function sessionResponse(ExceptionHandler $errors): SessionResponse

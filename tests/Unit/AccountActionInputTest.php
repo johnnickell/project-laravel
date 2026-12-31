@@ -16,6 +16,7 @@ use DateInterval;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\RefreshCredentialGenerator;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
+use Fight\AccessControl\Application\AccessControl\User\Authentication\TokenIssuer;
 use Fight\AccessControl\Application\AccessControl\User\Security\AuthenticationTokenPolicy;
 use Fight\AccessControl\Application\AccessControl\User\Service\LoginThrottle;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationCredential;
@@ -33,6 +34,7 @@ use Fight\Common\Application\Auth\Security\PasswordValidator;
 use Fight\Common\Application\Auth\Security\TokenEncoder;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\InvalidInput;
+use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Application\Validation\Data\ApplicationData;
@@ -165,16 +167,90 @@ final class AccountActionInputTest extends TestCase
             $hasher->expects(self::once())->method('hash')->with(self::PASSWORD)->willReturn($hash->toString());
             $container->instance(PasswordHasher::class, $hasher);
         }
-        $transaction = self::createStub(TransactionalUnitOfWork::class);
-        $transaction->method('commitTransactional')->willReturnCallback(static fn (callable $work): mixed => $work());
+        $this->bindInMemoryTransaction($container);
         $generator = self::createStub(RefreshCredentialGenerator::class);
         $generator->method('generate')->willReturn(RefreshCredential::fromString(str_repeat('cd', 32)));
         $encoder = self::createStub(TokenEncoder::class);
         $encoder->method('encode')->willReturn('fixture.access.token');
-        $container->instance(TransactionalUnitOfWork::class, $transaction);
         $container->instance(UserRepository::class, $users);
         $container->instance(RefreshCredentialGenerator::class, $generator);
         $container->instance(TokenEncoder::class, $encoder);
+    }
+
+    public function test_activation_translates_an_unavailable_invitation_to_a_generic_conflict(): void
+    {
+        [$container, $request] = $this->entry('activate', 'activation', self::createStub(ExceptionHandler::class), hits: null);
+        $this->bindInMemoryTransaction($container);
+        $users = self::createMock(UserRepository::class);
+        $users->expects(self::once())->method('getById')->with(UserId::fromString(self::USER))->willReturn(null);
+        $container->instance(UserRepository::class, $users);
+        $request->attributes->set(ApplicationData::class, new ApplicationData([
+            'user_id'    => self::USER,
+            'credential' => str_repeat('ab', 32),
+            'password'   => self::PASSWORD
+        ]));
+
+        $this->expectException(StateConflict::class);
+        $container->make(ActivateInvitationAction::class)->handle($request);
+    }
+
+    #[TestWith(['logout', LogoutAction::class])]
+    #[TestWith(['refresh', RefreshAction::class])]
+    public function test_unknown_session_credential_preserves_the_refusal_and_retires_browser_state(string $path, string $action): void
+    {
+        $failure = new JsonResponse(['status' => 'fail'], 401, ['WWW-Authenticate' => 'Bearer']);
+        $errors = self::createMock(ExceptionHandler::class);
+        [$container, $request] = $this->entry($path, $path, $errors);
+        $this->bindInMemoryTransaction($container);
+        $credential = RefreshCredential::fromString(str_repeat('ab', 32));
+        $request->headers->set('Cookie', '__Secure-fight_laravel_refresh='.$credential->toString());
+        $sessions = self::createMock(RefreshSessionRepository::class);
+        $sessions->expects(self::once())->method('getByCredential')->with($credential)->willReturn(null);
+        $sessions->expects(self::never())->method('replace');
+        $container->instance(RefreshSessionRepository::class, $sessions);
+        $errors->expects(self::once())->method('render')->with($request, self::isInstanceOf(AuthenticationRequired::class))
+            ->willReturn($failure);
+
+        $response = $container->make($action)->handle($request);
+
+        self::assertSame($failure, $response);
+        self::assertRetiredBrowserState($response);
+    }
+
+    public function test_refresh_presents_the_new_access_token_and_rotated_cookie(): void
+    {
+        [$container, $request] = $this->entry('refresh', 'refresh', self::createStub(ExceptionHandler::class));
+        $this->bindInMemoryTransaction($container);
+        $now = $container->make(Clock::class)->now();
+        $user = User::invite(UserId::fromString(self::USER), EmailAddress::fromString(self::EMAIL), $now);
+        $user->activate($container->make(PasswordHash::class), $now);
+        $credential = RefreshCredential::fromString(str_repeat('ab', 32));
+        $rotated = RefreshCredential::fromString(str_repeat('cd', 32));
+        $request->headers->set('Cookie', '__Secure-fight_laravel_refresh='.$credential->toString());
+        $encoder = self::createStub(TokenEncoder::class);
+        $encoder->method('encode')->willReturn('renewed.access.token');
+        $container->instance(TokenEncoder::class, $encoder);
+        $session = $container->make(TokenIssuer::class)->startSession($user, $credential, $now->modify('-1 minute'), false);
+        $sessions = self::createStub(RefreshSessionRepository::class);
+        $sessions->method('getByCredential')->willReturnCallback(
+            static fn (RefreshCredential $presented) => $session->matchesCredential($presented) ? $session : null
+        );
+        $sessions->method('replace')->willReturn(true);
+        $users = self::createStub(UserRepository::class);
+        $users->method('getById')->willReturn($user);
+        $generator = self::createStub(RefreshCredentialGenerator::class);
+        $generator->method('generate')->willReturn($rotated);
+        $container->instance(RefreshSessionRepository::class, $sessions);
+        $container->instance(UserRepository::class, $users);
+        $container->instance(RefreshCredentialGenerator::class, $generator);
+
+        $response = $container->make(RefreshAction::class)->handle($request);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('renewed.access.token', json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR)['data']['access_token']);
+        [$cookie] = $response->headers->getCookies();
+        self::assertSame('__Secure-fight_laravel_refresh', $cookie->getName());
+        self::assertSame($rotated->toString(), $cookie->getValue());
     }
 
     public function test_refresh_without_a_cookie_returns_the_safe_unauthenticated_response_and_retires_browser_state(): void
@@ -236,7 +312,7 @@ final class AccountActionInputTest extends TestCase
         ExceptionHandler $errors,
         ?Container $container = null,
         string $content = '{}',
-        int $hits = 1
+        ?int $hits = 1
     ): array {
         $container ??= new Container();
         $clock = self::createStub(Clock::class);
@@ -255,7 +331,11 @@ final class AccountActionInputTest extends TestCase
         ], content: $content);
 
         $limiter = self::createMock(RateLimiter::class);
-        $limiter->expects(self::once())->method('hit')->with('account:'.$budget.':'.hash('sha256', '192.0.2.1'), 900)->willReturn($hits);
+        if ($hits === null) {
+            $limiter->expects(self::never())->method('hit');
+        } else {
+            $limiter->expects(self::once())->method('hit')->with('account:'.$budget.':'.hash('sha256', '192.0.2.1'), 900)->willReturn($hits);
+        }
         $attempts = new AccountAttempts($limiter);
         $transaction = self::createMock(TransactionalUnitOfWork::class);
         $transaction->expects(self::never())->method('commitTransactional');
@@ -277,6 +357,13 @@ final class AccountActionInputTest extends TestCase
         }
 
         return [$container, $request];
+    }
+
+    private function bindInMemoryTransaction(Container $container): void
+    {
+        $transaction = self::createStub(TransactionalUnitOfWork::class);
+        $transaction->method('commitTransactional')->willReturnCallback(static fn (callable $work): mixed => $work());
+        $container->instance(TransactionalUnitOfWork::class, $transaction);
     }
 
     private static function assertRetiredBrowserState(Response $response): void
