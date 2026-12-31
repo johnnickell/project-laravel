@@ -48,4 +48,5 @@ execution or select an implementation worktree.
 | [TASK-00050](00050-TASK.md) | Use Fight Common for Laravel account input and form validation | ready-for-agent | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00043](00043-TASK.md) |
 | [TASK-00051](00051-TASK.md) | Simplify first administrator setup to one Artisan command | ready-for-agent | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00043](00043-TASK.md) |
 | [TASK-00052](00052-TASK.md) | Close the Laravel Unit coverage baseline gap | ready-for-agent | — | — |
+| [TASK-00053](00053-TASK.md) | Simplify Laravel admin session admission and dispatch | ready-for-agent | — | [TASK-00017](00017-TASK.md) |
 <!-- /planning:index -->

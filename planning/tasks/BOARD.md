@@ -20,13 +20,13 @@ substitute a requirements TICKET for an approved implementation TASK.
 
 ## Now
 
-Use the ready frontier below for the [account form validation slice](00050-TASK.md).
+Use the ready frontier below for the next implementation TASK.
 See the [release plan](../ROADMAP.md#current-release-priority) and [earlier decisions](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/BOARD.md).
 
 <!-- planning:next -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
-| Ready Frontier | [TASK-00050](00050-TASK.md) | Use Fight Common for Laravel account input and form validation | ready-for-agent | — |
+| Ready Frontier | [TASK-00053](00053-TASK.md) | Simplify Laravel admin session admission and dispatch | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Wayfinder Review
@@ -44,6 +44,7 @@ No TASKs.
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
+| 1 | [TASK-00053](00053-TASK.md) | Simplify Laravel admin session admission and dispatch | — | ready-for-agent | [TASK-00017](00017-TASK.md) | — |
 | 11 | [TASK-00050](00050-TASK.md) | Use Fight Common for Laravel account input and form validation | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00043](00043-TASK.md) | — |
 | 12 | [TASK-00051](00051-TASK.md) | Simplify first administrator setup to one Artisan command | [TICKET-00015](../tickets/00015-TICKET.md) | ready-for-agent | [TASK-00043](00043-TASK.md) | — |
 | — | [TASK-00052](00052-TASK.md) | Close the Laravel Unit coverage baseline gap | — | ready-for-agent | — | — |
