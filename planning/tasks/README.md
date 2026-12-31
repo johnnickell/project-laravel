@@ -41,7 +41,7 @@ execution or select an implementation worktree.
 | [TASK-00038](00038-TASK.md) | Assign Laravel backlog testing and evidence collection to the QA agent | done | — | — |
 | [TASK-00040](00040-TASK.md) | Fix Laravel bind retirement with the shared PHP tools | done | — | — |
 | [TASK-00041](00041-TASK.md) | Replace outdated Laravel CLI and FPM images with PHP 8.5.14 | done | — | — |
-| [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | ready-for-agent | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00048](00048-TASK.md) |
+| [TASK-00043](00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | done | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00048](00048-TASK.md) |
 | [TASK-00044](00044-TASK.md) | Keep Laravel runtime cleanup working after new commits | done | — | [TASK-00040](00040-TASK.md) |
 | [TASK-00048](00048-TASK.md) | Qualify Common 2 and AccessControl together in Laravel | done | [TICKET-00003](../tickets/00003-TICKET.md) | — |
 | [TASK-00049](00049-TASK.md) | Delegate Laravel task environments and CI setup to Agent OS | done | — | [TASK-00040](00040-TASK.md), [TASK-00044](00044-TASK.md) |

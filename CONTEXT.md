@@ -5,10 +5,10 @@ and Fight AccessControl. It is not their implementation home or a framework-supp
 Laravel owns providers, routing, HTTP, security integration, persistence, queues, presentation, and operations.
 Package Domain/Application behavior remains upstream-owned.
 
-The lock selects the published Common `v1.5.3` and AccessControl `v0.11.1` artifacts with Laravel `v13.45.0`
-and Symfony HttpFoundation/HttpKernel `v8.1.13`. See [TASK-00014](planning/tasks/00014-TASK.md) for exact
-package references and audit evidence. [TASK-00041](planning/tasks/00041-TASK.md) updates the container baseline
-to PHP 8.5.14 without changing the lock. The [prior 1.4/0.8 handoff](planning/wayfinder/fight-package-baseline-1.4-0.8.md)
+The lock selects the published Common `v2.1.0` and AccessControl `v0.13.0` artifacts with Laravel `v13.45.0`
+and Symfony HttpFoundation/HttpKernel `v8.1.13`. See [TASK-00043](planning/tasks/00043-TASK.md) for the exact
+package references, bootstrap cutover, and recovery guidance. [TASK-00041](planning/tasks/00041-TASK.md) updates the
+container baseline to PHP 8.5.14 without changing the lock. The [prior 1.4/0.8 handoff](planning/wayfinder/fight-package-baseline-1.4-0.8.md)
 describes the earlier baseline, not the current lock.
 
 The application serves the HTML homepage and retains the Laravel default transaction connection and fail-closed
@@ -20,9 +20,11 @@ audit proof, including the opt-in checkout-private test database. The two servin
 bearer identity and fresh permission admission before protected inputs. [TICKET-00010](planning/tickets/00010-TICKET.md)
 records the Kernel proof. These admin routes do not issue tokens. Persistent HMAC replay prevention remains out of scope.
 
-[TASK-00018](planning/tasks/00018-TASK.md) adds explicit first-admin invitation bootstrap. PostgreSQL commits
-invitation and delivery intent together. A reference-only Redis wakeup starts Horizon delivery; minute cron can
-recover the same generation. [Private HTTPS tools](docs/engineering/LOCAL_TOOLING.md#private-browser-tools)
+[TASK-00043](planning/tasks/00043-TASK.md) adds [atomic Super Admin bootstrap](docs/engineering/FIRST_ADMIN_INVITATION.md)
+through native Artisan. PostgreSQL commits the pending User, both Role memberships, the marked invitation and
+permanent installation evidence together. A reference-only Redis wakeup starts Horizon delivery after commit.
+The operator recovers the original User and exact invitation generation. Minute cron discovers due work and expiry.
+[Private HTTPS tools](docs/engineering/LOCAL_TOOLING.md#private-browser-tools)
 use checkout-specific grants for Mailpit and Horizon on main and worktrees. Agent OS activates and verifies granted
 routes; Laravel keeps the tool backends private and Horizon off the application host. [TASK-00019](planning/tasks/00019-TASK.md) adds explicit browser
 redemption, login, cookie-backed restoration, live principal admission and logout through the

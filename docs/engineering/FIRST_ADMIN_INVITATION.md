@@ -1,30 +1,32 @@
 # Bootstrap the first administrator
 
 Run bootstrap once from a trusted operator shell. Startup never migrates the database, creates an administrator,
-or sends an invitation. Shell access to this deployment and the explicit confirmation are the authority for this
-command; the package system identity is audit attribution, not an authorization grant.
-
-## Planned bootstrap
-
-The [planned AccessControl baseline](ACCOUNT_WORKSPACE.md#planned-accesscontrol-baseline) replaces this staged
-flow only after the shared operation and Laravel wiring are verified. The target is `bin/artisan access:bootstrap:admin`,
-using native Artisan admission and the package's atomic `BootstrapSuperAdmin` operation. It commits the pending User,
-both Role grants, activation grant and bootstrap evidence together; delivery follows commit. An uncertain result
-requires checking the original User ID, not retrying against a new reservation. Until cutover, use the current command
-and recovery steps below.
+or sends an invitation. Bootstrap requires a trusted local shell, fresh-install provenance from provisioning,
+and the operator's explicit confirmation. The package System ID provides audit attribution.
 
 ## Local setup
 
 Start the [selected checkout](LOCAL_TOOLING.md#select-the-checkout) through Agent OS and verify its returned
-enrolled HTTPS origin before using Artisan. The service and wrapper use the selected hostname; the loopback
-fallback intentionally cannot send credential mail. Startup prepares the locked dependencies.
-Run `./bin/artisan migrate --force` explicitly after verifying the selected database. Never run the following
-against a shared or production installation as a test:
+enrolled HTTPS origin before using Artisan. Credential mail requires the configured HTTPS origin.
+After verifying that the target PostgreSQL database was newly provisioned and never restored, have provisioning
+set `FIGHT_BOOTSTRAP_FRESH_INSTALL=true` in the selected Artisan environment. This setting defaults to false.
+Keep it outside the database and out of all backup and restore inputs. Configure
+`FIGHT_BOOTSTRAP_SYSTEM_ID=00000000-0000-0000-0000-000000000000` for AccessControl System attribution.
+If the selected runtime caches Laravel configuration, clear or rebuild that cache from the provisioned
+environment before running Artisan. Apply migrations explicitly. Use disposable data to check this procedure.
 
 ```sh
-./bin/artisan access:bootstrap-first-admin first-admin@example.test --confirm-bootstrap
+./bin/artisan migrate --force
+./bin/artisan access:bootstrap:admin first-admin@example.test --confirm
 ./bin/artisan horizon:status
 ```
+
+Save the printed Bootstrap User ID. A successful command prepares a pending Super Admin with `ROLE_USER` and
+`ROLE_SUPER_ADMIN`. PostgreSQL commits the User, both memberships, the marked activation grant and permanent
+installation evidence in a single transaction. Delivery starts after commit. The User still has to redeem
+the invitation before signing in. Remove the fresh-install setting after bootstrap and refresh any cached
+configuration. If the outcome is uncertain, close bootstrap and inspect the original User ID before taking
+further action.
 
 PostgreSQL, Redis, Horizon, cron and Mailpit are private to the checkout. Redis and Mailpit data persist across
 pause and restart. Mailpit captures mail at `mailpit:1025`; its inspection API is `http://mailpit:8025/api/v1/`
@@ -37,37 +39,52 @@ the selected main checkout or worktree. These tools trust the local front door, 
 Never publish Mailpit ports, share app session cookies with the tools, or enable Horizon on the application host.
 Container inspection remains diagnostic only.
 
-## Committed state and operator recovery
+## Inspect and recover the original invitation
 
-The command accepts no pre-existing user on a fresh bootstrap. Under a PostgreSQL session lock it reserves one
-UUID and mailbox, then reconciles and checks initial managed policy, issues the pending invitation, and assigns
-`ROLE_SUPER_ADMIN` using released package commands. These steps can commit separately. The invitation, its
-hashed authority and encrypted delivery material, and its restricted audit commit together. `committed` means
-invitation and assignment exist, not that SMTP delivered anything.
-
-If the process fails or exits after reserving a UUID, use that UUID for inspection. From the trusted database
-session, inspect `access_first_admin.user_id`, the matching `access_users.state` and `access_user_roles.role_id`,
-and the matching `access_activation_grants.delivery_id` and `revision`. Do not select the grant digest or the
-protected `state` document for support output; safe delivery state is `state->'delivery'->>'status'` only. If the
-UUID was not printed, inspect the singleton reservation first. Unknown storage or conflicting user/role/policy
-state requires operator investigation, not another bootstrap. Do not remove a reservation or replay a write to
-force success. If the UUID and mailbox are verified and this is the same incomplete operation, explicitly resume:
+If bootstrap exits without a confirmed result, use the printed User ID to inspect the original attempt. The
+same inspection gives the current User state, delivery ID, delivery status and expiry after a confirmed setup.
 
 ```sh
-./bin/artisan access:bootstrap-first-admin first-admin@example.test --confirm-bootstrap --resume=RESERVED_UUID
+./bin/artisan access:bootstrap:invitation "$USER_ID"
 ```
 
-A resume can issue only for the exact reservation if no user exists, or finish the missing role assignment for
-its already committed pending invitation. A completed operation cannot issue another credential. Installed
-policy drift, an expired undelivered invitation and ordinary invite/reissue are not repaired by this command.
-Use PostgreSQL session pooling (or a direct connection), not transaction pooling, for the console advisory lock.
+Copy the delivery ID from that inspection. Retry makes the same unexpired retryable delivery due again. Resend
+replaces an unexpired permanent failure with a new delivery for the same User and mailbox. Both require explicit
+confirmation and the exact currently reported delivery ID.
+
+```sh
+./bin/artisan access:bootstrap:invitation "$USER_ID" retry --delivery="$DELIVERY_ID" --confirm
+./bin/artisan access:bootstrap:invitation "$USER_ID" resend --delivery="$DELIVERY_ID" --confirm
+```
+
+After either recovery operation, inspect again before acting on its result. The installation evidence always
+keeps the original delivery ID. An expired invitation, missing User, conflicting state, or a legacy staged
+reservation requires operator investigation. Preserve all evidence and do not rerun setup, clear a reservation,
+or change a mailbox to bypass eligibility. Once bootstrap commits, removing the account or invitation leaves
+the installation closed to another bootstrap.
+
+## Keep bootstrap closed during a restore
+
+Before restoring PostgreSQL, pause automation that invokes bootstrap or invitation recovery. Unset
+`FIGHT_BOOTSTRAP_FRESH_INSTALL` or set it to `false` in the selected Artisan environment, and clear or rebuild
+any cached Laravel configuration from that closed environment. Keep the setting disabled throughout the restore
+and on the restored installation. Artisan refuses setup before dispatch even with `--confirm`.
+
+Back up and restore the complete account store, including the permanent row in
+`access_bootstrap_installation`. Preserve the original System ID, User ID, delivery ID and recorded timestamp.
+The record must survive deletion of the User or grant. A migration can create an empty row when Users and legacy
+reservations are absent. That row alone cannot establish whether the installation was ever bootstrapped.
+
+If you cannot verify that the complete account store and its permanent evidence were retained, keep bootstrap
+closed and leave retry and resend paused. Use read-only invitation inspection with the original User ID if
+available, and ask the installation maintainer to verify the restore before resuming recovery.
 
 ## Delivery and deployment settings
 
-The released invitation event wakes up Horizon after commit with a reference-only command. PostgreSQL owns the
-claim, retry and expiry state; no credential, mailbox or rendered message is on the queue. Redis failure does not
-undo a committed invitation. Each minute, separate cron runs `scripts/artisan schedule:run`. Redis scheduler
-locks keep scheduled passes from overlapping; each pass signals up to 20 expired and 20 due records. To request
+The bootstrap command wakes Horizon after commit with a reference-only delivery command. Package events use
+the same path for retry and resend. PostgreSQL owns the claim, retry and expiry state. The queue carries
+references, and Redis failure leaves the committed invitation available for recovery. Each minute, separate
+cron runs `scripts/artisan schedule:run`. Redis scheduler locks keep scheduled passes from overlapping; each pass signals up to 20 expired and 20 due records. To request
 an early manual pass, use `./bin/artisan access:recover-invitations`, not the bootstrap command. The same package
 claims arbitrate duplicate signals. Horizon retires each worker after one job; workers idle for work rather than
 restarting on a timer. The SMTP socket timeout is 10 seconds, the job timeout is 30 seconds, Redis visibility is
@@ -98,46 +115,49 @@ external provider acceptance or real inbox arrival.
 
 ## Invitation flow
 
-Existing runtime flow. Arrows show ordered operations, not static dependencies. The diagram omits private tool
-HTTP access, browser redemption and the mail provider's downstream delivery.
+Existing implementation at
+[`c8b1afa00a823601ce1c85dfe093ce358f199a81`](https://github.com/johnnickell/project-laravel/tree/c8b1afa00a823601ce1c85dfe093ce358f199a81).
+The view shows successful setup, worker delivery, exact-generation recovery and the minute scan. Ordinary
+invitations, error branches, redemption and downstream mail acceptance are outside its scope.
+
+Solid arrows show calls or effects, and dashed arrows show returns or asynchronous signals. “Indirect” marks
+a hop through a registered bus, scheduler or adapter. Messages read from top to bottom.
 
 ```mermaid
 sequenceDiagram
-    participant CLI as Laravel trusted CLI
-    participant Bus as AccessControl via command bus
+    participant CLI as Trusted Artisan shell
+    participant Bus as AccessControl package
     participant PG as Checkout PostgreSQL
     participant Redis as Redis queue
     participant HW as Horizon worker
     participant SMTP as Configured SMTP
     participant Cron as Minute cron
-    CLI->>PG: 1. Lock and reserve exact user and mailbox
-    CLI->>Bus: 2. Reconcile policy and request invitation
-    Bus->>PG: 3. Commit pending user, grant, intent and restricted audit
-    Bus-->>Redis: 4. Signal reference only after commit
-    CLI->>Bus: 5. Reconcile and commit role assignment separately
-    Redis-->>HW: 6. Run reference job
-    HW->>Bus: 7. Dispatch released delivery command
-    Bus->>PG: 8. Commit guarded claim
-    alt Worker stays alive
-        Bus->>SMTP: 9. Send outside transaction
-        Bus->>PG: 10. Commit guarded outcome and restricted audit
-    else Worker stops after claim
-        Note over Bus,PG: Same generation remains claimed until lease or grant expiry
+    CLI->>Bus: Indirect command bus dispatch with the confirmed User ID
+    Bus->>PG: Indirect through repositories, guard eligibility and commit User, roles, grant and evidence
+    PG-->>Bus: Commit succeeds
+    Bus-->>CLI: Return confirmed setup
+    CLI-->>Redis: Indirect queue adapter wakeup for the exact User and delivery ID
+    Redis-->>HW: Run reference job
+    HW->>Bus: Indirect command bus dispatch for exact delivery
+    Bus->>PG: Indirect repository write, commit guarded claim
+    Bus->>SMTP: Indirect Laravel mail adapter send outside transaction
+    Bus->>PG: Indirect repository write, record outcome
+    CLI->>Bus: Indirect query bus reads of original User and current invitation
+    opt Explicit retry or resend of the exact current delivery
+        CLI->>Bus: Indirect command bus dispatch for confirmed recovery
+        Bus->>PG: Indirect repository write, commit guarded recovery
+        Bus-->>Redis: Indirect event subscriber and queue adapter wakeup after commit
     end
-    Cron->>PG: 11. Scan bounded due work and expired grants
-    Cron-->>Redis: 12. Signal delivery or expiry by reference
-    Redis-->>HW: 13. Run the same delivery path or dispatch expiry
-    HW->>Bus: 14. Dispatch the applicable released command
-    Bus->>PG: 15. Reclaim the same generation or clear expired material
+    Cron->>PG: Indirect scheduler and repository scan of due work and expired grants
+    Cron-->>Redis: Indirect bounded recovery queue signals for delivery or expiry
 ```
 
-- **1–5:** The [Laravel CLI](../../app/Adapter/Console/BootstrapFirstAdminCommand.php) admits the reservation,
-  dispatches the package commands through the configured synchronous bus, and
-  [inspects persisted progress](../../app/Application/AccessControl/Bootstrap/FirstAdminProgress.php).
-  The wakeup and worker can run before role assignment completes.
-- **6–10:** [Laravel composition](../../app/Adapter/Providers/FirstAdminServiceProvider.php) binds the released handler
-  to [PostgreSQL storage](../../app/Adapter/Persistence/Repository/EloquentActivationGrantRepository.php) and
-  [configured SMTP](../../app/Adapter/Mail/LaravelInvitationMail.php). Horizon replaces the child after the job.
-- **11–15:** The [minute schedule](../../routes/console.php) invokes [bounded recovery](../../app/Adapter/Console/RecoverInvitationsCommand.php).
-  [Stored delivery projection](../../app/Adapter/Persistence/Postgres/StoredActivationGrant.php) exposes the
-  lease boundary for due work and expiry for still-recoverable encrypted material. Recovery cannot reissue a grant.
+[Artisan bootstrap](https://github.com/johnnickell/project-laravel/blob/c8b1afa00a823601ce1c85dfe093ce358f199a81/app/Adapter/Console/BootstrapSuperAdminCommand.php) calls the package operation
+synchronously. Its [PostgreSQL adapter](https://github.com/johnnickell/project-laravel/blob/c8b1afa00a823601ce1c85dfe093ce358f199a81/app/Adapter/Persistence/Repository/PostgresBootstrapEvidenceRepository.php)
+guards admission and records permanent evidence. [Operator recovery](https://github.com/johnnickell/project-laravel/blob/c8b1afa00a823601ce1c85dfe093ce358f199a81/app/Adapter/Console/BootstrapInvitationCommand.php)
+inspects the same User and targets only the selected generation.
+
+[Laravel composition](https://github.com/johnnickell/project-laravel/blob/c8b1afa00a823601ce1c85dfe093ce358f199a81/app/Adapter/Providers/FirstAdminServiceProvider.php) binds package delivery to
+[PostgreSQL storage](https://github.com/johnnickell/project-laravel/blob/c8b1afa00a823601ce1c85dfe093ce358f199a81/app/Adapter/Persistence/Repository/EloquentActivationGrantRepository.php) and
+[SMTP](https://github.com/johnnickell/project-laravel/blob/c8b1afa00a823601ce1c85dfe093ce358f199a81/app/Adapter/Mail/LaravelInvitationMail.php). The [minute schedule](https://github.com/johnnickell/project-laravel/blob/c8b1afa00a823601ce1c85dfe093ce358f199a81/routes/console.php)
+runs [bounded recovery](https://github.com/johnnickell/project-laravel/blob/c8b1afa00a823601ce1c85dfe093ce358f199a81/app/Adapter/Console/RecoverInvitationsCommand.php) for due and expired work.

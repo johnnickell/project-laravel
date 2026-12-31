@@ -12,17 +12,19 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Exception\ActivationDeliveryNotRetryableException;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\DueCredentialDelivery;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Exception\CredentialDeliveryTransitionException;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\ExpiredCredentialDelivery;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
 use LogicException;
 
 /**
- * Stores the one initial generation and its guarded delivery transitions.
+ * Stores activation generations and their guarded delivery transitions.
  */
 final readonly class EloquentActivationGrantRepository implements ActivationGrantRepository
 {
@@ -88,7 +90,9 @@ final readonly class EloquentActivationGrantRepository implements ActivationGran
 
     public function getLatestByUserId(UserId $userId): ?ActivationGrant
     {
-        return $this->find('user_id', $userId->toString());
+        $row = $this->current($userId)->first();
+
+        return $row === null ? null : StoredActivationGrant::hydrate($row);
     }
 
     public function add(ActivationGrant $activationGrant): bool
@@ -104,7 +108,7 @@ final readonly class EloquentActivationGrantRepository implements ActivationGran
     public function replace(ActivationGrant $predecessor, ActivationGrant $replacement): bool
     {
         $this->requireTransaction();
-        $query = $this->table()->where('user_id', $predecessor->getUserId()->toString());
+        $query = $this->current($predecessor->getUserId());
         $query->getQuery()->lockForUpdate();
         $row = $query->first();
         if ($row === null) {
@@ -130,9 +134,54 @@ final readonly class EloquentActivationGrantRepository implements ActivationGran
         return $query->update($fields) === 1;
     }
 
-    public function replaceWithSuccessor(ActivationGrant $predecessor, ActivationGrant $terminalPredecessor, ActivationGrant $successor): never
-    {
-        throw new LogicException('Invitation reissue is outside first-admin bootstrap.');
+    /**
+     * Replaces the current grant with its terminal state and inserts the successor
+     */
+    public function replaceWithSuccessor(
+        ActivationGrant $predecessor,
+        ActivationGrant $terminalPredecessor,
+        ActivationGrant $successor
+    ): bool {
+        $this->requireTransaction();
+        $userId = $predecessor->getUserId();
+        $user = $this->connection->table('access_users')->where('id', $userId->toString())->lockForUpdate()
+            ->first(['state', 'canonical_email']);
+        if (
+            $user === null || $user->state !== UserState::PENDING_ACTIVATION->value
+            || $user->canonical_email !== $successor->getDelivery()->getEmail()->canonical()
+            || ! $predecessor->isBootstrap() || ! $successor->isBootstrap()
+            || ! $successor->getUserId()->equals($userId) || $successor->getOrigin() !== $predecessor->getOrigin()
+            || ! $successor->isIssued() || $successor->getRevision() !== 0 || ! $successor->getDelivery()->isPristine()
+        ) {
+            return false;
+        }
+
+        // Obtain write lock mode before the authoritative live expiry check.
+        $this->connection->statement('LOCK TABLE access_activation_grants IN ROW EXCLUSIVE MODE');
+        $query = $this->current($userId);
+        $query->getQuery()->lockForUpdate();
+        $row = $query->first();
+        $revokedAt = $terminalPredecessor->getRevokedAt();
+        $terminal = StoredActivationGrant::fields($terminalPredecessor);
+        if (
+            $row === null || $revokedAt === null || ! $predecessor->canResendAt($revokedAt)
+            || StoredActivationGrant::fields(
+                StoredActivationGrant::hydrate($row)
+            ) !== StoredActivationGrant::fields($predecessor)
+            || StoredActivationGrant::fields($predecessor->revoke($revokedAt)) !== $terminal
+        ) {
+            return false;
+        }
+        if ($query->whereRaw('expires_at > clock_timestamp()')->update($terminal + ['superseded' => true]) !== 1) {
+            return false;
+        }
+
+        // An insert failure throws so the caller rolls back the predecessor write as well.
+        if (! $this->table()->insert(StoredActivationGrant::fields($successor))) {
+            throw new LogicException('The bootstrap successor could not be stored.');
+        }
+
+        return true;
     }
 
     public function addSuccessor(ActivationGrant $successor): never
@@ -157,10 +206,11 @@ final readonly class EloquentActivationGrantRepository implements ActivationGran
                 CredentialDeliveryStatus::CLAIMED => $work->getClaimToken() && $work->getClaimedAt() && $work->getLeaseUntil() ? $current->claimDelivery($work->getClaimToken(), $work->getClaimedAt(), $work->getLeaseUntil()) : null,
                 CredentialDeliveryStatus::DELIVERED => $token && $at ? $current->confirmDelivery($token, $at) : null,
                 CredentialDeliveryStatus::RETRY_PENDING, CredentialDeliveryStatus::EXPIRED => $token && $at && $work->getLastFailure() ? $current->failDelivery($token, $at, $work->getLastFailure()) : null,
+                CredentialDeliveryStatus::PENDING => $current->requestDeliveryRetry(),
                 CredentialDeliveryStatus::PERMANENT_FAILURE => $token && $at ? $current->failDeliveryPermanently($token, $at) : null,
                 default => null
             };
-        } catch (CredentialDeliveryTransitionException) {
+        } catch (CredentialDeliveryTransitionException | ActivationDeliveryNotRetryableException) {
             return null;
         }
     }
@@ -177,6 +227,12 @@ final readonly class EloquentActivationGrantRepository implements ActivationGran
         $row = $this->table()->where($key, $id)->first();
 
         return $row === null ? null : StoredActivationGrant::hydrate($row);
+    }
+
+    /** @return Builder<ActivationGrantRecord> */
+    private function current(UserId $userId): Builder
+    {
+        return $this->table()->where('user_id', $userId->toString())->where('superseded', false);
     }
 
     /** @return Builder<ActivationGrantRecord> */

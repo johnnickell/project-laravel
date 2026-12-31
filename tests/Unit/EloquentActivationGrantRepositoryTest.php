@@ -52,7 +52,7 @@ final class EloquentActivationGrantRepositoryTest extends TestCase
         new EloquentActivationGrantRepository($db)->add(self::issued());
     }
 
-    public function test_first_generation_is_unique_and_successor_operations_are_not_enabled(): void
+    public function test_first_generation_is_unique_and_direct_successor_insertion_is_refused(): void
     {
         $db = $this->getMockBuilder(PostgresConnection::class)->setConstructorArgs([null])->onlyMethods(['affectingStatement', 'transactionLevel'])->getMock();
         $db->method('transactionLevel')->willReturn(1);
@@ -61,14 +61,8 @@ final class EloquentActivationGrantRepositoryTest extends TestCase
         $grant = self::issued();
         self::assertTrue($repo->add($grant));
         self::assertFalse($repo->add($grant));
-        foreach (['replaceWithSuccessor' => [$grant, $grant, $grant], 'addSuccessor' => [$grant]] as $method => $parameters) {
-            try {
-                $repo->$method(...$parameters);
-                self::fail('An unsupported successor was accepted.');
-            } catch (LogicException $error) {
-                self::assertStringContainsString('outside first-admin bootstrap', $error->getMessage());
-            }
-        }
+        $this->expectException(LogicException::class);
+        $repo->addSuccessor($grant);
     }
 
     public function test_replacing_an_unpersisted_generation_cannot_create_work(): void
@@ -178,6 +172,61 @@ final class EloquentActivationGrantRepositoryTest extends TestCase
         self::assertTrue(new EloquentActivationGrantRepository($db)->replace($expected, $next));
     }
 
+    #[DataProvider('successorOutcomes')]
+    public function test_bootstrap_successor_is_fenced_by_exact_live_generation(string $outcome): void
+    {
+        $issued = self::issued(bootstrap: true);
+        $now = self::now();
+        $token = CredentialDeliveryClaimToken::generate();
+        $failed = $issued->claimDelivery($token, $now, $now->modify('+5 minutes'))
+            ->failDeliveryPermanently($token, $now->modify('+1 second'));
+        $resendAt = $now->modify('+2 seconds');
+        $terminal = $failed->revoke($resendAt);
+        $email = $failed->getDelivery()->getEmail();
+        $successor = ActivationGrant::issue(
+            $failed->getOrigin(),
+            $failed->getUserId(),
+            ActivationCredential::fromString('successor-only-test-material'),
+            $resendAt,
+            $resendAt->modify('+7 days'),
+            $email,
+            'successor-test-ciphertext',
+            bootstrap: true
+        );
+        $db = $this->getMockBuilder(PostgresConnection::class)->setConstructorArgs([null])
+            ->onlyMethods(['select', 'statement', 'update', 'insert', 'transactionLevel'])->getMock();
+        $db->method('transactionLevel')->willReturn(1);
+        $db->method('select')->willReturnCallback(static function (string $sql) use ($outcome, $email, $issued, $failed): array {
+            self::assertStringContainsString('for update', $sql);
+            if (str_contains($sql, '"access_users"')) {
+                return $outcome === 'missing user' ? [] : [(object) ['state' => 'pending_activation', 'canonical_email' => $email->canonical()]];
+            }
+
+            return [(object) StoredActivationGrant::fields($outcome === 'stale generation' ? $issued : $failed)];
+        });
+        $db->expects($outcome === 'missing user' ? self::never() : self::once())->method('statement')
+            ->with('LOCK TABLE access_activation_grants IN ROW EXCLUSIVE MODE')->willReturn(true);
+        $mayUpdate = in_array($outcome, ['expired', 'replaced', 'insert refused'], true);
+        $db->expects($mayUpdate ? self::once() : self::never())->method('update')
+            ->with(self::stringContains('expires_at > clock_timestamp()'))->willReturn($outcome === 'expired' ? 0 : 1);
+        $mayInsert = in_array($outcome, ['replaced', 'insert refused'], true);
+        $db->expects($mayInsert ? self::once() : self::never())->method('insert')
+            ->with(self::stringContains('"access_activation_grants"'), self::callback(static fn (array $bindings): bool => in_array($successor->getDelivery()->getId()->toString(), $bindings, true) && in_array(true, $bindings, true)))
+            ->willReturn($outcome === 'replaced');
+        if ($outcome === 'insert refused') {
+            $this->expectException(LogicException::class);
+        }
+
+        self::assertSame($outcome === 'replaced', new EloquentActivationGrantRepository($db)->replaceWithSuccessor($failed, $terminal, $successor));
+    }
+
+    public static function successorOutcomes(): iterable
+    {
+        foreach (['missing user', 'stale generation', 'expired', 'replaced', 'insert refused'] as $outcome) {
+            yield $outcome => [$outcome];
+        }
+    }
+
     public static function transitions(): iterable
     {
         $initial = self::issued();
@@ -205,7 +254,7 @@ final class EloquentActivationGrantRepositoryTest extends TestCase
         $db->method('transactionLevel')->willReturn(1);
         $db->expects(self::once())->method('select')->willReturnCallback(static function (string $sql, array $bindings) use ($stored): array {
             self::assertStringContainsString('for update', $sql);
-            self::assertSame([$stored->getUserId()->toString()], $bindings);
+            self::assertSame([$stored->getUserId()->toString(), false], $bindings);
 
             return [(object) StoredActivationGrant::fields($stored)];
         });
@@ -213,7 +262,7 @@ final class EloquentActivationGrantRepositoryTest extends TestCase
         return $db;
     }
 
-    private static function issued(): ActivationGrant
+    private static function issued(bool $bootstrap = false): ActivationGrant
     {
         $at = self::now();
 
@@ -224,7 +273,8 @@ final class EloquentActivationGrantRepositoryTest extends TestCase
             $at,
             $at->modify('+7 days'),
             EmailAddress::fromString('unit@example.test'),
-            'synthetic-ciphertext'
+            'synthetic-ciphertext',
+            bootstrap: $bootstrap
         );
     }
 

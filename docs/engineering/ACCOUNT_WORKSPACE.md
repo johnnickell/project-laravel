@@ -16,8 +16,8 @@ Laravel routes, typed validation, middleware, service providers and Eloquent whi
 into AccessControl. For future adoption, bodyless refresh and logout with an exact trusted Origin check supersede
 JSON requests and separate CSRF proof for those operations only. Current clients still follow the contract below.
 The unpublished `planning/permission-matrix.md` draft replaces the two session Permission seed paths with one fixed
-ID per shared definition without silently rewriting installed authority. See the
-[operator runbook](FIRST_ADMIN_INVITATION.md#planned-bootstrap) for the planned Artisan entry point.
+ID per shared definition without silently rewriting installed authority.
+The [operator runbook](FIRST_ADMIN_INVITATION.md) describes the current Artisan bootstrap and invitation recovery.
 
 ## How an invitation becomes an admitted session
 

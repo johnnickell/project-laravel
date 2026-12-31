@@ -266,7 +266,7 @@ final class AdminSessionPersistenceTest extends TestCase
         $old = self::credential();
         $previous = self::credential();
         $id = $this->seedSession($this->target, credential: $current, history: [$old, $previous]);
-        $users = new EloquentUserRepository($this->other);
+        $users = new EloquentUserRepository($this->other, new EloquentRoleRepository($this->other));
         $user = $users->getByEmail(EmailAddress::fromString('ACTOR@EXAMPLE.TEST'));
         self::assertSame($this->actor->toString(), $user->getId()->toString());
         self::assertSame('actor@example.test', $user->getEmail()->toString());
@@ -322,7 +322,7 @@ final class AdminSessionPersistenceTest extends TestCase
         $this->primary->table('access_refresh_sessions')->where('id', $this->actorSession->toString())
             ->update(['authentication_version' => $version]);
         $this->primary->table('access_refresh_sessions')->where('id', $id->toString())->update(['revision' => $before]);
-        $user = new EloquentUserRepository($this->other)->getById($this->actor);
+        $user = new EloquentUserRepository($this->other, new EloquentRoleRepository($this->other))->getById($this->actor);
         self::assertSame([$version, $version - 1, $version - 2, $version - 3, $version - 4], [
             $user->getAuthenticationVersion(), $user->getAuthenticationAuthorityRevision(), $user->getAuthorizationAssignmentRevision(),
             $user->getEmailChangeReservationRevision(), $user->getCanonicalEmailRevision()

@@ -14,6 +14,7 @@ use Override;
  * @property-read string $digest
  * @property-read string $expires_at
  * @property-read int $revision
+ * @property-read bool $bootstrap
  * @property-read string $state
  */
 final class ActivationGrantRecord extends Model

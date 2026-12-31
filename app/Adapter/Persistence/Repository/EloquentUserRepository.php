@@ -11,6 +11,7 @@ use App\Adapter\Persistence\Postgres\StoredUser;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
 use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
 use Fight\AccessControl\Domain\AccessControl\User\Exception\DuplicateEmailException;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
@@ -24,7 +25,10 @@ use LogicException;
 
 final readonly class EloquentUserRepository implements UserRepository
 {
-    public function __construct(private Connection $connection)
+    /**
+     * Constructs EloquentUserRepository
+     */
+    public function __construct(private Connection $connection, private RoleRepository $roleRepository)
     {
     }
 
@@ -193,15 +197,43 @@ final readonly class EloquentUserRepository implements UserRepository
         if ($user->getState() !== UserState::PENDING_ACTIVATION || $user->getRoleIds() !== []) {
             throw new LogicException('This entry only adds pending invitations without roles.');
         }
-        if ($this->records()->insertOrIgnore(self::fields($user)) !== 1) {
-            throw new DuplicateEmailException('The pending invitation conflicts with existing authority.');
-        }
+        $this->insertPendingUser($user);
     }
 
-    /** @param list<Role> $expectedRoles */
-    public function addWithRoleAssignments(User $user, array $expectedRoles): never
+    /**
+     * Adds a pending user with their validated role assignments
+     *
+     * @param  list<Role>  $expectedRoles
+     */
+    public function addWithRoleAssignments(User $user, array $expectedRoles): bool
     {
-        throw new LogicException('Operation is not supported by admin session authority.');
+        $this->requireTransaction();
+        $expected = array_map(static fn (Role $role): string => $role->getId()->toString(), $expectedRoles);
+        sort($expected);
+        if (
+            $user->getState() !== UserState::PENDING_ACTIVATION
+            || $expected === [] || $expected !== self::roles($user)
+        ) {
+            return false;
+        }
+
+        foreach ($expectedRoles as $role) {
+            if (! $this->roleRepository->validateCurrent($role)) {
+                return false;
+            }
+        }
+        $canonicalEmail = $user->getEmail()->canonical();
+        if ($this->records()->whereRaw('lower(pending_email collate "C") = ?', [$canonicalEmail])->exists()) {
+            throw new DuplicateEmailException('The pending invitation conflicts with a reserved address.');
+        }
+
+        $this->insertPendingUser($user);
+        $this->connection->table('access_user_roles')->insert(array_map(
+            static fn (string $role): array => ['user_id' => $user->getId()->toString(), 'role_id' => $role],
+            $expected
+        ));
+
+        return true;
     }
 
     /** @return list<string> */
@@ -230,6 +262,13 @@ final readonly class EloquentUserRepository implements UserRepository
             'created_at'                        => StoredActivationGrant::timestamp($user->getCreatedAt()),
             'updated_at'                        => StoredActivationGrant::timestamp($user->getUpdatedAt())
         ];
+    }
+
+    private function insertPendingUser(User $user): void
+    {
+        if ($this->records()->insertOrIgnore(self::fields($user)) !== 1) {
+            throw new DuplicateEmailException('The pending invitation conflicts with existing authority.');
+        }
     }
 
     private function requireTransaction(): void
