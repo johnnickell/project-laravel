@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 return [
     'bootstrap' => [
-        'system_id'     => env('FIGHT_BOOTSTRAP_SYSTEM_ID'),
-        'fresh_install' => env('FIGHT_BOOTSTRAP_FRESH_INSTALL', false)
+        'system_id' => env('FIGHT_BOOTSTRAP_SYSTEM_ID')
     ],
     'security'  => [
         'hmac'   => [

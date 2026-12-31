@@ -52,9 +52,18 @@ final readonly class PostgresBootstrapEvidenceRepository implements BootstrapEvi
             return BootstrapEligibility::PENDING;
         }
 
-        $occupied = $this->connection->table('access_users')->useWritePdo()->exists();
+        if ($this->connection->table('access_users')->useWritePdo()->exists()) {
+            return BootstrapEligibility::OCCUPIED;
+        }
 
-        return $occupied ? BootstrapEligibility::OCCUPIED : BootstrapEligibility::ELIGIBLE;
+        // The database catalog marker survives restore into this target and does not depend on session settings.
+        $restoreFence = $this->connection->selectOne(<<<'SQL'
+            SELECT 1 FROM pg_catalog.pg_db_role_setting
+            WHERE setdatabase = (SELECT oid FROM pg_catalog.pg_database WHERE datname = pg_catalog.current_database())
+                AND setrole = 0 AND 'fight.bootstrap_restore=blocked' = ANY(setconfig)
+            SQL, [], false);
+
+        return $restoreFence === null ? BootstrapEligibility::ELIGIBLE : BootstrapEligibility::UNKNOWN;
     }
 
     /**

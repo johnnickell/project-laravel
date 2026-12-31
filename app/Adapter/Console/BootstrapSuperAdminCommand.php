@@ -50,12 +50,6 @@ final class BootstrapSuperAdminCommand extends BootstrapCommand
 
             return self::INVALID;
         }
-        if ($config->get('fight.bootstrap.fresh_install') !== true) {
-            $this->output->writeln('Bootstrap refused. Fresh installation provisioning is required.', OutputInterface::VERBOSITY_QUIET);
-
-            return self::FAILURE;
-        }
-
         try {
             $address = EmailAddress::fromString((string) $this->argument('email'));
             $systemId = SystemId::fromString((string) $config->get('fight.bootstrap.system_id'));

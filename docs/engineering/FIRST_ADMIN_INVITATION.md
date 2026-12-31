@@ -1,19 +1,16 @@
 # Bootstrap the first administrator
 
-Run bootstrap once from a trusted operator shell. Startup never migrates the database, creates an administrator,
-or sends an invitation. Bootstrap requires a trusted local shell, fresh-install provenance from provisioning,
-and the operator's explicit confirmation. The package System ID provides audit attribution.
+On a newly provisioned, migrated installation, run bootstrap once from a trusted local operator shell.
+The only command inputs are the email address and `--confirm`. Startup never migrates the database, creates
+an administrator, or sends an invitation. Confirmation does not override database eligibility.
 
 ## Local setup
 
 Start the [selected checkout](LOCAL_TOOLING.md#select-the-checkout) through Agent OS and verify its returned
 enrolled HTTPS origin before using Artisan. Credential mail requires the configured HTTPS origin.
-After verifying that the target PostgreSQL database was newly provisioned and never restored, have provisioning
-set `FIGHT_BOOTSTRAP_FRESH_INSTALL=true` in the selected Artisan environment. This setting defaults to false.
-Keep it outside the database and out of all backup and restore inputs. Configure
-`FIGHT_BOOTSTRAP_SYSTEM_ID=00000000-0000-0000-0000-000000000000` for AccessControl System attribution.
-If the selected runtime caches Laravel configuration, clear or rebuild that cache from the provisioned
-environment before running Artisan. Apply migrations explicitly. Use disposable data to check this procedure.
+The configured `FIGHT_BOOTSTRAP_SYSTEM_ID` supplies AccessControl audit attribution. Use
+`00000000-0000-0000-0000-000000000000` for local setup. Apply migrations explicitly. Use disposable data to
+check this procedure.
 
 ```sh
 ./bin/artisan migrate --force
@@ -24,9 +21,8 @@ environment before running Artisan. Apply migrations explicitly. Use disposable 
 Save the printed Bootstrap User ID. A successful command prepares a pending Super Admin with `ROLE_USER` and
 `ROLE_SUPER_ADMIN`. PostgreSQL commits the User, both memberships, the marked activation grant and permanent
 installation evidence in a single transaction. Delivery starts after commit. The User still has to redeem
-the invitation before signing in. Remove the fresh-install setting after bootstrap and refresh any cached
-configuration. If the outcome is uncertain, close bootstrap and inspect the original User ID before taking
-further action.
+the invitation before signing in. If the outcome is uncertain, do not rerun bootstrap. Inspect the original
+User ID before taking further action.
 
 PostgreSQL, Redis, Horizon, cron and Mailpit are private to the checkout. Redis and Mailpit data persist across
 pause and restart. Mailpit captures mail at `mailpit:1025`; its inspection API is `http://mailpit:8025/api/v1/`
@@ -65,19 +61,36 @@ the installation closed to another bootstrap.
 
 ## Keep bootstrap closed during a restore
 
-Before restoring PostgreSQL, pause automation that invokes bootstrap or invitation recovery. Unset
-`FIGHT_BOOTSTRAP_FRESH_INSTALL` or set it to `false` in the selected Artisan environment, and clear or rebuild
-any cached Laravel configuration from that closed environment. Keep the setting disabled throughout the restore
-and on the restored installation. Artisan refuses setup before dispatch even with `--confirm`.
+Restore only into an explicitly selected, empty PostgreSQL database. Stop the target application, workers,
+and scheduled jobs, and pause other writers, including bootstrap and invitation recovery. Keep them stopped
+until the restore succeeds and you verify the restored account history. Do not load a backup over an existing
+schema or live database.
 
-Back up and restore the complete account store, including the permanent row in
-`access_bootstrap_installation`. Preserve the original System ID, User ID, delivery ID and recorded timestamp.
-The record must survive deletion of the User or grant. A migration can create an empty row when Users and legacy
-reservations are absent. That row alone cannot establish whether the installation was ever bootstrapped.
+Use a full PostgreSQL dump archive, including `access_bootstrap_installation`. Keep any recorded System ID,
+User ID, delivery ID and timestamp even if the account or grant was deleted. Set `RESTORE_TARGET` to the selected
+target connection and `RESTORE_ARCHIVE` to the private archive path. Use PostgreSQL's normal authentication;
+do not put a password in a command line. Run the commands as a database owner with restore privileges:
 
-If you cannot verify that the complete account store and its permanent evidence were retained, keep bootstrap
-closed and leave retry and resend paused. Use read-only invitation inspection with the original User ID if
-available, and ask the installation maintainer to verify the restore before resuming recovery.
+```sh
+(
+  set -e
+  psql -X --set=ON_ERROR_STOP=1 --dbname="$RESTORE_TARGET" <<'SQL'
+SELECT current_database() AS target \gset
+ALTER DATABASE :"target" SET fight.bootstrap_restore = blocked;
+SQL
+  pg_restore --exit-on-error --no-owner --dbname="$RESTORE_TARGET" "$RESTORE_ARCHIVE"
+)
+```
+
+If PostgreSQL cannot set the database marker, the restore does not start. The marker blocks bootstrap even
+with `--confirm` and even when the restored tables contain no bootstrap record. Keep the marker in place.
+Do not use `pg_restore --create`, replace the marked database, or bypass this restore procedure. Restart the
+application only against the same marked target. For an existing restore or a database whose history is
+uncertain, apply the `psql` step before running this version; do not load an archive over that database.
+
+If you cannot verify the account store and permanent evidence, leave retry and resend paused. Ask the
+installation maintainer to verify the restore before resuming recovery. Read-only invitation inspection can
+use the original User ID when available. An empty bootstrap row is not proof of a fresh installation.
 
 ## Delivery and deployment settings
 

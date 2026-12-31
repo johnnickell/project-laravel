@@ -70,7 +70,6 @@ final class BootstrapConsoleTest extends TestCase
 
     public function test_silent_bootstrap_cannot_mutate_and_bad_inputs_are_safe(): void
     {
-        $this->app['config']->set('fight.bootstrap.fresh_install', true);
         $this->app->instance(QueryBus::class, self::createStub(QueryBus::class));
         $this->app->instance(AsynchronousCommandBus::class, self::createStub(AsynchronousCommandBus::class));
         $configuredSystem = SystemId::generate()->toString();
@@ -87,23 +86,9 @@ final class BootstrapConsoleTest extends TestCase
         self::assertSame(2, $this->runCommand('access:bootstrap:admin', ['email' => 'fixture@example.test', '--confirm' => true], new BufferedOutput(OutputInterface::VERBOSITY_SILENT)));
     }
 
-    public function test_confirmation_cannot_replace_fresh_install_provisioning(): void
-    {
-        $this->app['config']->set('fight.bootstrap.system_id', SystemId::generate()->toString());
-        $commands = self::createMock(SynchronousCommandBus::class);
-        $commands->expects(self::never())->method('execute');
-        $this->replaceBootstrapBus($commands);
-        $this->app->instance(QueryBus::class, self::createStub(QueryBus::class));
-        $this->app->instance(AsynchronousCommandBus::class, self::createStub(AsynchronousCommandBus::class));
-
-        self::assertSame(1, $this->runCommand('access:bootstrap:admin', ['email' => 'fixture@example.test', '--confirm' => true]));
-        self::assertSame("Bootstrap refused. Fresh installation provisioning is required.\n", $this->output->fetch());
-    }
-
     #[DataProvider('failures')]
     public function test_bootstrap_reports_safe_failure_and_retains_the_attempt_id(Throwable $failure, string $message): void
     {
-        $this->app['config']->set('fight.bootstrap.fresh_install', true);
         $this->app->instance(QueryBus::class, self::createStub(QueryBus::class));
         $system = SystemId::generate();
         $this->app['config']->set('fight.bootstrap.system_id', $system->toString());
@@ -138,7 +123,6 @@ final class BootstrapConsoleTest extends TestCase
 
     public function test_confirmed_setup_reports_pending_even_when_the_exact_delivery_wakeup_fails(): void
     {
-        $this->app['config']->set('fight.bootstrap.fresh_install', true);
         $system = SystemId::generate();
         $delivery = ActivationDeliveryId::generate();
         $this->app['config']->set('fight.bootstrap.system_id', $system->toString());

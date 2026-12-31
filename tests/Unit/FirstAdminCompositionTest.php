@@ -90,8 +90,7 @@ final class FirstAdminCompositionTest extends TestCase
         $app = new Application();
         new FirstAdminServiceProvider($app)->register();
         $app->instance('config', new Repository(['fight' => ['bootstrap' => [
-            'system_id'     => SystemId::generate()->toString(),
-            'fresh_install' => true
+            'system_id' => SystemId::generate()->toString()
         ]]]));
         $app->instance(Connection::class, self::createStub(Connection::class));
         $app->instance(ActivationCredentialGenerator::class, self::createStub(ActivationCredentialGenerator::class));
