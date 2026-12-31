@@ -27,6 +27,7 @@ use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionTier;
 use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Adapter\Messaging\Event\Sync\SimpleEventDispatcher;
 use Fight\Common\Adapter\ServiceContainer\Laravel\MessagingServiceProvider;
 use Fight\Common\Application\Messaging\Command\AsynchronousCommandBus;
 use Fight\Common\Application\Messaging\Command\CommandBus;
@@ -79,6 +80,18 @@ final class FirstAdminRegistrationTest extends TestCase
 
         self::assertInstanceOf(PrivateInvitationDelivery::class, $app->make(DeliverUserInvitation::class));
         self::assertInstanceOf(PrivateInvitationDelivery::class, $app->make(ExpireInvitationDelivery::class));
+    }
+
+    public function test_dispatcher_factory_resolves_the_queue_for_a_shared_dispatcher(): void
+    {
+        $app = $this->application();
+        $app->singleton(AsynchronousCommandBus::class, static fn (): AsynchronousCommandBus => self::createStub(AsynchronousCommandBus::class));
+
+        $dispatcher = $app->make(EventDispatcher::class);
+
+        self::assertInstanceOf(SimpleEventDispatcher::class, $dispatcher);
+        self::assertTrue($app->resolved(AsynchronousCommandBus::class));
+        self::assertSame($dispatcher, $app->make(EventDispatcher::class));
     }
 
     public function test_registered_wakeup_subscriber_dispatches_the_selected_delivery(): void
