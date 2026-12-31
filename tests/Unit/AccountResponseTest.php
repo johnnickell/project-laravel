@@ -19,12 +19,14 @@ use App\Adapter\Http\Responder\Api\V1\Validations\AccountFormResponder;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Application\AccessControl\User\Security\AccessToken;
+use Fight\AccessControl\Application\AccessControl\User\Security\RefreshResult;
 use Fight\AccessControl\Application\AccessControl\User\Security\TokenSet;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
+use Fight\Common\Application\Error\Exception\StateConflict;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Config\Repository;
 use Illuminate\Contracts\Debug\ExceptionHandler;
@@ -60,7 +62,12 @@ final class AccountResponseTest extends TestCase
             new DateTimeImmutable('@1800000900')
         );
 
-        $response = new $responder($this->sessionResponse(self::createStub(ExceptionHandler::class)))->respond($tokens);
+        $presenter = new $responder($this->sessionResponse(self::createStub(ExceptionHandler::class)));
+        if ($presenter instanceof RefreshResponder) {
+            $response = $presenter->respond(RefreshResult::rotated($tokens));
+        } else {
+            $response = $presenter->respond($tokens);
+        }
 
         self::assertSame(['status' => 'success', 'data' => [
             'access_token' => 'fixture.access.token',
@@ -89,6 +96,14 @@ final class AccountResponseTest extends TestCase
 
         self::assertSame(['status' => 'success', 'data' => null], $response->getData(true));
         self::assertRetiredCookies($response->headers);
+    }
+
+    public function test_refresh_conflict_throws_instead_of_issuing_or_retiring_cookies(): void
+    {
+        $responder = new RefreshResponder($this->sessionResponse(self::createStub(ExceptionHandler::class)));
+
+        $this->expectException(StateConflict::class);
+        $responder->respond(RefreshResult::conflict());
     }
 
     public function test_terminal_refresh_retires_cookies_without_replacing_the_safe_error(): void

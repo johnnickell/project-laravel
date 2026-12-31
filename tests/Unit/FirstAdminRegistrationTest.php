@@ -70,7 +70,7 @@ final class FirstAdminRegistrationTest extends TestCase
         self::assertSame(['READ_SESSIONS', 'DELETE_SESSIONS'], $names($policy->getReferencedPermissionIds()));
     }
 
-    public function test_worker_factory_wraps_delivery_handlers_and_registers_the_wakeup_subscriber(): void
+    public function test_worker_factory_wraps_delivery_handlers(): void
     {
         $app = $this->application();
         $app->make(CommandBus::class);
@@ -79,6 +79,11 @@ final class FirstAdminRegistrationTest extends TestCase
 
         self::assertInstanceOf(PrivateInvitationDelivery::class, $app->make(DeliverUserInvitation::class));
         self::assertInstanceOf(PrivateInvitationDelivery::class, $app->make(ExpireInvitationDelivery::class));
+    }
+
+    public function test_registered_wakeup_subscriber_dispatches_the_selected_delivery(): void
+    {
+        $app = $this->application();
         $delivery = ActivationDeliveryId::generate();
         $queue = self::createMock(AsynchronousCommandBus::class);
         $queue->expects(self::once())->method('execute')->with(self::callback(

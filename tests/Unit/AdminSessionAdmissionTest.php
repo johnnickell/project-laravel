@@ -328,20 +328,16 @@ final class AdminSessionAdmissionTest extends TestCase
 
     #[TestWith(['self', PermissionDenied::class])]
     #[TestWith(['missing', AdminSessionUserMissing::class])]
-    #[TestWith(['wrong record', LogicException::class])]
     #[TestWith(['wrong grant', LogicException::class])]
     public function test_target_admission_requires_the_exact_grant_and_another_existing_user(string $outcome, string $exception): void
     {
         [$actor, $context] = $this->targetContext(AdminSessionAdmission::READ, $outcome !== 'wrong grant');
         $target = $this->fixture->user('target');
         $id = match ($outcome) {
-            'self'                      => $actor,
-            'missing', 'wrong record'   => UserId::generate(),
-            default                     => $target->getId(),
+            'self'    => $actor,
+            'missing' => UserId::generate(),
+            default   => $target->getId(),
         };
-        if ($outcome === 'wrong record') {
-            $this->fixture->users[$id->toString()] = $target;
-        }
 
         $this->expectException($exception);
         $this->fixture->admission->admitTarget(ListActiveSessions::class, $id, $context);

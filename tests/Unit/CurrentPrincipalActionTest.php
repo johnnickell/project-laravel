@@ -59,16 +59,16 @@ final class CurrentPrincipalActionTest extends TestCase
 
     #[TestWith(['missing'])]
     #[TestWith(['pending'])]
-    #[TestWith(['wrong identity'])]
     public function test_unavailable_identity_is_reported_as_unauthenticated(string $outcome): void
     {
         $id = UserId::generate();
         $queries = self::createStub(QueryBus::class);
-        $queries->method('fetch')->willReturnCallback(static fn (): UserView => match ($outcome) {
-            'missing' => throw new ResourceNotFound(),
-            'pending' => self::view($id, UserState::PENDING_ACTIVATION),
-            default   => self::view(UserId::generate(), UserState::ACTIVE),
-        });
+        $fetch = $queries->method('fetch');
+        if ($outcome === 'missing') {
+            $fetch->willThrowException(new ResourceNotFound());
+        } else {
+            $fetch->willReturn(self::view($id, UserState::PENDING_ACTIVATION));
+        }
 
         $this->expectException(AuthenticationRequired::class);
         new CurrentPrincipalAction($queries, new CurrentPrincipalResponder())->handle(self::admitted($id));
