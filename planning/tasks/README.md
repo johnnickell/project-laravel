@@ -46,7 +46,7 @@ execution or select an implementation worktree.
 | [TASK-00048](00048-TASK.md) | Qualify Common 2 and AccessControl together in Laravel | done | [TICKET-00003](../tickets/00003-TICKET.md) | — |
 | [TASK-00049](00049-TASK.md) | Delegate Laravel task environments and CI setup to Agent OS | done | — | [TASK-00040](00040-TASK.md), [TASK-00044](00044-TASK.md) |
 | [TASK-00050](00050-TASK.md) | Use Fight Common for Laravel account input and form validation | ready-for-agent | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00043](00043-TASK.md) |
-| [TASK-00051](00051-TASK.md) | Simplify first administrator setup to one Artisan command | ready-for-agent | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00043](00043-TASK.md) |
-| [TASK-00052](00052-TASK.md) | Close the Laravel Unit coverage baseline gap | ready-for-agent | — | — |
+| [TASK-00051](00051-TASK.md) | Simplify first administrator setup to one Artisan command | done | [TICKET-00015](../tickets/00015-TICKET.md) | [TASK-00043](00043-TASK.md) |
+| [TASK-00052](00052-TASK.md) | Close the Laravel Unit coverage baseline gap | done | — | — |
 | [TASK-00053](00053-TASK.md) | Simplify Laravel admin session admission and dispatch | ready-for-agent | — | [TASK-00017](00017-TASK.md) |
 <!-- /planning:index -->
