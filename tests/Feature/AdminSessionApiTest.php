@@ -17,6 +17,7 @@ final class AdminSessionApiTest extends TestCase
             ->assertExactJson(['status' => 'fail', 'data' => ['message' => 'Permission denied.']]);
     }
 
+    #[TestWith(['POST', '/api/v1/invitations?email=invalid'])]
     #[TestWith(['GET', '/api/v1/users/not-a-user/sessions?page=invalid'])]
     #[TestWith(['DELETE', '/api/v1/users/not-a-user/sessions/not-a-session'])]
     public function test_missing_bearer_is_denied_before_input_and_does_not_render_html(string $method, string $uri): void

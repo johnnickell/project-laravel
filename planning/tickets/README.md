@@ -28,5 +28,5 @@ Use [_TICKET_TEMPLATE.md](_TICKET_TEMPLATE.md).
 | [TICKET-00015](archive/00015-TICKET.md) | Sign In, Recover an Account, and Manage Personal Sessions | done | [EPIC-00001](../epics/archive/00001-EPIC.md) | [TICKET-00010](archive/00010-TICKET.md) |
 | [TICKET-00016](archive/00016-TICKET.md) | Administer Users, Roles, and Permissions in the React Workspace | wontfix | [EPIC-00001](../epics/archive/00001-EPIC.md) | [TICKET-00015](archive/00015-TICKET.md) |
 | [TICKET-00017](archive/00017-TICKET.md) | Make Laravel Starter Guidance Shorter and Easier to Apply | wontfix | [EPIC-00001](../epics/archive/00001-EPIC.md) | — |
-| [TICKET-00018](00018-TICKET.md) | Issue an ordinary invitation through Laravel HTTP | needs-info | [EPIC-00004](../epics/00004-EPIC.md) | — |
+| [TICKET-00018](00018-TICKET.md) | Issue an ordinary invitation through Laravel HTTP | in-progress | [EPIC-00004](../epics/00004-EPIC.md) | — |
 <!-- /planning:index -->

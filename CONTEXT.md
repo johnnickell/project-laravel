@@ -5,7 +5,7 @@ and Fight AccessControl. It is not their implementation home or a framework-supp
 Laravel owns providers, routing, HTTP, security integration, persistence, queues, presentation, and operations.
 Package Domain/Application behavior remains upstream-owned.
 
-The lock selects the published Common `v2.2.0` and AccessControl `v0.13.0` artifacts with Laravel `v13.45.0`
+The lock selects the published Common `v2.2.0` and AccessControl `v0.14.0` artifacts with Laravel `v13.45.0`
 and Symfony HttpFoundation/HttpKernel `v8.1.13`. [TASK-00050](planning/tasks/archive/00050-TASK.md) records the Common
 upgrade and shared form validation. [TASK-00043](planning/tasks/archive/00043-TASK.md) records the prior paired adoption,
 bootstrap cutover and recovery guidance. [TASK-00041](planning/tasks/archive/00041-TASK.md) updates the

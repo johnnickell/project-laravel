@@ -95,7 +95,6 @@ final class ValidateInput
             throw new InvalidInput();
         }
 
-        // Revoke's closed declaration requires its one string field.
         return JsonObjectDecoder::decode($raw);
     }
 
