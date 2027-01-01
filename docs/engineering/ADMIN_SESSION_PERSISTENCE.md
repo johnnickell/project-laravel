@@ -6,22 +6,17 @@ Users, sessions or Agents.
 
 ### Protected request flow
 
-Existing HTTP implementation for [TASK-00032](../../planning/tasks/00032-TASK.md), traced at the same Git
-revision as this document. Solid arrows advance the request or show downstream work; dotted arrows show the
-admission service call and return. The trace omits response rendering: HTTP uses the existing safe JSend
-response, while trusted in-process callers receive the package result or exception.
+Current HTTP flow. Permission admission runs before binding or validation. Each Action creates its typed
+message, makes one synchronous bus call, and gives the result or confirmed completion to its Responder.
 
 ```mermaid
 flowchart TD
-    route["GET, HEAD or DELETE session route"] -->|1. Verify identity and the action grant| middleware["AdminSessionRequestAdmission via AccessControl PermissionMiddleware"]
+    route["GET, HEAD or DELETE session route"] -->|1. Verify identity and the action grant| middleware["AccessControl PermissionMiddleware"]
     middleware -->|Refused| deny["Safe failure before binding or protected validation"]
-    middleware -->|2. Record admission and call next| binding["Laravel SubstituteBindings"]
-    binding -->|2a. Query for list, JSON field for revoke| validation["ValidateInput: enforce the action's Validation rules"]
+    middleware -->|2. Attach admitted identity| binding["Laravel SubstituteBindings"]
+    binding -->|Query for list, JSON field for revoke| validation["ValidateInput: enforce the action's Validation rules"]
     validation -->|Invalid input| invalid["Safe 400 response"]
-    validation -->|2b. Attach checked fields and call next| input["ValidateAdminSessionInput: map typed input and consume matching admission"]
-    input -.->|3a. Check| target["AdminSessionAdmission"]
-    target -.->|3b. Return| input
-    input -->|3c. Attach message and call next inside operation scope| action["Laravel list or revoke action"]
+    validation -->|3. Attach checked fields| action["Laravel list or revoke Action: check exact target and build message"]
     action -->|4a. Fetch through QueryBus| query["AccessControl ListActiveSessionsHandler"]
     action -->|4b. Execute through CommandBus| command["AccessControl RevokeSessionHandler"]
     query -->|5a. Fetch owner-scoped page and total| database[("Eloquent on PostgreSQL")]
@@ -32,11 +27,20 @@ flowchart TD
 
 | Steps | Source trace |
 | --- | --- |
-| 1–2 | [The API routes](../../routes/api.php) register both actions. `AdminSessionRequestAdmission::handle()` delegates identity and the action's declared grant to AccessControl `PermissionMiddleware`. On success, [the Laravel admission middleware](../../app/Adapter/Http/Middleware/Api/V1/Users/Sessions/AdminSessionRequestAdmission.php) saves the context for the matched request and calls `$next($request)`. [Bootstrap](../../bootstrap/app.php) puts admission before `SubstituteBindings`. |
-| 2a–2b | After binding, [`ValidateInput::handle()`](../../app/Adapter/Http/Middleware/Api/V1/ValidateInput.php) reads the selected action's `#[Validation]`: list declares pagination query rules; revoke declares its one JSON reason field. The middleware checks the raw source before values can be collapsed, attaches the validated fields, and calls `$next($request)`. |
-| 3a–3c | [`ValidateAdminSessionInput::handle()`](../../app/Adapter/Http/Middleware/Api/V1/Users/Sessions/ValidateAdminSessionInput.php) uses [`AdminSessionInput`](../../app/Adapter/Http/Input/Api/V1/Users/Sessions/AdminSessionInput.php) to map the route IDs, pagination or audit-safe reason to package types and consumes the matching admission. It calls [`AdminSessionAdmission`](../../app/Application/AccessControl/Admission/RefreshSession/AdminSessionAdmission.php) to check the admitted operation and target, reject self-management, and on revoke confirm the session belongs to that target. The service returns list identity or a revoke command to the input middleware. The middleware attaches the package message and calls `$next($request)` inside `AdmittedSessionOperation::run()`, so Laravel invokes the action. Trusted callers use the same admission policy with fresh authority from their authentication provider. |
-| 4 | [List](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/ListAdminSessionsAction.php) calls `QueryBus`; [revoke](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/RevokeAdminSessionAction.php) calls `CommandBus`. [Composition](../../app/Adapter/Providers/FirstAdminServiceProvider.php) routes both directly to the published handlers. [The operation scope](../../app/Application/AccessControl/Admission/RefreshSession/AdmittedSessionOperation.php) exposes the admitted actor to the package handler's authorization port without rerunning entry admission. |
+| 1–2 | [The API routes](../../routes/api.php) register both Actions with AccessControl `PermissionMiddleware`. It checks the selected Action's grant against fresh bearer User authority and sets the request's `SecurityContext`. [Middleware priority](../../bootstrap/app.php) places it before `SubstituteBindings`. |
+| 3 | [`ValidateInput`](../../app/Adapter/Http/Middleware/Api/V1/ValidateInput.php) reads the Action's `#[Validation]` rules and attaches only validated fields. The Action consumes the admitted identity, checks its route and original parameters, and maps those fields and IDs using [`AdminSessionInput`](../../app/Adapter/Http/Input/Api/V1/Users/Sessions/AdminSessionInput.php). [`AdminSessionAdmission`](../../app/Application/AccessControl/Admission/RefreshSession/AdminSessionAdmission.php) verifies the managed grant's identity/tier and the exact other User. Revoke also checks the selected session belongs to that User before dispatch. [`ApiTransport`](../../app/Adapter/Http/Middleware/Api/V1/ApiTransport.php) clears any unconsumed context on exit. |
+| 4 | [List](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/ListAdminSessionsAction.php) builds `ListActiveSessions` and calls `QueryBus`; [revoke](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/RevokeAdminSessionAction.php) builds `RevokeSession` and calls `CommandBus`. Both messages use the admitted User and current session. [Composition](../../app/Adapter/Providers/FirstAdminServiceProvider.php) routes directly to the published handlers. The handler consumes the exact actor and target from its own [operation scope](../../app/Application/AccessControl/Admission/RefreshSession/SessionOperationAuthorization.php). An administrative handler call without that scope is denied. |
 | 5–6 | [The Eloquent session repository](../../app/Adapter/Persistence/Repository/EloquentRefreshSessionRepository.php) returns domain snapshots and replaces only the exact revocation successor. [The restricted audit repository](../../app/Adapter/Persistence/Repository/PostgresAuditEvidenceRepository.php) writes on the owning transaction. The package handler dispatches its events directly. |
+
+**AccessControl v0.13.0 boundary.** `PermissionAdmission` checks permission names but its User snapshot does
+not carry the managed definition tier. The starter verifies the definition and checks its ID against the
+admitted grant; it does not reload the principal. `SessionAdministrationAuthorization` receives only actor
+and target User IDs. For revoke, the target ID supplied by the handler is the session's actual owner; the
+port receives neither the requested owner, operation, current session nor session ID. The starter keeps
+separate one-call bindings for list and revoke and builds the messages from the admitted identity and route.
+The pre-dispatch owner check is still needed because the handler's self-service branch does not call the
+administrative port. A package admin-specific contract binding the admitted operation and exact target to the
+handler's message, plus a snapshot carrying the managed definition, could replace this local policy.
 
 The list uses `paginate()` with owner and usability filters and stable creation-time and ID order. The page and
 count use separate statements; newly visible rows never make the result exceed the earlier count, and an

@@ -9,7 +9,7 @@ use App\Adapter\Persistence\Repository\EloquentRefreshSessionRepository;
 use App\Adapter\Persistence\Repository\EloquentRoleRepository;
 use App\Adapter\Persistence\Repository\EloquentUserRepository;
 use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
-use App\Application\AccessControl\Admission\RefreshSession\AdmittedSessionOperation;
+use App\Application\AccessControl\Admission\RefreshSession\SessionOperationAuthorization;
 use Database\Seeders\AdminSessionAuthoritySeeder;
 use DateInterval;
 use DateTimeImmutable;
@@ -574,7 +574,8 @@ final class AdminSessionPersistenceTest extends TestCase
 
         return new TrustedAdminSessionCalls(
             $this->app->make(AdminSessionAdmission::class),
-            $this->app->make(AdmittedSessionOperation::class),
+            $this->app->make(SessionOperationAuthorization::LIST),
+            $this->app->make(SessionOperationAuthorization::REVOKE),
             $this->app->make(QueryBus::class),
             $this->app->make(CommandBus::class),
             $configure

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
-use App\Application\AccessControl\Admission\RefreshSession\AdmittedSessionOperation;
+use App\Application\AccessControl\Admission\RefreshSession\SessionOperationAuthorization;
 use Closure;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Command\RevokeSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\ListActiveSessions;
@@ -26,7 +26,8 @@ final readonly class TrustedAdminSessionCalls
     /** @param (Closure(): void)|null $configure */
     public function __construct(
         private AdminSessionAdmission $admission,
-        public AdmittedSessionOperation $admitted,
+        private SessionOperationAuthorization $listAuthorization,
+        private SessionOperationAuthorization $revokeAuthorization,
         public QueryBus $queries,
         public CommandBus $commands,
         private ?Closure $configure = null
@@ -40,7 +41,7 @@ final readonly class TrustedAdminSessionCalls
         ['actor' => $actor, 'currentSession' => $currentSession] = $this->admission->admit(ListActiveSessions::class, $target);
         $query = new ListActiveSessions($actor, $target, $currentSession, $page);
         /** @var ResultSet<SessionView> $result */
-        $result = $this->admitted->run(ListActiveSessions::class, $actor, fn () => $this->queries->fetch($query));
+        $result = $this->listAuthorization->run($actor, $target, fn () => $this->queries->fetch($query));
 
         return $result;
     }
@@ -48,7 +49,9 @@ final readonly class TrustedAdminSessionCalls
     public function revoke(UserId $target, RefreshSessionId $session, SessionRevocationReason $reason): void
     {
         $this->configure?->__invoke();
-        $command = $this->admission->admitRevocation($target, $session, $reason);
-        $this->admitted->run(RevokeSession::class, $command->getActorId(), fn () => $this->commands->execute($command));
+        ['actor' => $actor, 'currentSession' => $currentSession] = $this->admission->admit(RevokeSession::class, $target);
+        $this->admission->assertSessionOwner($target, $session);
+        $command = new RevokeSession($actor, $currentSession, $session, $reason);
+        $this->revokeAuthorization->run($actor, $target, fn () => $this->commands->execute($command));
     }
 }

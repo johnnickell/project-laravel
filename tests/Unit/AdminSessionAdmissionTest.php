@@ -6,7 +6,6 @@ namespace Tests\Unit;
 
 use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
 use App\Application\AccessControl\Admission\RefreshSession\AdminSessionUserMissing;
-use App\Application\AccessControl\Admission\RefreshSession\AdmittedSessionOperation;
 use App\Application\AccessControl\Admission\RefreshSession\SessionOperationAuthorization;
 use Closure;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
@@ -290,25 +289,13 @@ final class AdminSessionAdmissionTest extends TestCase
         );
     }
 
-    public function test_consumed_scope_cannot_authorize_another_handler_call(): void
-    {
-        $admitted = new AdmittedSessionOperation();
-        $actor = UserId::generate();
-        $this->expectException(SessionAdministrationAuthorizationException::class);
-        $admitted->run(ListActiveSessions::class, $actor, static function () use ($admitted, $actor): void {
-            $admitted->assertAllowed(ListActiveSessions::class, $actor);
-            $admitted->assertAllowed(ListActiveSessions::class, $actor);
-        });
-    }
-
     public function test_handler_authorization_consumes_the_matching_scope(): void
     {
-        $scope = new AdmittedSessionOperation();
+        $authorization = new SessionOperationAuthorization();
         $actor = UserId::generate();
         $target = UserId::generate();
-        $authorization = new SessionOperationAuthorization($scope, ListActiveSessions::class);
 
-        $scope->run(ListActiveSessions::class, $actor, function () use ($authorization, $actor, $target): void {
+        $authorization->run($actor, $target, function () use ($authorization, $actor, $target): void {
             $authorization->assertCanManageSessions($actor, $target);
 
             $this->expectException(SessionAdministrationAuthorizationException::class);
@@ -342,7 +329,7 @@ final class AdminSessionAdmissionTest extends TestCase
         };
 
         $this->expectException($exception);
-        $this->fixture->admission->admitTarget(ListActiveSessions::class, $id, $context);
+        $this->fixture->admission->admitTarget(PermissionName::fromString(AdminSessionAdmission::READ), $id, $context);
     }
 
     public function test_target_admission_cannot_use_a_snapshot_for_the_other_operation(): void
@@ -351,29 +338,8 @@ final class AdminSessionAdmissionTest extends TestCase
         $target = $this->fixture->user('target');
 
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('A matching admitted User operation is required.');
-        $this->fixture->admission->admitTarget(RevokeSession::class, $target->getId(), $context);
-    }
-
-    public function test_revocation_scope_maps_the_selected_target_session(): void
-    {
-        [$actor, $context] = $this->targetContext(AdminSessionAdmission::REVOKE);
-        $target = $this->fixture->user('target');
-        $session = $this->fixture->session($target);
-
-        $command = $this->fixture->admission->admitRevocation($target->getId(), $session->getId(), $this->reason(), $context);
-
-        self::assertSame($actor, $command->getActorId());
-        self::assertSame($session->getId(), $command->getTargetSessionId());
-    }
-
-    public function test_revocation_scope_refuses_a_missing_session(): void
-    {
-        [, $context] = $this->targetContext(AdminSessionAdmission::REVOKE);
-        $target = $this->fixture->user('target');
-
-        $this->expectException(StateConflict::class);
-        $this->fixture->admission->admitRevocation($target->getId(), RefreshSessionId::generate(), $this->reason(), $context);
+        $this->expectExceptionMessage('The managed session permission definition is inconsistent.');
+        $this->fixture->admission->admitTarget(PermissionName::fromString(AdminSessionAdmission::REVOKE), $target->getId(), $context);
     }
 
     private function targetContext(string $permission, bool $correctGrant = true): array
