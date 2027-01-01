@@ -50,4 +50,5 @@ execution or select an implementation worktree.
 | [TASK-00052](archive/00052-TASK.md) | Close the Laravel Unit coverage baseline gap | done | — | — |
 | [TASK-00053](00053-TASK.md) | Simplify Laravel admin session admission and dispatch | done | — | [TASK-00017](archive/00017-TASK.md) |
 | [TASK-00054](00054-TASK.md) | Align Artisan bootstrap recovery with the shared invitation command | done | — | — |
+| [TASK-00055](00055-TASK.md) | Adopt ordinary invitation issuance in Laravel | needs-info | [TICKET-00018](../tickets/00018-TICKET.md) | — |
 <!-- /planning:index -->
