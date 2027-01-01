@@ -6,7 +6,7 @@ Users, sessions or Agents.
 
 ### Protected request flow
 
-Existing HTTP implementation for [TASK-00032](../../planning/tasks/00032-TASK.md), traced at the same Git
+Existing HTTP implementation for [TASK-00032](../../planning/tasks/archive/00032-TASK.md), traced at the same Git
 revision as this document. Solid arrows advance the request or show downstream work; dotted arrows show the
 admission service call and return. The trace omits response rendering: HTTP uses the existing safe JSend
 response, while trusted in-process callers receive the package result or exception.
@@ -57,7 +57,7 @@ reason and raw failure details. The success event and list Views omit the reason
 
 ### Original persistence proof
 
-Historical non-HTTP flow retained from [TASK-00016](../../planning/tasks/00016-TASK.md#revised-acceptance-and-closeout-checkpoint),
+Historical non-HTTP flow retained from [TASK-00016](../../planning/tasks/archive/00016-TASK.md#revised-acceptance-and-closeout-checkpoint),
 implementation `40a1b9cecd61ef5dd44afda494b7dbed9e150b76`. Arrows show runtime flow, not class inheritance.
 The transaction path starts after admission.
 

@@ -303,14 +303,10 @@ final readonly class PlanningPortfolio
     private static function board(string $view, array $records, array $groups): string
     {
         $sections = [];
-        foreach ($groups as $section => $ids) {
+        foreach (array_filter($groups) as $section => $ids) {
             $lines = ["## $section", ''];
-            if ($ids === []) {
-                $lines[] = 'No TASKs.';
-            } else {
-                $lines[] = '| Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |';
-                $lines[] = '| --- | --- | --- | --- | --- | --- | --- |';
-            }
+            $lines[] = '| Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |';
+            $lines[] = '| --- | --- | --- | --- | --- | --- | --- |';
             foreach ($ids as $id) {
                 $fields = $records[$id][1];
                 $dependencies = implode(', ', array_map(static fn (string $blocker): string => self::link($blocker, $view, $records), self::blockers($fields)));
@@ -325,7 +321,7 @@ final readonly class PlanningPortfolio
             $sections[] = implode("\n", $lines);
         }
 
-        return implode("\n\n", $sections);
+        return $sections === [] ? 'No open TASKs.' : implode("\n\n", $sections);
     }
 
     private static function children(array $records, string $parent, string $field, string $kind): array
@@ -457,8 +453,8 @@ final readonly class PlanningPortfolio
 
     private function groups(array $records): array
     {
-        $groups = array_fill_keys(['Active Work', 'Ready Frontier', 'Waiting', 'Needs Info', 'Human Action', 'Needs Triage', 'Recently Done'], []);
-        $ids = array_keys(array_filter($records, fn (array $record, string $id): bool => str_starts_with($id, 'TASK-') && $this->isLive($record[0]), ARRAY_FILTER_USE_BOTH));
+        $groups = array_fill_keys(['Active Work', 'Ready Frontier', 'Waiting', 'Needs Info', 'Human Action', 'Needs Triage'], []);
+        $ids = array_keys(array_filter($records, fn (array $record, string $id): bool => str_starts_with($id, 'TASK-') && $this->isLive($record[0]) && ! in_array($record[1]['status'], self::TERMINAL, true), ARRAY_FILTER_USE_BOTH));
         usort($ids, static function (string $a, string $b) use ($records): int {
             $orderA = $records[$a][1]['order'] ?? '';
             $orderB = $records[$b][1]['order'] ?? '';
@@ -486,8 +482,7 @@ final readonly class PlanningPortfolio
         }
         $board = "$planning/tasks/BOARD.md";
         $roadmap = "$planning/ROADMAP.md";
-        yield [$board, 'tasks', self::board($board, $records, $groups)];
-        yield [$board, 'next', self::routing($board, $records, $groups)];
+        yield [$board, 'board', self::board($board, $records, $groups)];
         yield [$roadmap, 'execution', self::routing($roadmap, $records, $groups)];
         $frontier = ['| Record | Status | Next planning action |', '| --- | --- | --- |'];
         $epics = [];

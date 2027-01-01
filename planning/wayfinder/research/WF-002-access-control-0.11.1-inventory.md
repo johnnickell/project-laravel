@@ -18,7 +18,7 @@ Borrow wire behavior, not Symfony route names or implementation. Paths below are
 
 The method and path are the Symfony reference. The rows name the package operation, required admission and the
 observable result or effect. Route names, exact safe schemas, and status/exception mapping remain inputs to
-[WF-003](../tickets/WF-003-openapi-and-release-handshake.md) and [WF-005](../tickets/WF-005-http-and-security-conventions.md).
+[WF-003](../tickets/archive/WF-003-openapi-and-release-handshake.md) and [WF-005](../tickets/archive/WF-005-http-and-security-conventions.md).
 
 | Tagged handlers (without the Handler suffix) | Method and path | Admission and outcome |
 | --- | --- | --- |
@@ -67,7 +67,7 @@ Do not conflate missing detail, invalid query, storage failure, or an empty auth
 ## Wider map: proposed external boundaries
 
 These boundaries are for the wider map, not the first adoption. The approved browser and operator split is recorded
-in [WF-002](../tickets/WF-002-access-control-capability-inventory.md). Paths and route names below are proposals
+in [WF-002](../tickets/archive/WF-002-access-control-capability-inventory.md). Paths and route names below are proposals
 for WF-003 and WF-005, relative to `/api/v1`.
 
 | Capability | Proposed boundary | Eligibility, result, and effects |

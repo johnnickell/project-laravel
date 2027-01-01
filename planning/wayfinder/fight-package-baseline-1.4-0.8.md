@@ -1,9 +1,9 @@
 # Current Fight consumer baseline — Common 1.4.0 / AccessControl 0.8.0
 
-Bounded installed-contract handoff for [TICKET-00012](../tickets/00012-TICKET.md) /
-[TASK-00006](../tasks/00006-TASK.md), inspected on 2026-10-24. This supersedes the
+Bounded installed-contract handoff for [TICKET-00012](../tickets/archive/00012-TICKET.md) /
+[TASK-00006](../tasks/archive/00006-TASK.md), inspected on 2026-10-24. This supersedes the
 [1.2.0/0.4.0 handoff](fight-package-baseline.md) for current development without rewriting its historical evidence.
-It supports open [WF-002](tickets/WF-002-access-control-capability-inventory.md); it is not a full capability matrix,
+It supports open [WF-002](tickets/archive/WF-002-access-control-capability-inventory.md); it is not a full capability matrix,
 consumer certification or production authentication claim.
 
 ## Release and installation
