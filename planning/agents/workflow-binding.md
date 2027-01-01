@@ -41,7 +41,7 @@ empty `ticket:`. Pass the TASK, requirements, permissions, base, exact revision 
   contracts. Their Domain/Application code remains upstream; do not add a Fight Laravel package or adapter.
 - `./bin/build` is the canonical local and [hosted gate](../../.github/workflows/build.yml). Use the
   [comparison selection](../../docs/engineering/LOCAL_TOOLING.md#select-verification) and the detached
-  pre-submit check in [AGENTS.md](../../AGENTS.md#pre-submit-gate). Report planning-only selection and fresh
+  pre-submit check in [AGENTS.md](../../AGENTS.md#delivery). Report planning-only selection and fresh
   application checks separately. Use `./bin/phpunit`, `./bin/composer`, `./bin/artisan` and `./bin/exec` in the
   selected runtime. The bound project tool owns the lifecycle; follow the
   [Agent OS runbook](https://github.com/johnnickell/fight-agent-os/blob/422c0f0a9455dfef87f8a4b7172deddb4bfa8edd/docs/engineering/PROJECT_ENVIRONMENTS.md)
@@ -49,7 +49,7 @@ empty `ticket:`. Pass the TASK, requirements, permissions, base, exact revision 
   changes. Do not import the provider's application commands, services, build passes or CI defaults.
 - Preserve the current exact 100% statement gate over all owned `app/` source and the separate
   [Unit-only line policy and enforcement gap](domain.md#test-quality-and-suite-balance). The
-  [approved successor-gate policy](../tickets/00011-TICKET.md#approved-gate-policy) is planned, not implemented.
+  [approved successor-gate policy](../tickets/archive/00011-TICKET.md#approved-gate-policy) is planned, not implemented.
 - Preserve required hosted and public-contract proof for the applicable target and TASK; report the tested
   revision separately from local verification and independent verdicts. Use the TASK's explicit proof rules,
   not an optional-hosted default. For explicit adopters, use

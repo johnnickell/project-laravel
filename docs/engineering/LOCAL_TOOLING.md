@@ -150,7 +150,7 @@ authorized fixtures and synthetic mail, and never records captured credentials.
 
 ## Shared PHP rollout boundary
 
-Use the verified [Agent OS private PHP kit](../../planning/tasks/00040-TASK.md) and existing `fight-tooling`
+Use the verified [Agent OS private PHP kit](../../planning/tasks/archive/00040-TASK.md) and existing `fight-tooling`
 launcher. Planning and archive work offline using the active or explicitly selected API 1 pair. Use
 `FIGHT_TOOLING_PAIR` to select an exact installed pair, and `FIGHT_TOOLING_LAUNCHER` for a verified private
 launcher outside the default store. Missing capability is a hold for the supplier/installation owner.

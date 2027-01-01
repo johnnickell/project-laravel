@@ -19,18 +19,18 @@ not another planning hierarchy or execution frontier. [CONVENTIONS.md](CONVENTIO
 
 | Previous live record | Current authority | Preserved state / evidence |
 | --- | --- | --- |
-| PRD-00001 `specs/00001-PRD.md` | [EPIC-00002](epics/00002-EPIC.md) | Completed foundation destination/decisions; T-00001 remains its requirement |
-| PRD-00002 `specs/00002-PRD.md` | [EPIC-00003](epics/00003-EPIC.md) | In-progress version adoption destination, historical evidence and unresolved Common 2.0 |
-| Executable T-00001 | [T-00001](tickets/00001-TICKET.md) → [TASK-00002](tasks/00002-TASK.md) | Requirement remains done; original implementation body/evidence moved to done TASK |
-| Executable T-00002 | [T-00002](tickets/00002-TICKET.md) → [TASK-00003](tasks/00003-TASK.md) | Original candidate identities, hashes, acceptance and test counts retained in done TASK |
-| Gated T-00003 | [T-00003](tickets/00003-TICKET.md), parent EPIC-00003 | Still needs-info; no executable TASK invented before upstream authority exists |
-| Executable T-00004 | [T-00004](tickets/00004-TICKET.md) → [TASK-00004](tasks/00004-TASK.md) | Original detailed acceptance, PR #7 provenance and hosted run retained in done TASK |
-| Executable T-00005 | [T-00005](tickets/00005-TICKET.md) → [TASK-00005](tasks/00005-TASK.md) | Original tree-equivalence mapping and historical recertification retained in done TASK |
-| Develop-side T-00006, lean gate (PR #9) | [T-00011](tickets/00011-TICKET.md), parent EPIC-00001 | Full scope/exclusions/unchecked acceptance retained; needs-info for conflict with T-00007 |
-| Feature-side T-00006, package adoption | [T-00006](tickets/00006-TICKET.md) → [TASK-00001](tasks/00001-TASK.md) | Identities retained; in-progress parent / ready-for-human TASK, hosted/review acceptance still open |
-| T-00007 successor gate | [T-00007](tickets/00007-TICKET.md) | Needs-info while reconciling the newly integrated T-00011 policy, not silently superseded |
+| PRD-00001 `specs/00001-PRD.md` | [EPIC-00002](epics/archive/00002-EPIC.md) | Completed foundation destination/decisions; T-00001 remains its requirement |
+| PRD-00002 `specs/00002-PRD.md` | [EPIC-00003](epics/archive/00003-EPIC.md) | In-progress version adoption destination, historical evidence and unresolved Common 2.0 |
+| Executable T-00001 | [T-00001](tickets/archive/00001-TICKET.md) → [TASK-00002](tasks/archive/00002-TASK.md) | Requirement remains done; original implementation body/evidence moved to done TASK |
+| Executable T-00002 | [T-00002](tickets/archive/00002-TICKET.md) → [TASK-00003](tasks/archive/00003-TASK.md) | Original candidate identities, hashes, acceptance and test counts retained in done TASK |
+| Gated T-00003 | [T-00003](tickets/archive/00003-TICKET.md), parent EPIC-00003 | Still needs-info; no executable TASK invented before upstream authority exists |
+| Executable T-00004 | [T-00004](tickets/archive/00004-TICKET.md) → [TASK-00004](tasks/archive/00004-TASK.md) | Original detailed acceptance, PR #7 provenance and hosted run retained in done TASK |
+| Executable T-00005 | [T-00005](tickets/archive/00005-TICKET.md) → [TASK-00005](tasks/archive/00005-TASK.md) | Original tree-equivalence mapping and historical recertification retained in done TASK |
+| Develop-side T-00006, lean gate (PR #9) | [T-00011](tickets/archive/00011-TICKET.md), parent EPIC-00001 | Full scope/exclusions/unchecked acceptance retained; needs-info for conflict with T-00007 |
+| Feature-side T-00006, package adoption | [T-00006](tickets/archive/00006-TICKET.md) → [TASK-00001](tasks/archive/00001-TASK.md) | Identities retained; in-progress parent / ready-for-human TASK, hosted/review acceptance still open |
+| T-00007 successor gate | [T-00007](tickets/archive/00007-TICKET.md) | Needs-info while reconciling the newly integrated T-00011 policy, not silently superseded |
 | EPIC-00001, T-00008–T-00010 | Existing destinations/requirement records | Ownership, dependency edges and unresolved journey/policy decisions retained |
-| `tickets/BOARD.md` | [tasks/BOARD.md](tasks/BOARD.md) | Old execution board removed; exactly one current execution frontier |
+| `tasks/BOARD.md` | [tasks/BOARD.md](tasks/BOARD.md) | Old execution board removed; exactly one current execution frontier |
 
 PRD-00001 and PRD-00002 are **retired aliases**, not reusable identifiers. The next optional PRD is PRD-00003.
 Original text remains addressable at the immutable source snapshots above. T-00001–T-00005 retain their IDs as
@@ -78,20 +78,20 @@ required hosted proof; no new acceptance is inferred from a renamed identity.
 
 | Former requirement ID | Adopted requirement ID | Unchanged numeric filename |
 | --- | --- | --- |
-| T-00001 | [TICKET-00001](tickets/00001-TICKET.md) | `00001-TICKET.md` |
-| T-00002 | [TICKET-00002](tickets/00002-TICKET.md) | `00002-TICKET.md` |
-| T-00003 | [TICKET-00003](tickets/00003-TICKET.md) | `00003-TICKET.md` |
-| T-00004 | [TICKET-00004](tickets/00004-TICKET.md) | `00004-TICKET.md` |
-| T-00005 | [TICKET-00005](tickets/00005-TICKET.md) | `00005-TICKET.md` |
-| T-00006 | [TICKET-00006](tickets/00006-TICKET.md) | `00006-TICKET.md` |
-| T-00007 | [TICKET-00007](tickets/00007-TICKET.md) | `00007-TICKET.md` |
-| T-00008 | [TICKET-00008](tickets/00008-TICKET.md) | `00008-TICKET.md` |
-| T-00009 | [TICKET-00009](tickets/00009-TICKET.md) | `00009-TICKET.md` |
-| T-00010 | [TICKET-00010](tickets/00010-TICKET.md) | `00010-TICKET.md` |
-| T-00011 | [TICKET-00011](tickets/00011-TICKET.md) | `00011-TICKET.md` |
-| T-00012 | [TICKET-00012](tickets/00012-TICKET.md) | `00012-TICKET.md` |
-| T-00013 | [TICKET-00013](tickets/00013-TICKET.md) | `00013-TICKET.md` |
-| T-00014 | [TICKET-00014](tickets/00014-TICKET.md) | `00014-TICKET.md` |
+| T-00001 | [TICKET-00001](tickets/archive/00001-TICKET.md) | `00001-TICKET.md` |
+| T-00002 | [TICKET-00002](tickets/archive/00002-TICKET.md) | `00002-TICKET.md` |
+| T-00003 | [TICKET-00003](tickets/archive/00003-TICKET.md) | `00003-TICKET.md` |
+| T-00004 | [TICKET-00004](tickets/archive/00004-TICKET.md) | `00004-TICKET.md` |
+| T-00005 | [TICKET-00005](tickets/archive/00005-TICKET.md) | `00005-TICKET.md` |
+| T-00006 | [TICKET-00006](tickets/archive/00006-TICKET.md) | `00006-TICKET.md` |
+| T-00007 | [TICKET-00007](tickets/archive/00007-TICKET.md) | `00007-TICKET.md` |
+| T-00008 | [TICKET-00008](tickets/archive/00008-TICKET.md) | `00008-TICKET.md` |
+| T-00009 | [TICKET-00009](tickets/archive/00009-TICKET.md) | `00009-TICKET.md` |
+| T-00010 | [TICKET-00010](tickets/archive/00010-TICKET.md) | `00010-TICKET.md` |
+| T-00011 | [TICKET-00011](tickets/archive/00011-TICKET.md) | `00011-TICKET.md` |
+| T-00012 | [TICKET-00012](tickets/archive/00012-TICKET.md) | `00012-TICKET.md` |
+| T-00013 | [TICKET-00013](tickets/archive/00013-TICKET.md) | `00013-TICKET.md` |
+| T-00014 | [TICKET-00014](tickets/archive/00014-TICKET.md) | `00014-TICKET.md` |
 
 All 28 EPIC/TICKET/TASK records remain live; no archive records existed at TASK-00009 intake. The 14 ticket
 suffixes, all 11 TASKs, three EPICs, dependency edges, numeric filenames and optional-PRD behavior are preserved.
