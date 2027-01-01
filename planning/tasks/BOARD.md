@@ -26,7 +26,7 @@ See the [release plan](../ROADMAP.md#current-release-priority) and [earlier deci
 <!-- planning:next -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
-| Ready Frontier | [TASK-00053](00053-TASK.md) | Simplify Laravel admin session admission and dispatch | ready-for-agent | — |
+| Ready Frontier | [TASK-00054](00054-TASK.md) | Align Artisan bootstrap recovery with the shared invitation command | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Wayfinder Review
@@ -44,7 +44,6 @@ No TASKs.
 
 | Order | TASK | Title | Parent TICKET | Status | Blocked by / readiness | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [TASK-00053](00053-TASK.md) | Simplify Laravel admin session admission and dispatch | — | ready-for-agent | [TASK-00017](00017-TASK.md) | — |
 | 2 | [TASK-00054](00054-TASK.md) | Align Artisan bootstrap recovery with the shared invitation command | — | ready-for-agent | — | — |
 
 ## Waiting
@@ -80,6 +79,7 @@ No TASKs.
 | 1 | [TASK-00041](00041-TASK.md) | Replace outdated Laravel CLI and FPM images with PHP 8.5.14 | — | done | — | https://github.com/johnnickell/project-laravel/pull/66 |
 | 1 | [TASK-00044](00044-TASK.md) | Keep Laravel runtime cleanup working after new commits | — | done | [TASK-00040](00040-TASK.md) | https://github.com/johnnickell/project-laravel/pull/75 |
 | 1 | [TASK-00049](00049-TASK.md) | Delegate Laravel task environments and CI setup to Agent OS | — | done | [TASK-00040](00040-TASK.md), [TASK-00044](00044-TASK.md) | https://github.com/johnnickell/project-laravel/pull/86 |
+| 1 | [TASK-00053](00053-TASK.md) | Simplify Laravel admin session admission and dispatch | — | done | [TASK-00017](00017-TASK.md) | https://github.com/johnnickell/project-laravel/pull/97 |
 | 2 | [TASK-00010](00010-TASK.md) | Bind Laravel Workflows and Canonical Evidence | [TICKET-00013](../tickets/00013-TICKET.md) | done | [TASK-00009](00009-TASK.md) | https://github.com/johnnickell/project-laravel/pull/35 |
 | 2 | [TASK-00038](00038-TASK.md) | Assign Laravel backlog testing and evidence collection to the QA agent | — | done | — | https://github.com/johnnickell/project-laravel/pull/60 |
 | 3 | [TASK-00011](00011-TASK.md) | Adopt Prospective Acceptance and Closeout Rules | [TICKET-00014](../tickets/00014-TICKET.md) | done | — | https://github.com/johnnickell/project-laravel/pull/36 |

@@ -2,8 +2,7 @@
 
 ## Current release priority
 
-[Simplify admin session admission](tasks/00053-TASK.md) before extending the pattern to more routes.
-The existing account forms use [Common v2.2.0 validation](tasks/00050-TASK.md). The earlier
+Use [Current execution](#current-execution) for the next approved Laravel TASK. The existing account forms use [Common v2.2.0 validation](tasks/00050-TASK.md). The earlier
 [Artisan bootstrap cutover](tasks/00043-TASK.md) paired Common v2.1.0 with AccessControl v0.13.0.
 Each host verifies its native command and retains its database and authorization boundaries.
 
@@ -21,7 +20,7 @@ Use the [current release priority](#current-release-priority).
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
-| Ready Frontier | [TASK-00053](tasks/00053-TASK.md) | Simplify Laravel admin session admission and dispatch | ready-for-agent | — |
+| Ready Frontier | [TASK-00054](tasks/00054-TASK.md) | Align Artisan bootstrap recovery with the shared invitation command | ready-for-agent | — |
 <!-- /planning:execution -->
 
 ## EPIC status
