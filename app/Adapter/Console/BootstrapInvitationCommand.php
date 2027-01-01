@@ -27,9 +27,15 @@ use Throwable;
 final class BootstrapInvitationCommand extends BootstrapCommand
 {
     #[Override]
-    protected $signature = 'access:bootstrap:invitation {user} {operation=inspect} {--delivery=} {--confirm}';
+    protected $signature = 'access:bootstrap:invitation {user} {operation=inspect} {delivery?} {--confirm}';
     #[Override]
     protected $description = 'Inspect, retry or resend the original pending Super Admin invitation';
+    #[Override]
+    protected $help = <<<'HELP'
+        Inspect current invitation state: %command.name% USER_ID
+        Retry the current generation: %command.name% USER_ID retry DELIVERY_ID --confirm
+        Replace a permanent failure: %command.name% USER_ID resend DELIVERY_ID --confirm
+        HELP;
 
     /**
      * Inspects or recovers the original invitation at the selected generation
@@ -40,12 +46,16 @@ final class BootstrapInvitationCommand extends BootstrapCommand
             return self::INVALID;
         }
         $operation = $this->argument('operation');
-        if (
-            ! $this->laravel->runningInConsole() || ! in_array($operation, ['inspect', 'retry', 'resend'], true)
-            || ($operation !== 'inspect' && (! $this->option('confirm') || $this->option('delivery') === null))
-        ) {
+        $delivery = $this->argument('delivery');
+        $confirmed = $this->option('confirm');
+        $valid = match ($operation) {
+            'inspect'         => $delivery === null && ! $confirmed,
+            'retry', 'resend' => $delivery !== null && $delivery !== '' && $confirmed,
+            default           => false
+        };
+        if (! $this->laravel->runningInConsole() || ! $valid) {
             $this->output->writeln(
-                'Use inspect, or confirm retry or resend with the exact delivery ID.',
+                'Use the User ID alone to inspect, or add retry or resend, the exact delivery ID, and --confirm.',
                 OutputInterface::VERBOSITY_QUIET
             );
 
@@ -75,7 +85,7 @@ final class BootstrapInvitationCommand extends BootstrapCommand
                 return self::SUCCESS;
             }
 
-            $expected = ActivationDeliveryId::fromString((string) $this->option('delivery'));
+            $expected = ActivationDeliveryId::fromString((string) $delivery);
             if ($user->getState() !== UserState::PENDING_ACTIVATION || ! $current->equals($expected)) {
                 throw new StateConflict('The requested bootstrap invitation is no longer current and pending.');
             }

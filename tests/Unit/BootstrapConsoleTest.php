@@ -29,6 +29,7 @@ use Illuminate\Foundation\Application;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Symfony\Component\Console\Command\HelpCommand;
 use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Input\InputInterface;
@@ -146,7 +147,7 @@ final class BootstrapConsoleTest extends TestCase
         $this->app->instance(QueryBus::class, $queries);
         $this->app->instance(AsynchronousCommandBus::class, $queue);
 
-        self::assertSame(0, $this->runCommand('access:bootstrap:admin', ['email' => 'fixture@example.test', '--confirm' => true]));
+        self::assertSame(0, $this->runCommand('access:bootstrap:admin', new ArgvInput(['artisan', 'fixture@example.test', '--confirm'])));
         $output = $this->output->fetch();
         self::assertEquals(new DeliverUserInvitation(SystemId::generate(), $user, $delivery), $wakeup);
         self::assertStringContainsString('Pending Super Admin prepared', $output);
@@ -154,12 +155,26 @@ final class BootstrapConsoleTest extends TestCase
         self::assertStringNotContainsString('private raw diagnostics', $output);
     }
 
+    public function test_recovery_help_shows_inspection_and_both_positional_write_forms(): void
+    {
+        $help = new HelpCommand();
+        $help->setCommand(new BootstrapInvitationCommand());
+        $output = new BufferedOutput();
+
+        self::assertSame(0, $help->run(new ArrayInput([]), $output));
+        $text = $output->fetch();
+        self::assertStringContainsString("access:bootstrap:invitation USER_ID\n", $text);
+        self::assertStringContainsString('access:bootstrap:invitation USER_ID retry DELIVERY_ID --confirm', $text);
+        self::assertStringContainsString('access:bootstrap:invitation USER_ID resend DELIVERY_ID --confirm', $text);
+        self::assertStringNotContainsString('--delivery', $text);
+    }
+
     public function test_recovery_inspection_and_retry_keep_the_same_user_and_generation(): void
     {
         $id = UserId::generate();
         $delivery = ActivationDeliveryId::generate();
-        $queries = self::createStub(QueryBus::class);
-        $queries->method('fetch')->willReturnCallback(static function (GetUserById | FindInvitationDeliveryStatus $query) use ($id, $delivery): mixed {
+        $queries = self::createMock(QueryBus::class);
+        $queries->expects(self::exactly(6))->method('fetch')->willReturnCallback(static function (GetUserById | FindInvitationDeliveryStatus $query) use ($id, $delivery): mixed {
             self::assertEquals($id, $query->getUserId());
             $at = new DateTimeImmutable();
 
@@ -170,15 +185,21 @@ final class BootstrapConsoleTest extends TestCase
         $this->app->instance(QueryBus::class, $queries);
         $this->replaceBootstrapBus($commands);
 
-        $input = ['user' => $id->toString()];
-        self::assertSame(0, $this->runCommand('access:bootstrap:invitation', $input));
+        $input = ['artisan', $id->toString()];
+        $command = 'access:bootstrap:invitation';
+        self::assertSame(0, $this->runCommand($command, new ArgvInput($input)));
         $output = $this->output->fetch();
         self::assertStringContainsString($delivery->toString(), $output);
         self::assertStringNotContainsString('fixture@example.test', $output);
-        self::assertSame(2, $this->runCommand('access:bootstrap:invitation', $input + ['operation' => 'retry']));
-        $retry = $input + ['operation' => 'retry', '--confirm' => true];
-        self::assertSame(1, $this->runCommand('access:bootstrap:invitation', $retry + ['--delivery' => ActivationDeliveryId::generate()->toString()]));
-        self::assertSame(0, $this->runCommand('access:bootstrap:invitation', $retry + ['--delivery' => $delivery->toString()]));
+        self::assertSame(2, $this->runCommand($command, new ArgvInput([...$input, 'deliver'])));
+        self::assertSame(2, $this->runCommand($command, new ArgvInput([...$input, '--confirm'])));
+        self::assertSame(2, $this->runCommand($command, new ArgvInput([...$input, 'inspect', $delivery->toString()])));
+        self::assertSame(2, $this->runCommand($command, new ArgvInput([...$input, 'retry', '--confirm'])));
+        self::assertSame(2, $this->runCommand($command, new ArgvInput([...$input, 'retry', '', '--confirm'])));
+        self::assertStringContainsString('the exact delivery ID', $this->output->fetch());
+        self::assertSame(2, $this->runCommand($command, new ArgvInput([...$input, 'retry', $delivery->toString()])));
+        self::assertSame(1, $this->runCommand($command, new ArgvInput([...$input, 'retry', ActivationDeliveryId::generate()->toString(), '--confirm'])));
+        self::assertSame(0, $this->runCommand($command, new ArgvInput([...$input, 'retry', $delivery->toString(), '--confirm'])));
     }
 
     public function test_recovery_refuses_an_unobserved_user_and_keeps_read_errors_private(): void
