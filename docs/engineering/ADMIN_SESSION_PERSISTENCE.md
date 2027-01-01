@@ -6,22 +6,28 @@ Users, sessions or Agents.
 
 ### Protected request flow
 
-Current HTTP flow. Permission admission runs before binding or validation. Each Action creates its typed
-message, makes one synchronous bus call, and gives the result or confirmed completion to its Responder.
+**Existing implementation** at `639bb0e6080e2577b29f8b774264dc6281ba86ce`. The tests-and-docs repair
+that labels this view does not change the represented production source. The links below name the files;
+use `git show 639bb0e6080e2577b29f8b774264dc6281ba86ce:<path>` to inspect the pinned source.
+
+Arrows show ordered runtime steps, not static dependencies. Dotted arrows show indirect calls through a bus
+or repository. This source trace covers the two admin HTTP routes, not the trusted in-process entry. It omits
+unrelated Laravel middleware, the outer `ApiTransport` cleanup, intermediate authority lookups and port calls,
+Responder return paths, and transaction and publication failure branches. It is not a runtime observation.
 
 ```mermaid
 flowchart TD
     route["GET, HEAD or DELETE session route"] -->|1. Verify identity and the action grant| middleware["AccessControl PermissionMiddleware"]
     middleware -->|Refused| deny["Safe failure before binding or protected validation"]
     middleware -->|2. Attach admitted identity| binding["Laravel SubstituteBindings"]
-    binding -->|Query for list, JSON field for revoke| validation["ValidateInput: enforce the action's Validation rules"]
+    binding -->|3. Query for list, JSON field for revoke| validation["Laravel ValidateInput: enforce the Action's Validation rules"]
     validation -->|Invalid input| invalid["Safe 400 response"]
-    validation -->|3. Attach checked fields| action["Laravel list or revoke Action: check exact target and build message"]
-    action -->|4a. Fetch through QueryBus| query["AccessControl ListActiveSessionsHandler"]
-    action -->|4b. Execute through CommandBus| command["AccessControl RevokeSessionHandler"]
-    query -->|5a. Fetch owner-scoped page and total| database[("Eloquent on PostgreSQL")]
-    command -->|5b. Conditional update and restricted audit| transaction["Common unit of work on one connection"]
-    transaction -->|Atomic write| database
+    validation -->|Attach checked fields| action["Laravel list or revoke Action: check exact target and build message"]
+    action -.->|4a. Indirect via QueryBus| query["AccessControl ListActiveSessionsHandler"]
+    action -.->|4b. Indirect via CommandBus| command["AccessControl RevokeSessionHandler"]
+    query -.->|5a. Indirect via repository: fetch page and total| database[("Eloquent on PostgreSQL")]
+    command -->|5b. Run transactional work| transaction["Common unit of work on one connection"]
+    transaction -.->|Indirect via repositories: update and restricted audit| database
     command -->|6. After commit| events["Configured dispatcher: RefreshSessionRevoked"]
 ```
 
@@ -29,7 +35,7 @@ flowchart TD
 | --- | --- |
 | 1–2 | [The API routes](../../routes/api.php) register both Actions with AccessControl `PermissionMiddleware`. It checks the selected Action's grant against fresh bearer User authority and sets the request's `SecurityContext`. [Middleware priority](../../bootstrap/app.php) places it before `SubstituteBindings`. |
 | 3 | [`ValidateInput`](../../app/Adapter/Http/Middleware/Api/V1/ValidateInput.php) reads the Action's `#[Validation]` rules and attaches only validated fields. The Action consumes the admitted identity, checks its route and original parameters, and maps those fields and IDs using [`AdminSessionInput`](../../app/Adapter/Http/Input/Api/V1/Users/Sessions/AdminSessionInput.php). [`AdminSessionAdmission`](../../app/Application/AccessControl/Admission/RefreshSession/AdminSessionAdmission.php) verifies the managed grant's identity/tier and the exact other User. Revoke also checks the selected session belongs to that User before dispatch. [`ApiTransport`](../../app/Adapter/Http/Middleware/Api/V1/ApiTransport.php) clears any unconsumed context on exit. |
-| 4 | [List](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/ListAdminSessionsAction.php) builds `ListActiveSessions` and calls `QueryBus`; [revoke](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/RevokeAdminSessionAction.php) builds `RevokeSession` and calls `CommandBus`. Both messages use the admitted User and current session. [Composition](../../app/Adapter/Providers/FirstAdminServiceProvider.php) routes directly to the published handlers. The handler consumes the exact actor and target from its own [operation scope](../../app/Application/AccessControl/Admission/RefreshSession/SessionOperationAuthorization.php). An administrative handler call without that scope is denied. |
+| 4 | [List](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/ListAdminSessionsAction.php) builds `ListActiveSessions` and calls `QueryBus`; [revoke](../../app/Adapter/Http/Action/Api/V1/Users/Sessions/RevokeAdminSessionAction.php) builds `RevokeSession` and calls `CommandBus`. Both messages use the admitted User and current session. [Bus registration](../../app/Adapter/Providers/FirstAdminServiceProvider.php) routes each message to its published handler. The handler consumes the exact actor and target through its own [operation scope](../../app/Application/AccessControl/Admission/RefreshSession/SessionOperationAuthorization.php). Each Action hands the result or confirmed completion to its Responder. An administrative handler call without that scope is denied. |
 | 5–6 | [The Eloquent session repository](../../app/Adapter/Persistence/Repository/EloquentRefreshSessionRepository.php) returns domain snapshots and replaces only the exact revocation successor. [The restricted audit repository](../../app/Adapter/Persistence/Repository/PostgresAuditEvidenceRepository.php) writes on the owning transaction. The package handler dispatches its events directly. |
 
 **AccessControl v0.13.0 boundary.** `PermissionAdmission` checks permission names but its User snapshot does
