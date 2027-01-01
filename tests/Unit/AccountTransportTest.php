@@ -114,7 +114,7 @@ final class AccountTransportTest extends TestCase
         self::assertNull($this->transport->credential($request));
         $request->headers->set('Cookie', $request->headers->get('Cookie').'; __Secure-fight_laravel_refresh='.$credential);
 
-        self::assertSame(['remember' => true], get_object_vars($this->transport->object($request)));
+        self::assertSame(['remember' => true], $this->transport->object($request));
         self::assertSame($credential, $this->transport->credential($request));
     }
 

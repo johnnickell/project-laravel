@@ -9,7 +9,7 @@
         "php": "^8.5",
         "guzzlehttp/guzzle": "^8.0",
         "johnnickell/fight-access-control": "0.13.0",
-        "johnnickell/fight-common": "~2.1.0",
+        "johnnickell/fight-common": "~2.2.0",
         "laravel/framework": "^13.45.0",
         "laravel/horizon": "^5.0",
         "laravel/tinker": "^3.0",
@@ -48,6 +48,7 @@
     "scripts": {
         "setup": [
             "composer install",
+            "@php scripts/form-validations.php export",
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
             "@php scripts/artisan key:generate",
             "@php scripts/artisan migrate --force",

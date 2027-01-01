@@ -11,7 +11,15 @@ use App\Adapter\Providers\FirstAdminServiceProvider;
 use App\Adapter\Queue\PrivateInvitationDelivery;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\DeliverUserInvitationHandler;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\ExpireInvitationDeliveryHandler;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\ResendInvitationDeliveryHandler;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\RetryInvitationDeliveryHandler;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\QueryHandler\FindInvitationDeliveryStatusHandler;
 use Fight\AccessControl\Application\AccessControl\Bootstrap\CommandHandler\BootstrapSuperAdminHandler;
+use Fight\AccessControl\Application\AccessControl\ManagedPolicy\QueryHandler\PreviewManagedPolicyHandler;
+use Fight\AccessControl\Application\AccessControl\RefreshSession\CommandHandler\RevokeSessionHandler;
+use Fight\AccessControl\Application\AccessControl\RefreshSession\QueryHandler\ListActiveSessionsHandler;
+use Fight\AccessControl\Application\AccessControl\User\CommandHandler\AssignRoleToUserHandler;
+use Fight\AccessControl\Application\AccessControl\User\CommandHandler\InvitePendingUserHandler;
 use Fight\AccessControl\Application\AccessControl\User\QueryHandler\GetUserByIdHandler;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUserInvitation;
@@ -27,7 +35,9 @@ use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionTier;
 use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Adapter\Messaging\Command\Sync\RoutingCommandBus;
 use Fight\Common\Adapter\Messaging\Event\Sync\SimpleEventDispatcher;
+use Fight\Common\Adapter\Messaging\Query\RoutingQueryBus;
 use Fight\Common\Adapter\ServiceContainer\Laravel\MessagingServiceProvider;
 use Fight\Common\Application\Messaging\Command\AsynchronousCommandBus;
 use Fight\Common\Application\Messaging\Command\CommandBus;
@@ -71,6 +81,61 @@ final class FirstAdminRegistrationTest extends TestCase
         self::assertSame(['READ_SESSIONS', 'DELETE_SESSIONS'], $names($policy->getReferencedPermissionIds()));
     }
 
+    public function test_command_factory_registers_shared_handlers_without_bootstrap(): void
+    {
+        $app = $this->application();
+
+        $bus = $app->make(SynchronousCommandBus::class);
+
+        self::assertInstanceOf(RoutingCommandBus::class, $bus);
+        self::assertSame($bus, $app->make(CommandBus::class));
+        foreach (
+            [InvitePendingUserHandler::class, AssignRoleToUserHandler::class, RevokeSessionHandler::class] as $handler
+        ) {
+            self::assertTrue($app->bound($handler));
+        }
+        self::assertFalse($app->bound(BootstrapSuperAdminHandler::class));
+    }
+
+    public function test_bootstrap_factory_registers_local_handlers_for_both_consoles(): void
+    {
+        $app = $this->application();
+        $factory = $app->contextual[BootstrapSuperAdminCommand::class][SynchronousCommandBus::class];
+
+        self::assertInstanceOf(RoutingCommandBus::class, $factory($app));
+        self::assertSame($factory, $app->contextual[BootstrapInvitationCommand::class][SynchronousCommandBus::class]);
+        foreach (
+            [
+                BootstrapSuperAdminHandler::class,
+                RetryInvitationDeliveryHandler::class,
+                ResendInvitationDeliveryHandler::class
+            ] as $handler
+        ) {
+            self::assertTrue($app->bound($handler));
+        }
+        self::assertFalse($app->bound(InvitePendingUserHandler::class));
+    }
+
+    public function test_query_factory_registers_lookup_handlers_without_running_them(): void
+    {
+        $app = $this->application();
+
+        $queries = $app->make(QueryBus::class);
+
+        self::assertInstanceOf(RoutingQueryBus::class, $queries);
+        self::assertSame($queries, $app->make(QueryBus::class));
+        foreach (
+            [
+                PreviewManagedPolicyHandler::class,
+                FindInvitationDeliveryStatusHandler::class,
+                ListActiveSessionsHandler::class,
+                GetUserByIdHandler::class
+            ] as $handler
+        ) {
+            self::assertTrue($app->bound($handler));
+        }
+    }
+
     public function test_worker_factory_wraps_delivery_handlers(): void
     {
         $app = $this->application();
@@ -90,6 +155,7 @@ final class FirstAdminRegistrationTest extends TestCase
         $dispatcher = $app->make(EventDispatcher::class);
 
         self::assertInstanceOf(SimpleEventDispatcher::class, $dispatcher);
+        self::assertTrue($dispatcher->hasHandlers());
         self::assertTrue($app->resolved(AsynchronousCommandBus::class));
         self::assertSame($dispatcher, $app->make(EventDispatcher::class));
     }

@@ -25,13 +25,19 @@ use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
+use Fight\Common\Application\Error\Exception\InvalidInput;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Error\Exception\StateConflict;
+use Fight\Common\Application\Validation\Exception\ValidationException;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Config\Repository;
+use Illuminate\Container\Container;
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Filesystem\Filesystem;
+use Illuminate\Foundation\Application;
 use Illuminate\Http\JsonResponse as LaravelJsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\File;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -43,6 +49,8 @@ final class AccountResponseTest extends TestCase
     private const string NONCE = '__Secure-fight_laravel_csrf';
 
     private const string REFRESH = '__Secure-fight_laravel_refresh';
+
+    private const string SCHEMA_APP_PATH = '/application';
 
     #[TestWith([LoginResponder::class, true, true])]
     #[TestWith([ActivateInvitationResponder::class, false, true])]
@@ -177,33 +185,94 @@ final class AccountResponseTest extends TestCase
         self::assertSame(self::NONCE, $response->headers->getCookies()[0]->getName());
     }
 
-    public function test_public_login_schema_only_lists_email_and_password(): void
+    public function test_form_action_requires_an_admitted_read_before_resolving_the_form(): void
     {
         $action = new AccountFormAction(self::transport(self::createStub(Clock::class)), new AccountFormResponder());
-        $request = Request::create('https://workspace.example.test/api/v1/validations/login');
+        $request = Request::create(
+            'https://workspace.example.test/api/v1/validations/Login',
+            server: ['CONTENT_TYPE' => 'application/json']
+        );
 
-        $schema = $action->handle($request, 'login')->getData(true)['data'];
-
-        self::assertSame(1, $schema['schema_version']);
-        self::assertSame('login', $schema['form_name']);
-        self::assertSame(['email', 'password'], array_keys($schema['fields']));
-        self::assertSame(['254'], array_column($schema['fields']['email']['rules'], 'args', 'type')['MaxLength']);
+        $this->expectException(InvalidInput::class);
+        $action->handle($request, 'Login');
     }
 
-    public function test_public_activation_schema_describes_password_confirmation_not_invitation_credentials(): void
+    public function test_form_action_delegates_the_requested_name_without_normalizing_it(): void
     {
-        $schema = new AccountFormResponder()->respond('invitation_activation')->getData(true)['data'];
+        $action = new AccountFormAction(self::transport(self::createStub(Clock::class)), new AccountFormResponder());
+        $request = Request::create('https://workspace.example.test/api/v1/validations/Login');
 
-        self::assertSame(['password', 'password_confirmation'], array_keys($schema['fields']));
-        $confirmation = array_column($schema['fields']['password_confirmation']['rules'], null, 'type')['Same'];
-        self::assertSame(['password'], $confirmation['depends_on']);
-        self::assertNotSame(new AccountFormResponder()->respond('login')->getData(true)['data']['revision'], $schema['revision']);
-    }
-
-    public function test_unpublished_form_is_not_found(): void
-    {
         $this->expectException(ResourceNotFound::class);
-        new AccountFormResponder()->respond('internal');
+        $action->handle($request, 'Login');
+    }
+
+    public function test_the_responder_returns_the_selected_forms_schema(): void
+    {
+        $schema = [
+            'schema_version' => 1,
+            'revision'       => str_repeat('a', 64),
+            'form_name'      => 'invitation_activation',
+            'fields'         => [
+                'password'              => ['client_field' => 'password', 'rules' => []],
+                'password_confirmation' => [
+                    'client_field' => 'password_confirmation',
+                    'rules'        => [[
+                        'type'       => 'Same',
+                        'args'       => ['password'],
+                        'message'    => 'The passwords must match.',
+                        'depends_on' => ['password']
+                    ]]
+                ]
+            ]
+        ];
+        $path = self::SCHEMA_APP_PATH.'/resources/validations/invitation_activation.validations.json';
+        $files = self::createMock(Filesystem::class);
+        $files->expects(self::once())->method('isFile')->with($path)->willReturn(true);
+        $files->expects(self::once())->method('json')->with($path, JSON_THROW_ON_ERROR)->willReturn($schema);
+
+        self::withSchemaFilesystem($files, static function () use ($schema): void {
+            $response = new AccountFormResponder()->respond('invitation_activation');
+
+            self::assertSame(200, $response->getStatusCode());
+            self::assertSame(['status' => 'success', 'data' => $schema], $response->getData(true));
+        });
+    }
+
+    public function test_the_responder_does_not_read_json_for_a_missing_form(): void
+    {
+        $files = self::createMock(Filesystem::class);
+        $files->expects(self::once())->method('isFile')
+            ->with(self::SCHEMA_APP_PATH.'/resources/validations/password_change.validations.json')->willReturn(false);
+        $files->expects(self::never())->method('json');
+
+        $this->expectException(ResourceNotFound::class);
+        self::withSchemaFilesystem($files, static function (): void {
+            new AccountFormResponder()->respond('password_change');
+        });
+    }
+
+    public function test_an_unrecognized_form_name_does_not_expose_validation_details(): void
+    {
+        $failure = ValidationException::fromErrors(['password' => ['The passwords must match.']]);
+
+        self::assertInstanceOf(InvalidInput::class, new AccountFormResponder()->failure('Login', $failure));
+    }
+
+    private static function withSchemaFilesystem(Filesystem $files, callable $test): void
+    {
+        $previous = Container::getInstance();
+        $previousFacade = File::getFacadeApplication();
+        $app = new Application(self::SCHEMA_APP_PATH);
+        $app->instance('files', $files);
+        File::clearResolvedInstance('files');
+        File::setFacadeApplication($app);
+        try {
+            $test();
+        } finally {
+            File::clearResolvedInstance('files');
+            File::setFacadeApplication($previousFacade);
+            Container::setInstance($previous);
+        }
     }
 
     private function sessionResponse(ExceptionHandler $errors): SessionResponse

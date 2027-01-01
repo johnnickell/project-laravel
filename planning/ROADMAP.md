@@ -3,8 +3,8 @@
 ## Current release priority
 
 [Simplify admin session admission](tasks/00053-TASK.md) before extending the pattern to more routes.
-[Use the shared validation exporter](tasks/00050-TASK.md) for existing account forms. The accepted
-[Artisan bootstrap cutover](tasks/00043-TASK.md) adopts Common v2.1.0 and AccessControl v0.13.0 together.
+The existing account forms use [Common v2.2.0 validation](tasks/00050-TASK.md). The earlier
+[Artisan bootstrap cutover](tasks/00043-TASK.md) paired Common v2.1.0 with AccessControl v0.13.0.
 Each host verifies its native command and retains its database and authorization boundaries.
 
 Follow the [AccessControl feature sequence](https://github.com/johnnickell/fight-access-control/blob/develop/planning/epics/00022-EPIC.md)
@@ -27,9 +27,7 @@ Use the [current release priority](#current-release-priority).
 ## EPIC status
 
 <!-- planning:epics -->
-| ID | Title | Status | Parent | Blocked by |
-| --- | --- | --- | --- | --- |
-| [EPIC-00001](epics/00001-EPIC.md) | Align the Laravel Application Foundation and Shared Authorization | in-progress | — | — |
+None.
 <!-- /planning:epics -->
 
 ## Planning Frontier

@@ -89,6 +89,38 @@ recovery, private docs and administration. It is not a deployment or a runtime t
   through their own behavior, not through a blanket proxy fallback to the SPA. In Laravel, eligible unknown HTML
   routes render a client not-found view; an HTTP 200 shell for such paths is expected.
 
+## Package the form rules
+
+The login and invitation activation Actions declare their rules once. Startup and `./bin/build` export the
+public rules to `resources/validations/` using Fight Common. Package that generated directory alongside the
+application and keep the document root at `public/`. The build checks the copied files against the Actions
+using production dependencies. Laravel reads the files; it does not generate browser rules during requests.
+
+### How declared rules reach the browser and gate submissions
+
+Existing implementation at `5f5c0beb1772e09551ba3e6d7603b972a26bd2cf`. Solid arrows show data flow;
+the package export and request-time validation are separate paths.
+
+```mermaid
+flowchart TD
+    A["Laravel Actions: declared validation"] -->|public rules| E["Common ValidationExporter at build time"]
+    E -->|write or check| F["Packaged JSON under resources/validations"]
+    F -->|read| R["Laravel AccountFormResponder: public schema"]
+    Q["Admitted matching request"] -->|decode once| D["Common JsonObjectDecoder"]
+    D -->|validate once against matched Action| V["Common ValidationService"]
+    V -->|rejected input| X["Laravel: published field errors or generic failure"]
+    V -->|validated data| Y["Laravel Action dispatch"]
+```
+
+| Path | Source trace |
+| --- | --- |
+| Declare → export → package | [`LoginAction`](../../app/Adapter/Http/Action/Api/V1/Auth/LoginAction.php) and [`ActivateInvitationAction`](../../app/Adapter/Http/Action/Api/V1/Auth/ActivateInvitationAction.php) declare `#[Validation]`. [`form-validations.php`](../../scripts/form-validations.php) discovers route Actions and calls Common's `export()` or `check()`. |
+| Packaged file → schema | [`AccountFormResponder::respond()`](../../app/Adapter/Http/Responder/Api/V1/Validations/AccountFormResponder.php) reads the named local JSON through Laravel File. Only login and activation are exported. |
+| Admitted request → error or dispatch | [`ValidateInput::handle()`](../../app/Adapter/Http/Middleware/Api/V1/ValidateInput.php) selects the matched Action and calls `validateDeclared()` on decoded input. [`AccountTransport::object()`](../../app/Adapter/Http/Authentication/Api/V1/AccountTransport.php) handles browser admission and Common decoding; Laravel keeps attempt limits. `AccountFormResponder::failure()` limits field feedback to the packaged public messages; only validated data reaches the Action. |
+
+This source trace omits admission internals, separate query parsing, and downstream AccessControl and session
+operations. It does not depict deployment or measure runtime behavior.
+
 ## Request and session contract
 
 ```text
@@ -97,7 +129,7 @@ React (one live account session owner)
     GET /api/v1/validations/*  -> public login/activation field rules only
     POST /api/v1/auth/{activate,login,refresh,logout}
         -> exact Origin, JSON, matching nonce/proof, same-origin Fetch Metadata when present
-        -> Laravel Action -> published AccessControl service -> PostgreSQL commit
+        -> declared Action input rules -> Laravel Action -> published AccessControl service -> PostgreSQL commit
         <- paired Responder: access token and refresh cookie, or a safe outcome
     GET /api/v1/me with bearer -> live User, session, Roles and Permissions -> safe identity View
 ```
@@ -113,6 +145,7 @@ The browser clears local access and warns if the server did not confirm sign-out
 
 The API sends JSON/JSend with `Cache-Control: no-store` on account responses and a server-generated correlation
 ID. A stale or missing bearer is `401` with `WWW-Authenticate: Bearer`. A failed origin or proof is `403`.
-Invalid input is `400`; unsupported public schemas are `404`; throttled endpoints send `429` and `Retry-After`.
+Invalid input is `400`. Only messages published in the form schema can appear as field feedback; other input
+failures keep the generic response. Unknown forms are `404`; throttled endpoints send `429` and `Retry-After`.
 Use the correlation ID without copying request bodies, tokens, proof values, cookies, invitation links or other
 private payloads. Request handling does not enable public registration, recovery, or administration screens.

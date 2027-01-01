@@ -15,6 +15,8 @@ use App\Adapter\Http\Responder\Api\V1\Users\Sessions\RevokeAdminSessionResponder
 use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
 use Closure;
 use Fight\AccessControl\Application\AccessControl\Authorization\Admission\PermissionAdmission;
+use Fight\AccessControl\Application\AccessControl\Authorization\Service\SecurityContext;
+use Fight\AccessControl\Domain\AccessControl\Authorization\AuthenticatedUserPrincipal;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Command\RevokeSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\ListActiveSessions;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
@@ -144,6 +146,118 @@ final class AdminSessionHttpTest extends TestCase
         }
         $this->expectExceptionMessage($error);
         $this->input($admission)->handle($request, static fn () => self::fail('Invalid wiring reached the Action.'), $operation);
+    }
+
+    public function test_request_scope_consumes_the_admitted_identity_without_exposing_it_as_an_attribute(): void
+    {
+        $actor = $this->fixture->identity->getUserId();
+        $userId = $this->fixture->user('target')->getId()->toString();
+        [$request, $admission] = $this->serving($userId);
+        $response = new Response();
+
+        $result = $admission->handle(
+            $request,
+            function (Request $request) use ($admission, $userId, $actor, $response): Response {
+                self::assertFalse($request->attributes->has(SecurityContext::class));
+                $principal = $admission->take($request, ListActiveSessions::class, $userId)
+                    ->getAuthenticatedAuthority();
+                self::assertInstanceOf(AuthenticatedUserPrincipal::class, $principal);
+                self::assertSame($actor, $principal->getUserId());
+                try {
+                    $admission->take($request, ListActiveSessions::class, $userId);
+                    self::fail('Request admission was not consumed.');
+                } catch (LogicException $refusal) {
+                    self::assertSame('The route has no matching active session admission.', $refusal->getMessage());
+                }
+
+                return $response;
+            }
+        );
+
+        self::assertSame($response, $result);
+    }
+
+    public function test_unconsumed_admission_does_not_escape_its_request_scope(): void
+    {
+        $userId = $this->fixture->user('target')->getId()->toString();
+        [$request, $admission] = $this->serving($userId);
+        $admission->handle($request, static fn (): Response => new Response());
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The route has no matching active session admission.');
+        $admission->take($request, ListActiveSessions::class, $userId);
+    }
+
+    public function test_typed_list_input_is_available_only_during_the_admitted_continuation(): void
+    {
+        $actor = $this->fixture->identity;
+        $target = $this->fixture->user('target')->getId();
+        [$request, $admission] = $this->serving($target->toString());
+        $request->attributes->set(ApplicationData::class, new ApplicationData(['page' => '2', 'per_page' => '5']));
+        $input = $this->input($admission);
+        $response = new Response();
+
+        $result = $admission->handle($request, fn (Request $request): Response => $input->handle(
+            $request,
+            function (Request $request) use ($actor, $target, $response): Response {
+                $query = $request->attributes->get(ListActiveSessions::class);
+                self::assertInstanceOf(ListActiveSessions::class, $query);
+                self::assertSame($actor->getUserId(), $query->getActorId());
+                self::assertSame($actor->getRefreshSessionId(), $query->getCurrentSessionId());
+                self::assertTrue($target->equals($query->getUserId()));
+                self::assertSame([2, 5], [$query->getPagination()->page(), $query->getPagination()->perPage()]);
+                $this->fixture->admitted->assertAllowed(ListActiveSessions::class, $query->getActorId());
+
+                return $response;
+            },
+            'list'
+        ));
+
+        self::assertSame($response, $result);
+        self::assertFalse($request->attributes->has(ListActiveSessions::class));
+    }
+
+    public function test_typed_revocation_binds_the_session_and_reason_without_dispatching(): void
+    {
+        $target = $this->fixture->user('target');
+        $session = $this->fixture->session($target)->getId();
+        [$request, $admission] = $this->serving($target->getId()->toString(), $session->toString());
+        $request->attributes->set(ApplicationData::class, new ApplicationData(['reason' => '  Device retired  ']));
+        $input = $this->input($admission);
+
+        $admission->handle($request, fn (Request $request): Response => $input->handle(
+            $request,
+            function (Request $request) use ($session): Response {
+                $command = $request->attributes->get(RevokeSession::class);
+                self::assertInstanceOf(RevokeSession::class, $command);
+                self::assertTrue($session->equals($command->getTargetSessionId()));
+                self::assertSame('Device retired', $command->getReason()?->toString());
+                $this->fixture->admitted->assertAllowed(RevokeSession::class, $command->getActorId());
+
+                return new Response();
+            },
+            'revoke'
+        ));
+
+        self::assertFalse($request->attributes->has(RevokeSession::class));
+        self::assertSame(0, $this->fixture->writes);
+    }
+
+    public function test_missing_revocation_target_is_translated_before_entering_the_continuation(): void
+    {
+        [$request, $admission] = $this->serving(
+            UserId::generate()->toString(),
+            RefreshSessionId::generate()->toString()
+        );
+        $request->attributes->set(ApplicationData::class, new ApplicationData(['reason' => 'Device retired']));
+        $input = $this->input($admission);
+
+        $this->expectException(StateConflict::class);
+        $admission->handle($request, fn (Request $request): Response => $input->handle(
+            $request,
+            static fn () => self::fail('An unavailable target reached the continuation.'),
+            'revoke'
+        ));
     }
 
     public function test_list_uses_the_admitted_snapshot_and_explicit_safe_mapping(): void

@@ -17,6 +17,7 @@ php scripts/artisan config:cache
 test -f "$APP_CONFIG_CACHE"
 php scripts/artisan about --only=environment
 rm -- "$APP_CONFIG_CACHE"
+php scripts/form-validations.php export
 
 php vendor/bin/pint --test . scripts/artisan
 php vendor/bin/phpcs
@@ -44,4 +45,5 @@ touch database/database.sqlite
 # Production must discover and load only its own no-dev packages.
 rm -f -- "$APP_PACKAGES_CACHE" "$APP_SERVICES_CACHE"
 composer install --no-dev --no-interaction --prefer-dist --no-progress --classmap-authoritative
+php scripts/form-validations.php check
 php scripts/production-autoload-check.php

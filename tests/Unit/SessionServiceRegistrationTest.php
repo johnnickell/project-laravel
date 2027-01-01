@@ -30,7 +30,7 @@ use Fight\Common\Application\Auth\Authenticator;
 use Fight\Common\Application\Auth\RequestService;
 use Fight\Common\Application\Auth\Security\TokenDecoder;
 use Fight\Common\Application\Auth\Security\TokenEncoder;
-use Illuminate\Config\Repository;
+use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\Connection;
 use Illuminate\Foundation\Application;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -69,6 +69,19 @@ final class SessionServiceRegistrationTest extends TestCase
         $scope->run($otherOperation, $actor, static fn () => $authority->assertCanManageSessions($actor, $target));
     }
 
+    public function test_handler_factory_builds_authority_with_the_postgres_operation_scope(): void
+    {
+        $app = $this->application();
+        $connection = self::createStub(Connection::class);
+        $connection->method('getDriverName')->willReturn('pgsql');
+        $app->instance(Connection::class, $connection);
+
+        $authority = $app->contextual[RevokeSessionHandler::class][SessionAdministrationAuthorization::class]($app);
+
+        self::assertInstanceOf(SessionOperationAuthorization::class, $authority);
+        self::assertTrue($app->resolved(AdmittedSessionOperation::class));
+    }
+
     public function test_handler_factory_refuses_to_build_authority_for_other_database_drivers(): void
     {
         $app = $this->application();
@@ -99,22 +112,43 @@ final class SessionServiceRegistrationTest extends TestCase
         self::assertNotSame($admission, $app->make(AdminSessionAdmission::class));
     }
 
-    #[TestWith([Authenticator::class, HmacAuthenticator::class])]
-    #[TestWith([RequestService::class, HmacRequestService::class])]
-    #[TestWith([TokenDecoder::class, JwtDecoder::class])]
-    #[TestWith([TokenEncoder::class, JwtEncoder::class])]
+    #[TestWith([
+        Authenticator::class,
+        HmacAuthenticator::class,
+        ['hmac.public', 'hmac.private', 'hmac.time_tolerance']
+    ])]
+    #[TestWith([RequestService::class, HmacRequestService::class, ['hmac.public', 'hmac.private']])]
+    #[TestWith([TokenDecoder::class, JwtDecoder::class, ['jwt.secret', 'jwt.algorithm']])]
+    #[TestWith([TokenEncoder::class, JwtEncoder::class, ['jwt.secret', 'jwt.algorithm']])]
     public function test_security_factory_selects_its_configured_implementation_without_other_providers(
         string $port,
-        string $implementation
+        string $implementation,
+        array $keys
     ): void {
         $app = $this->application();
-        $app->instance('config', new Repository([
-            'fight.security.hmac.public'  => 'fixture-client',
-            'fight.security.hmac.private' => bin2hex(random_bytes(32)),
-            'fight.security.jwt.secret'   => bin2hex(random_bytes(32))
-        ]));
+        $settings = [
+            'hmac.public'         => 'fixture-client',
+            'hmac.private'        => str_repeat('ab', 32),
+            'hmac.time_tolerance' => 60,
+            'jwt.secret'          => str_repeat('cd', 32),
+            'jwt.algorithm'       => 'HS256'
+        ];
+        $read = [];
+        $config = self::createStub(Repository::class);
+        $config->method('get')->willReturnCallback(
+            static function (string $key, mixed $default = null) use ($settings, &$read): mixed {
+                $read[] = $key;
 
-        self::assertInstanceOf($implementation, $app->make($port));
+                return $settings[substr($key, strlen('fight.security.'))] ?? $default;
+            }
+        );
+        $app->instance('config', $config);
+
+        $adapter = $app->make($port);
+
+        self::assertInstanceOf($implementation, $adapter);
+        self::assertSame($adapter, $app->make($port));
+        self::assertSame(array_map(static fn (string $key): string => 'fight.security.'.$key, $keys), $read);
     }
 
     private function application(): Application

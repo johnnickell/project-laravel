@@ -2,7 +2,7 @@
 id: TICKET-00015
 epic: EPIC-00001
 title: Sign In, Recover an Account, and Manage Personal Sessions
-status: ready-for-agent
+status: done
 blocked_by: TICKET-00010
 ---
 
@@ -80,7 +80,7 @@ Laravel middleware compatibility before execution. Symfony's earlier pack is beh
 | [TASK-00018](../tasks/00018-TASK.md) | Bootstrap the First Admin and Deliver Their Invitation | done | [TICKET-00015](00015-TICKET.md) | [TASK-00017](../tasks/00017-TASK.md) |
 | [TASK-00019](../tasks/00019-TASK.md) | Activate and Sign In to the Branded Laravel Workspace | done | [TICKET-00015](00015-TICKET.md) | [TASK-00018](../tasks/00018-TASK.md), [TASK-00030](../tasks/00030-TASK.md), [TASK-00032](../tasks/00032-TASK.md) |
 | [TASK-00043](../tasks/00043-TASK.md) | Adopt atomic Super Admin bootstrap through Artisan | done | [TICKET-00015](00015-TICKET.md) | [TASK-00048](../tasks/00048-TASK.md) |
-| [TASK-00050](../tasks/00050-TASK.md) | Use Fight Common for Laravel account input and form validation | ready-for-agent | [TICKET-00015](00015-TICKET.md) | [TASK-00043](../tasks/00043-TASK.md) |
+| [TASK-00050](../tasks/00050-TASK.md) | Use Fight Common for Laravel account input and form validation | done | [TICKET-00015](00015-TICKET.md) | [TASK-00043](../tasks/00043-TASK.md) |
 | [TASK-00051](../tasks/00051-TASK.md) | Simplify first administrator setup to one Artisan command | done | [TICKET-00015](00015-TICKET.md) | [TASK-00043](../tasks/00043-TASK.md) |
 <!-- /planning:children -->
 
@@ -90,7 +90,7 @@ Laravel middleware compatibility before execution. Symfony's earlier pack is beh
 and recovery, and private HTTPS tools. [TASK-00019](../tasks/00019-TASK.md) covers the independently accepted
 branded activation, sign-in, session restoration and logout slice. [TASK-00043](../tasks/00043-TASK.md) covers
 the accepted atomic bootstrap. [TASK-00051](../tasks/00051-TASK.md) simplifies that command to an email
-and confirmation while keeping uncertain restores closed to bootstrap. This TICKET remains open for validation
-adoption and the remaining account journeys. [TASK-00020](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00020-TASK.md)
+and confirmation while keeping uncertain restores closed to bootstrap. TASK-00050 completes validation adoption for the existing forms.
+All tracked child TASKs are terminal. This rollup does not assert delivery of the remaining historical scope. [TASK-00020](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00020-TASK.md)
 still needs the paired AccessControl password and own-session evidence. [TASK-00021](https://github.com/johnnickell/project-laravel/blob/1f0534e7b0f3effc770ea5e0f97b7cd9c51dd2ca/planning/tasks/00021-TASK.md) remains a distinct Laravel docs and
 Swagger UI slice; it still needs the delivered TASK-00020 routes for its initial contract.

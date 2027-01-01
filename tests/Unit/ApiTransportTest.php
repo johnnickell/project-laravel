@@ -10,11 +10,14 @@ use App\Adapter\Http\Error\RedactedHttpDiagnostics;
 use App\Adapter\Http\Middleware\Api\V1\ApiTransport;
 use DateTimeImmutable;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
+use Fight\Common\Application\Error\Exception\InvalidInput;
+use Fight\Common\Application\Validation\Exception\ValidationException;
 use Illuminate\Config\Repository;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
@@ -24,6 +27,13 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 final class ApiTransportTest extends TestCase
 {
+    private const array PUBLIC_FIELDS = [
+        'password_confirmation' => [
+            'client_field' => 'password_confirmation',
+            'rules'        => [['message' => 'The passwords must match.']]
+        ]
+    ];
+
     public function test_html_request_does_not_inherit_api_negotiation_or_headers(): void
     {
         $request = Request::create('/');
@@ -88,6 +98,30 @@ final class ApiTransportTest extends TestCase
 
         self::assertSame('Bearer', $projector->project(new AuthenticationRequired(), 401)?->metadata()?->challenge());
         self::assertNull($projector->project(new RuntimeException('private failure'), 500));
+    }
+
+    public function test_public_validation_failure_projects_the_exact_allowed_text_at_its_body_field(): void
+    {
+        $failure = ValidationException::fromErrors(['password_confirmation' => ['The passwords must match.']]);
+        $public = ApiFailurePresentation::formFailure(self::PUBLIC_FIELDS, $failure);
+
+        self::assertSame([
+            'fields' => ['body.password_confirmation' => ['The passwords must match.']]
+        ], new ApiFailurePresentation()->project($public, 400)?->data());
+    }
+
+    #[TestWith(['password_confirmation', 'The passwords must match'])]
+    #[TestWith(['credential', 'The passwords must match.'])]
+    public function test_mixed_public_and_unpublished_field_errors_fall_back_to_generic_invalid_input(
+        string $field,
+        string $message
+    ): void {
+        $errors = ['password_confirmation' => ['The passwords must match.']];
+        $errors[$field][] = $message;
+        $failure = ApiFailurePresentation::formFailure(self::PUBLIC_FIELDS, ValidationException::fromErrors($errors));
+
+        self::assertInstanceOf(InvalidInput::class, $failure);
+        self::assertNull(new ApiFailurePresentation()->project($failure, 400));
     }
 
     public function test_diagnostics_share_only_the_server_correlation_never_the_failure(): void

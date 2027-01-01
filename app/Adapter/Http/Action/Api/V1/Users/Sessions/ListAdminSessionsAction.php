@@ -32,7 +32,7 @@ final readonly class ListAdminSessionsAction
     #[RequiresPermission(AdminSessionAdmission::READ)]
     #[Middleware(AdminSessionRequestAdmission::class)]
     #[Middleware(ValidateInput::class.':query')]
-    #[Validation(formName: 'admin_session_list', rules: [
+    #[Validation(rules: [
         ['field' => 'page', 'label' => 'Page', 'rules' => 'match[/\A(?:[1-9][0-9]?[0-9]?|1000)\z/]'],
         ['field' => 'per_page', 'label' => 'Per page', 'rules' => 'match[/\A(?:[1-9][0-9]?|100)\z/]']
     ])]

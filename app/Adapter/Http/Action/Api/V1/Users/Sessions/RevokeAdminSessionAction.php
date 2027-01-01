@@ -34,7 +34,7 @@ final readonly class RevokeAdminSessionAction
     #[RequiresPermission(AdminSessionAdmission::REVOKE)]
     #[Middleware(AdminSessionRequestAdmission::class)]
     #[Middleware(ValidateInput::class.':json-field')]
-    #[Validation(formName: 'admin_session_revoke', rules: [
+    #[Validation(rules: [
         ['field' => 'reason', 'label' => 'Reason', 'rules' => 'required|type[string]|max_length[500]']
     ])]
     #[Middleware(ValidateAdminSessionInput::class.':revoke')]

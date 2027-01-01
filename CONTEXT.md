@@ -5,9 +5,10 @@ and Fight AccessControl. It is not their implementation home or a framework-supp
 Laravel owns providers, routing, HTTP, security integration, persistence, queues, presentation, and operations.
 Package Domain/Application behavior remains upstream-owned.
 
-The lock selects the published Common `v2.1.0` and AccessControl `v0.13.0` artifacts with Laravel `v13.45.0`
-and Symfony HttpFoundation/HttpKernel `v8.1.13`. See [TASK-00043](planning/tasks/00043-TASK.md) for the exact
-package references, bootstrap cutover, and recovery guidance. [TASK-00041](planning/tasks/00041-TASK.md) updates the
+The lock selects the published Common `v2.2.0` and AccessControl `v0.13.0` artifacts with Laravel `v13.45.0`
+and Symfony HttpFoundation/HttpKernel `v8.1.13`. [TASK-00050](planning/tasks/00050-TASK.md) records the Common
+upgrade and shared form validation. [TASK-00043](planning/tasks/00043-TASK.md) records the prior paired adoption,
+bootstrap cutover and recovery guidance. [TASK-00041](planning/tasks/00041-TASK.md) updates the
 container baseline to PHP 8.5.14 without changing the lock. The [prior 1.4/0.8 handoff](planning/wayfinder/fight-package-baseline-1.4-0.8.md)
 describes the earlier baseline, not the current lock.
 
