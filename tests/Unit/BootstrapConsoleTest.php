@@ -195,6 +195,8 @@ final class BootstrapConsoleTest extends TestCase
         self::assertSame(2, $this->runCommand($command, new ArgvInput([...$input, '--confirm'])));
         self::assertSame(2, $this->runCommand($command, new ArgvInput([...$input, 'inspect', $delivery->toString()])));
         self::assertSame(2, $this->runCommand($command, new ArgvInput([...$input, 'retry', '--confirm'])));
+        self::assertSame(2, $this->runCommand($command, new ArgvInput([...$input, 'retry', '', '--confirm'])));
+        self::assertStringContainsString('the exact delivery ID', $this->output->fetch());
         self::assertSame(2, $this->runCommand($command, new ArgvInput([...$input, 'retry', $delivery->toString()])));
         self::assertSame(1, $this->runCommand($command, new ArgvInput([...$input, 'retry', ActivationDeliveryId::generate()->toString(), '--confirm'])));
         self::assertSame(0, $this->runCommand($command, new ArgvInput([...$input, 'retry', $delivery->toString(), '--confirm'])));

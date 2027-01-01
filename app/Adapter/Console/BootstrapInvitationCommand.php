@@ -50,7 +50,7 @@ final class BootstrapInvitationCommand extends BootstrapCommand
         $confirmed = $this->option('confirm');
         $valid = match ($operation) {
             'inspect'         => $delivery === null && ! $confirmed,
-            'retry', 'resend' => $delivery !== null && $confirmed,
+            'retry', 'resend' => $delivery !== null && $delivery !== '' && $confirmed,
             default           => false
         };
         if (! $this->laravel->runningInConsole() || ! $valid) {
