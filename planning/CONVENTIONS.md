@@ -104,7 +104,7 @@ notes record actual implementation and review state. No implicit execution or pu
 
 ### Publication closeout
 
-Land closes independently accepted TASKs, eligible parents and applicable current Board/Roadmap/README/context
+Land closes independently accepted TASKs, eligible parents and applicable current Roadmap/README/context
 handoffs during delivery under [delivery pre-submit](#delivery-pre-submit-and-final-handoff). Validate exact live
 own PR/repository/default/base/head/remote candidate and required proof; missing/conflicting identity holds the
 affected effect. Human merge remains separate; preserve the remote head of an open PR.
@@ -135,7 +135,7 @@ provider defaults for optional CI or pending merge checks.
 2. **Create administrative closeout B.** Land verifies the A-to-B diff. Only truthful completion/review/PR
    metadata, factual current-handoff updates and regenerated views qualify. Record A's acceptance and B's
    pending delivery checks, not a new independent verdict or successful publication. Close eligible parents,
-   reconcile applicable authored current Board/Roadmap/README/context and record handoffs, and refresh views in
+   reconcile applicable authored current Roadmap/README/context and record handoffs, and refresh views in
    the same operation. Preserve dependency edges, historical checkpoints and canonical independent reports
    and findings. Requirements, executable instructions (including policy in Markdown), code, dependencies
    and behavior changes are substantive: do not put them in B or carry over A's acceptance by assumption.
@@ -240,8 +240,7 @@ TICKET-00003 remains the EPIC-00003-linked Common 2.0 requirement, `needs-info` 
 Do not create an executable TASK before accepting its requirements. TICKET-00011 preserves the concurrent develop-side
 lean-gate requirement formerly named T-00006; see its [approved policy](tickets/archive/00011-TICKET.md#approved-gate-policy)
 for successor-gate decomposition with TICKET-00007.
-The old `tasks/BOARD.md` is removed; only `tasks/BOARD.md` routes execution. No archive or new completion follows
-from conversion. Archived records, if present during a future migration, are not moved as an implicit side effect.
+Conversion preserves completion and archive state.
 
 ## Wayfinder
 
@@ -251,9 +250,7 @@ one Frontier, remaining fog, and exclusions. Use `_MAP_TEMPLATE.md`. Material de
 `WF-NNN` records; a map is their index, not a duplicate policy store. Use the decision template and keep its
 status Open or Closed. Research artifacts stay with the map.
 
-`wayfinder/README.md` indexes maps. The TASK Board may name one concrete, unblocked Wayfinder Review candidate;
-link the map and its frontier decision. This advisory pointer never overrides implementation priority or the
-map's decision authority. Say none if there is no suitable candidate; do not invent planning work.
+Use the [Wayfinder index](wayfinder/README.md) to find the active map and its next decision.
 
 A resolved map hands off to an approved EPIC, accepted requirements TICKETs, then bounded TASKs, with optional
 supporting PRDs. Closing a map requires all its decisions closed, no frontier, and links to its handoff.
@@ -275,7 +272,7 @@ Never move records manually or archive as a completion side effect.
 Selected records must be terminal; all child/descendant records, including archived ones, must be terminal.
 Optional supporting PRD relationships remain part of descendant validation. Wayfinder maps additionally require Closed
 decisions, no frontier, and a linked handoff. The tool repairs links and refreshes generated views. After an
-applied archive, inspect references and authored Board/Roadmap narrative, then run `./bin/planning-check`.
+applied archive, inspect references and Roadmap text, then run `./bin/planning-check`.
 Records remain addressable: never renumber, flatten, or replace them with summaries.
 
 ## Branches and completion synchronization
@@ -290,8 +287,7 @@ Before a commit or PR:
    its required acceptance and verification are complete; outstanding review/publication remain explicit.
 2. Reconcile parent TICKET and EPIC progress against their criteria; one completed TASK does not complete a
    multi-TASK requirement. Update any affected supporting PRD without rewriting historical outcomes.
-3. Preserve dependency edges, recalculate readiness, and update the Board's authored **Now** decision and
-   Wayfinder pointer if their authority changed.
+3. Preserve dependencies and update readiness in the owning TASKs.
 4. Update `ROADMAP.md` strategy and affected README/context/current record handoffs when the milestone changed;
    remove obsolete current actions while preserving historical checkpoints. Refresh generated views with
    `--write`, then run the read-only planning check. Generated consistency is not a prose audit.
@@ -307,7 +303,7 @@ skill. Land owns authorized TASK/parent closeout, generated views and affected a
 For explicit adopters, apply the [prospective A/B contract](#prospective-acceptance-and-closeout) alongside
 these steps: required A proof precedes completion; required B proof precedes ready publication and cleanup.
 
-1. Land closes the independently accepted TASK, eligible parents and applicable authored current Board/Roadmap/
+1. Land closes the independently accepted TASK, eligible parents and applicable authored current Roadmap/
    README/context during delivery. Preserve historical Review/QA and acceptance/publication identities. At intake,
    immediately before publication and final handoff verify exact live own PR/default/base/head/remote candidate;
    offline planning or an old observation is not live proof. Missing/conflicting identity or required delivery
