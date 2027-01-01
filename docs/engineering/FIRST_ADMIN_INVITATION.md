@@ -2,7 +2,8 @@
 
 On a newly provisioned, migrated installation, run bootstrap once from a trusted local operator shell.
 The only command inputs are the email address and `--confirm`. Startup never migrates the database, creates
-an administrator, or sends an invitation. Confirmation does not override database eligibility.
+an administrator, or sends an invitation. Any existing User closes setup, regardless of role or status.
+Confirmation does not override installation eligibility.
 
 ## Local setup
 
@@ -48,15 +49,15 @@ replaces an unexpired permanent failure with a new delivery for the same User an
 confirmation and the exact currently reported delivery ID.
 
 ```sh
-./bin/artisan access:bootstrap:invitation "$USER_ID" retry --delivery="$DELIVERY_ID" --confirm
-./bin/artisan access:bootstrap:invitation "$USER_ID" resend --delivery="$DELIVERY_ID" --confirm
+./bin/artisan access:bootstrap:invitation "$USER_ID" retry "$DELIVERY_ID" --confirm
+./bin/artisan access:bootstrap:invitation "$USER_ID" resend "$DELIVERY_ID" --confirm
 ```
 
-After either recovery operation, inspect again before acting on its result. The installation evidence always
-keeps the original delivery ID. An expired invitation, missing User, conflicting state, or a legacy staged
-reservation requires operator investigation. Preserve all evidence and do not rerun setup, clear a reservation,
-or change a mailbox to bypass eligibility. Once bootstrap commits, removing the account or invitation leaves
-the installation closed to another bootstrap.
+After either recovery operation, inspect again before acting on its result. Inspection reports current state;
+the permanent installation receipt keeps the original delivery ID, not a replacement. An expired invitation,
+missing User, conflicting state, or a legacy staged reservation requires operator investigation. Preserve all
+evidence and do not rerun setup, clear a reservation, or change a mailbox to bypass eligibility. Once bootstrap
+commits, removing the account or invitation leaves the installation closed to another bootstrap.
 
 ## Keep bootstrap closed during a restore
 

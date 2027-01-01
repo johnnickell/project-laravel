@@ -66,7 +66,7 @@ final class BootstrapSuperAdminCommand extends BootstrapCommand
             $commands->execute(new BootstrapSuperAdmin($systemId, $userId, $address));
         } catch (StateConflict) {
             $this->output->writeln(
-                'Bootstrap refused. Check installation eligibility and managed policy.',
+                'Bootstrap refused. Setup is closed if any User exists. Check eligibility and managed policy.',
                 OutputInterface::VERBOSITY_QUIET
             );
 

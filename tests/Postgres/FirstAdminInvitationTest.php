@@ -139,6 +139,25 @@ final class FirstAdminInvitationTest extends TestCase
         }
     }
 
+    public function test_an_ordinary_user_closes_bootstrap_without_writes(): void
+    {
+        $this->withInvitationSchema(function (Connection $db): void {
+            $user = User::invite(UserId::generate(), EmailAddress::fromString('ordinary@example.test'), new DateTimeImmutable());
+            $db->transaction(fn () => $this->app->make(UserRepository::class)->add($user));
+            $stored = $db->table('access_users')->sole();
+            $installation = $db->table('access_bootstrap_installation')->sole();
+
+            self::assertSame(1, Artisan::call('access:bootstrap:admin first@example.test --confirm'));
+            self::assertStringContainsString('Setup is closed if any User exists', Artisan::output());
+            self::assertEquals($stored, $db->table('access_users')->sole());
+            self::assertEquals($installation, $db->table('access_bootstrap_installation')->sole());
+            foreach (['access_user_roles', 'access_roles', 'access_permissions', 'access_role_permissions', 'access_activation_grants', 'access_restricted_audit'] as $table) {
+                self::assertSame(0, $db->table($table)->count(), $table);
+            }
+            Queue::assertNothingPushed();
+        });
+    }
+
     public function test_confirmation_precedes_setup_and_permanent_evidence_outlives_the_account(): void
     {
         $this->withInvitationSchema(function (Connection $db): void {
@@ -150,7 +169,10 @@ final class FirstAdminInvitationTest extends TestCase
 
             [$grants, $grant] = $this->bootstrapGrant($db);
             $userId = $grant->getUserId()->toString();
-            self::assertStringContainsString('Bootstrap User ID: '.$userId, Artisan::output());
+            $output = Artisan::output();
+            self::assertStringContainsString('Bootstrap User ID: '.$userId, $output);
+            self::assertStringContainsString('Pending Super Admin prepared.', $output);
+            self::assertSame(UserState::PENDING_ACTIVATION->value, $db->table('access_users')->sole()->state);
             $evidence = $db->table('access_bootstrap_installation')->sole();
             self::assertSame($userId, $evidence->user_id);
             self::assertSame($grant->getDelivery()->getId()->toString(), $evidence->activation_delivery_id);
@@ -184,16 +206,13 @@ final class FirstAdminInvitationTest extends TestCase
             $this->app->instance(CredentialDeliveryProvider::class, $provider);
             $this->app->make(CommandBus::class)->execute(new DeliverUserInvitation($actor, $id, $delivery));
 
-            $user = ['user' => $id->toString()];
-            self::assertSame(0, Artisan::call('access:bootstrap:invitation', $user));
+            $inspect = 'access:bootstrap:invitation '.$id->toString();
+            $resend = $inspect.' resend '.$delivery->toString().' --confirm';
+            self::assertSame(0, Artisan::call($inspect));
             $output = Artisan::output();
             self::assertStringContainsString($delivery->toString(), $output);
             self::assertStringContainsString('permanent_failure', $output);
-            self::assertSame(0, Artisan::call('access:bootstrap:invitation', $user + [
-                'operation'  => 'resend',
-                '--confirm'  => true,
-                '--delivery' => $delivery->toString()
-            ]));
+            self::assertSame(0, Artisan::call($resend));
 
             $successor = $grants->getLatestByUserId($id);
             self::assertNotNull($successor);
@@ -201,11 +220,9 @@ final class FirstAdminInvitationTest extends TestCase
             self::assertNotEquals($delivery, $successor->getDelivery()->getId());
             self::assertNotNull($grants->getByDeliveryId($delivery)?->getRevokedAt());
             self::assertSame($delivery->toString(), $db->table('access_bootstrap_installation')->sole()->activation_delivery_id);
-            self::assertSame(1, Artisan::call('access:bootstrap:invitation', $user + [
-                'operation'  => 'resend',
-                '--confirm'  => true,
-                '--delivery' => $delivery->toString()
-            ]));
+            self::assertSame(0, Artisan::call($inspect));
+            self::assertStringContainsString('Delivery ID: '.$successor->getDelivery()->getId()->toString(), Artisan::output());
+            self::assertSame(1, Artisan::call($resend));
             self::assertStringContainsString('Recovery refused', Artisan::output());
             self::assertSame(2, $db->table('access_activation_grants')->count());
         });
@@ -237,10 +254,10 @@ final class FirstAdminInvitationTest extends TestCase
                     static fn (string $type, string $output): bool => $type === Process::OUT && $output === "locked\n"
                 ));
                 $result = Artisan::call('access:bootstrap:invitation', [
-                    'user'       => $id->toString(),
-                    'operation'  => 'resend',
-                    '--confirm'  => true,
-                    '--delivery' => $delivery->toString()
+                    'user'      => $id->toString(),
+                    'operation' => 'resend',
+                    'delivery'  => $delivery->toString(),
+                    '--confirm' => true
                 ]);
                 self::assertSame(0, $holder->wait(), $holder->getErrorOutput());
                 self::assertSame(1, $result);
