@@ -15,7 +15,7 @@ After record changes, run offline `./bin/planning-check --write` and `./bin/plan
 [publication closeout](../CONVENTIONS.md#publication-closeout), exact live own-PR validation and eligible local
 retirement. No persistent delivery queue or recurring post-merge planning chore. Generated summaries own TASK
 selection; historical publication checkpoints are not live state or independent acceptance.
-Reconcile affected authored Board/Roadmap/README/current record notes alongside views; preserve historical acceptance.
+Reconcile affected authored Roadmap/README/current record notes alongside views; preserve historical acceptance.
 Do not create feature TASKs while requirements remain unaccepted or decision-incomplete. Standalone bug records
 require accepted bounded repair scope. An empty implementation frontier is a valid outcome.
 

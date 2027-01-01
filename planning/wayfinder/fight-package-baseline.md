@@ -5,8 +5,8 @@ Historical Common 1.2.0 / AccessControl 0.4.0 snapshot. For current development,
 [the identity map](../MIGRATION.md#agent-os-ticket-identity-migration); its original body is preserved.
 The original inspection and acceptance evidence below remains unchanged.
 
-Bounded consumer handoff for [T-00006](../tickets/00006-TICKET.md) and [TASK-00001](../tasks/00001-TASK.md),
-inspected on 2026-09-27. This note supports [WF-002](tickets/WF-002-access-control-capability-inventory.md);
+Bounded consumer handoff for [T-00006](../tickets/archive/00006-TICKET.md) and [TASK-00001](../tasks/archive/00001-TASK.md),
+inspected on 2026-09-27. This note supports [WF-002](tickets/archive/WF-002-access-control-capability-inventory.md);
 it is not the complete API capability matrix, a support receipt, or a new certification authority.
 
 ## Release and installation evidence

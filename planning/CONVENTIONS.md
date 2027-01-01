@@ -2,50 +2,10 @@
 
 ## Lightweight work routing
 
-For “What's next?”, `next`, or an unqualified `/ask-matt`, use the routing entry in root AGENTS.md.
-This read-only path precedes general orientation; full implementation, review, QA and delivery requirements
-still apply when the selected workflow is invoked.
-
-1. Run read-only `./bin/planning-check` once before selection. Failure stops selection with the actual error
-   and planning-owner handoff; do not refresh views. Historical publication checkpoints do not create current
-   merge actions. Land verifies its exact live subject during publication or explicit resume; routing never
-   scans historical PRs or requests recurring post-merge planning maintenance.
-2. Read only the Board's current human decision, active work, and (if no active work) first ready entry.
-   Use local section names and authoritative order. Return all active TASKs, not a new winner. Inspect selected
-   TASK metadata and its current handoff, plus blocker metadata only as needed. An unresolved contradiction
-   is a named input gap, not permission to audit every record or infer acceptance from `done`.
-3. Read the Wayfinder index's map-status/frontier inventory. Closed or decision-complete maps need no historical
-   reread. For active/open maps, read only current frontier and decision/dependency status or explicit external
-   prerequisite evidence needed for availability. Unknown state or an absent frontier needs its owner's input.
-   Multiple available maps remain independent choices; no global priority is implied.
-4. Use the Board/Roadmap's current planning handoff for unfinished decomposition, including closed maps.
-   Verify the named phase in the owning record's current progress/approval section. Map closure, parent status
-   and child counts do not prove complete decomposition. If the handoff is missing or contradictory, report
-   the missing phase/owner; do not reconstruct it by reading every closed map and descendant.
-5. Read canonical review/QA identity and disposition only when they change the selected route. Unresolved
-   identity is an evidence handoff, never acceptance. Resolve capabilities under
-   [implementation routing](#implementation-routing); load full skill instructions and references when invoked,
-   not merely to recommend them.
-
-Prefer heading searches and bounded section reads. Aim to retrieve no more than about 24,000 characters
-of routing evidence; stop with a precise unresolved input before exceeding that scope unless the user requests
-a deeper audit. Do not read append-only task histories, other worktrees' entire tasks, general architecture,
-or all receiving skills to produce a recommendation. Return TASK, WAYFINDER, and relevant PLANNING/HUMAN INPUT;
-stop without invoking a workflow or changing files. Missing indexes are reported, not fabricated.
-
-During authorized planning updates, keep authored planning/decomposition handoffs source-linked and concise:
-target, phase, pending decision/owner. Generated Board/Roadmap summaries own current TASK selection; do not
-repeat it in authored prose. Live delivery results belong in the actual PR and ignored Land receipt;
-TASK completion notes preserve acceptance and historical publication, not a persistent pending-merge queue.
-Keep Wayfinder pointers current. These views are navigation aids, not acceptance or delivery proof. Preserve
-historical decisions and label superseded checkpoints; reconcile affected READMEs rather than copying live state.
-
-Routing sources: [TASK Board](tasks/BOARD.md), [Wayfinder inventory](wayfinder/README.md), [Roadmap](ROADMAP.md).
-
-This document is the canonical planning authority for Fight Laravel Starter. The human-approved lifecycle is
-**EPIC → TICKET → TASK**. All non-archived records use it, including migrated historical work. The
-[complete migration map](MIGRATION.md) records renamed/moved identities and inherited evidence without claiming
-unfinished work is complete. There is no live legacy-record exception.
+For “what’s next?”, run `./bin/planning-check` once and read the [Board](tasks/BOARD.md).
+Report human decisions and active work first. Otherwise recommend the first authorized, unblocked
+ready TASK in Board order. If none qualifies, identify the first hold and what clears it.
+Open only the records needed to explain the choice. A recommendation does not start work.
 
 ## Implementation routing
 
@@ -124,7 +84,7 @@ Then run the read-only `./bin/planning-check`. Read-only validation never writes
 ## Identity and templates
 
 EPIC, TICKET, TASK, and PRD IDs have independent five-digit sequences. TICKETs use `TICKET-NNNNN` identities
-and numeric `NNNNN-TICKET.md` filenames, as approved in [TICKET-00013](tickets/00013-TICKET.md) and implemented
+and numeric `NNNNN-TICKET.md` filenames, as approved in [TICKET-00013](tickets/archive/00013-TICKET.md) and implemented
 by TASK-00009. The former `T-NNNNN` encoding is historical provenance only, not an accepted metadata alias.
 Suffixes, filenames and dependency semantics are preserved. Inspect live and archived records before allocating
 IDs, including retired aliases in
@@ -144,7 +104,7 @@ notes record actual implementation and review state. No implicit execution or pu
 
 ### Publication closeout
 
-Land closes independently accepted TASKs, eligible parents and applicable current Board/Roadmap/README/context
+Land closes independently accepted TASKs, eligible parents and applicable current Roadmap/README/context
 handoffs during delivery under [delivery pre-submit](#delivery-pre-submit-and-final-handoff). Validate exact live
 own PR/repository/default/base/head/remote candidate and required proof; missing/conflicting identity holds the
 affected effect. Human merge remains separate; preserve the remote head of an open PR.
@@ -160,7 +120,7 @@ Use the following A/B contract only when the TASK explicitly adopts it. Otherwis
 #### Prospective acceptance and closeout
 
 **Applicability.** Explicitly adopt this contract in the TASK's decisions, and name its required hosted and
-public-contract checks and any stricter proof rules. This contract implements [TICKET-00014's approved policy](tickets/00014-TICKET.md#approved-prospective-closeout-policy).
+public-contract checks and any stricter proof rules. This contract implements [TICKET-00014's approved policy](tickets/archive/00014-TICKET.md#approved-prospective-closeout-policy).
 It neither changes existing TASK contracts or historical findings nor grants authority to edit, dispatch,
 publish or merge. Use the provider's Review, QA and Land contracts through the
 [Laravel workflow binding](agents/workflow-binding.md); the local proof and draft rules below take precedence over
@@ -175,7 +135,7 @@ provider defaults for optional CI or pending merge checks.
 2. **Create administrative closeout B.** Land verifies the A-to-B diff. Only truthful completion/review/PR
    metadata, factual current-handoff updates and regenerated views qualify. Record A's acceptance and B's
    pending delivery checks, not a new independent verdict or successful publication. Close eligible parents,
-   reconcile applicable authored current Board/Roadmap/README/context and record handoffs, and refresh views in
+   reconcile applicable authored current Roadmap/README/context and record handoffs, and refresh views in
    the same operation. Preserve dependency edges, historical checkpoints and canonical independent reports
    and findings. Requirements, executable instructions (including policy in Markdown), code, dependencies
    and behavior changes are substantive: do not put them in B or carry over A's acceptance by assumption.
@@ -264,38 +224,10 @@ parent/dependency uncertainty. Apply [Automatic parent completion](#automatic-pa
 
 ## Boards and source of truth
 
-Record frontmatter owns status, hierarchy, dependencies, and TASK priority. Authored prose owns decisions and
-acceptance. Generated sections are bounded by `<!-- planning:NAME -->` / `<!-- /planning:NAME -->` markers.
-
-`tasks/BOARD.md` is the canonical execution frontier. It has an authored **"What's Next?" Contract**, **Now**
-human-decision section, and **Wayfinder Review** pointer. Its `planning:next` summary in **Now** and Roadmap
-`planning:execution` summary share the same priority/readiness grouping as **Active Work**, **Ready Frontier**,
-**Waiting**, **Needs Info**, **Human Action**, **Needs Triage**, and **Recently Done**. They show all active TASKs,
-otherwise the first ready TASK, plus human/needs-info inputs and the first waiting/triage reasons when idle.
-Only TASKs are execution rows; live delivery evidence is not a tracked planning queue. Never substitute a requirement TICKET because no TASK exists.
-
-For "What's next?" or an unqualified invocation, return the human decision under **Now** and the active TASK,
-if any; otherwise return the first executable TASK under **Ready Frontier**. If neither exists, say there is no
-executable TASK and point to the named planning decision. Do not start a second TASK just because its ID is lower.
-Priority comes from TASK `order`; unranked tasks follow ranked tasks, with IDs breaking ties deterministically.
-
-Live EPICs list child TICKETs and live requirement TICKETs list child TASKs in generated tables. Indexes derive
-statuses from records. `ROADMAP.md` retains authored strategy and a generated **Planning Frontier** for missing
-children for decomposition. This exposes decomposition without promoting planning to execution.
-
-After editing planning records:
-
-```sh
-./bin/planning-check --write
-./bin/planning-check
-```
-
-`--write` validates records/links before refreshing marked views. The read-only command fails on invalid
-identities, parents, dependency cycles, impossible parent completion, broken links, or stale generated sections.
-The write command derives eligible parent completion; neither command invents child acceptance, decisions or records.
-Current TASK summaries are checked alongside indexes. The canonical build uses the offline
-read-only check; it cannot certify authored prose or live hosting state.
-Validate planning tooling through these owning commands and direct inspection, not product-suite meta-tests.
+Edit the owning record. Run `./bin/planning-check --write` to refresh parents, indexes and the
+[Board](tasks/BOARD.md), then `./bin/planning-check` to verify. The Board lists open TASKs by
+status and priority. Keep strategy in the [Roadmap](ROADMAP.md) and history in the archive.
+Archive only on request with `./bin/archive-planning`.
 
 ## Migrated records and historical evidence
 
@@ -306,10 +238,9 @@ historical TASKs. Original acceptance bodies, source references, counts and host
 
 TICKET-00003 remains the EPIC-00003-linked Common 2.0 requirement, `needs-info` until its upstream artifacts exist.
 Do not create an executable TASK before accepting its requirements. TICKET-00011 preserves the concurrent develop-side
-lean-gate requirement formerly named T-00006; see its [approved policy](tickets/00011-TICKET.md#approved-gate-policy)
+lean-gate requirement formerly named T-00006; see its [approved policy](tickets/archive/00011-TICKET.md#approved-gate-policy)
 for successor-gate decomposition with TICKET-00007.
-The old `tickets/BOARD.md` is removed; only `tasks/BOARD.md` routes execution. No archive or new completion follows
-from conversion. Archived records, if present during a future migration, are not moved as an implicit side effect.
+Conversion preserves completion and archive state.
 
 ## Wayfinder
 
@@ -319,9 +250,7 @@ one Frontier, remaining fog, and exclusions. Use `_MAP_TEMPLATE.md`. Material de
 `WF-NNN` records; a map is their index, not a duplicate policy store. Use the decision template and keep its
 status Open or Closed. Research artifacts stay with the map.
 
-`wayfinder/README.md` indexes maps. The TASK Board may name one concrete, unblocked Wayfinder Review candidate;
-link the map and its frontier decision. This advisory pointer never overrides implementation priority or the
-map's decision authority. Say none if there is no suitable candidate; do not invent planning work.
+Use the [Wayfinder index](wayfinder/README.md) to find the active map and its next decision.
 
 A resolved map hands off to an approved EPIC, accepted requirements TICKETs, then bounded TASKs, with optional
 supporting PRDs. Closing a map requires all its decisions closed, no frontier, and links to its handoff.
@@ -343,7 +272,7 @@ Never move records manually or archive as a completion side effect.
 Selected records must be terminal; all child/descendant records, including archived ones, must be terminal.
 Optional supporting PRD relationships remain part of descendant validation. Wayfinder maps additionally require Closed
 decisions, no frontier, and a linked handoff. The tool repairs links and refreshes generated views. After an
-applied archive, inspect references and authored Board/Roadmap narrative, then run `./bin/planning-check`.
+applied archive, inspect references and Roadmap text, then run `./bin/planning-check`.
 Records remain addressable: never renumber, flatten, or replace them with summaries.
 
 ## Branches and completion synchronization
@@ -358,8 +287,7 @@ Before a commit or PR:
    its required acceptance and verification are complete; outstanding review/publication remain explicit.
 2. Reconcile parent TICKET and EPIC progress against their criteria; one completed TASK does not complete a
    multi-TASK requirement. Update any affected supporting PRD without rewriting historical outcomes.
-3. Preserve dependency edges, recalculate readiness, and update the Board's authored **Now** decision and
-   Wayfinder pointer if their authority changed.
+3. Preserve dependencies and update readiness in the owning TASKs.
 4. Update `ROADMAP.md` strategy and affected README/context/current record handoffs when the milestone changed;
    remove obsolete current actions while preserving historical checkpoints. Refresh generated views with
    `--write`, then run the read-only planning check. Generated consistency is not a prose audit.
@@ -375,7 +303,7 @@ skill. Land owns authorized TASK/parent closeout, generated views and affected a
 For explicit adopters, apply the [prospective A/B contract](#prospective-acceptance-and-closeout) alongside
 these steps: required A proof precedes completion; required B proof precedes ready publication and cleanup.
 
-1. Land closes the independently accepted TASK, eligible parents and applicable authored current Board/Roadmap/
+1. Land closes the independently accepted TASK, eligible parents and applicable authored current Roadmap/
    README/context during delivery. Preserve historical Review/QA and acceptance/publication identities. At intake,
    immediately before publication and final handoff verify exact live own PR/default/base/head/remote candidate;
    offline planning or an old observation is not live proof. Missing/conflicting identity or required delivery

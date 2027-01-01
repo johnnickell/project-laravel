@@ -67,7 +67,7 @@ reason and raw failure details. The success event and list Views omit the reason
 
 ### Original persistence proof
 
-Historical non-HTTP flow retained from [TASK-00016](../../planning/tasks/00016-TASK.md#revised-acceptance-and-closeout-checkpoint),
+Historical non-HTTP flow retained from [TASK-00016](../../planning/tasks/archive/00016-TASK.md#revised-acceptance-and-closeout-checkpoint),
 implementation `40a1b9cecd61ef5dd44afda494b7dbed9e150b76`. Arrows show runtime flow, not class inheritance.
 The transaction path starts after admission.
 

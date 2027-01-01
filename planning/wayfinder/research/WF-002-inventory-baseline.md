@@ -3,12 +3,12 @@
 ## Question
 
 Which public package release and HTTP contract should the Laravel capability matrix describe, now that
-[EPIC-00001](../../epics/00001-EPIC.md#approved-amendment--shared-react-account-adoption) includes the published React adoption?
+[EPIC-00001](../../epics/archive/00001-EPIC.md#approved-amendment--shared-react-account-adoption) includes the published React adoption?
 
 ## Findings
 
 - **Installed is not the target.** Laravel's [Composer lock](../../../composer.lock) still selects Common `1.4.0`
-  and AccessControl `0.8.0`. [TASK-00006](../../tasks/00006-TASK.md) owns that accepted installation. Keep it as
+  and AccessControl `0.8.0`. [TASK-00006](../../tasks/archive/00006-TASK.md) owns that accepted installation. Keep it as
   migration evidence, not as the sole inventory for the new application.
 - **There is a usable inventory to build on.** The [Symfony research](https://github.com/johnnickell/project-symfony/blob/develop/planning/wayfinder/research/WF-001-v0.11.0-operation-inventory.md)
   identifies 39 command handlers and 22 query handlers on AccessControl `0.11.0` (`6258682512e2c8d76a3fa655dd633167bd8f55b6`),
