@@ -34,6 +34,18 @@ final class AdminSessionInputTest extends TestCase
         self::assertSame('Retired device', AdminSessionInput::reason('  Retired device  ')->toString());
     }
 
+    public function test_mistyped_route_user_becomes_invalid_input(): void
+    {
+        $this->expectException(InvalidInput::class);
+        AdminSessionInput::user('not-a-uuid');
+    }
+
+    public function test_mistyped_route_session_becomes_invalid_input(): void
+    {
+        $this->expectException(InvalidInput::class);
+        AdminSessionInput::session('not-a-uuid');
+    }
+
     #[TestWith(['  '])]
     #[TestWith(['See https://example.test/documentation'])]
     public function test_reason_rejects_blank_or_private_audit_text(string $reason): void

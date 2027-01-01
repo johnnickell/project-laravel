@@ -14,7 +14,7 @@ one at a time toward v1.0.0.
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
-| Ready Frontier | [TASK-00053](tasks/00053-TASK.md) | Simplify Laravel admin session admission and dispatch | ready-for-agent | — |
+| Ready Frontier | [TASK-00054](tasks/00054-TASK.md) | Align Artisan bootstrap recovery with the shared invitation command | ready-for-agent | — |
 <!-- /planning:execution -->
 
 ## EPIC status

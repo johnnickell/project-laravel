@@ -8,7 +8,11 @@ use App\Adapter\Http\Action\Api\V1\Users\Sessions\ListAdminSessionsAction;
 use App\Adapter\Http\Action\Api\V1\Users\Sessions\RevokeAdminSessionAction;
 use App\Adapter\Http\Responder\Api\V1\Users\Sessions\ListAdminSessionsResponder;
 use App\Adapter\Http\Responder\Api\V1\Users\Sessions\RevokeAdminSessionResponder;
+use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
 use DateTimeImmutable;
+use Fight\AccessControl\Application\AccessControl\Authorization\Service\SecurityContext;
+use Fight\AccessControl\Domain\AccessControl\Authorization\AuthenticatedUserPrincipal;
+use Fight\AccessControl\Domain\AccessControl\Authorization\PrincipalPermission;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Command\RevokeSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\ListActiveSessions;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\SessionView;
@@ -19,22 +23,35 @@ use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
+use Fight\Common\Application\Validation\Data\ApplicationData;
 use Fight\Common\Domain\Collection\ArrayList;
 use Fight\Common\Domain\Repository\Pagination;
 use Fight\Common\Domain\Repository\ResultSet;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AdminSessionFixture;
 
 final class AdminSessionActionTest extends TestCase
 {
-    public function test_list_dispatches_the_admitted_query_and_maps_only_the_public_row(): void
+    private AdminSessionFixture $fixture;
+    private UserId $actor;
+    private RefreshSessionId $currentSession;
+
+    protected function setUp(): void
     {
-        $actor = UserId::generate();
-        $target = UserId::generate();
+        $this->fixture = new AdminSessionFixture(self::createStub(...));
+        $this->actor = UserId::generate();
+        $this->currentSession = RefreshSessionId::generate();
+    }
+
+    public function test_list_dispatches_with_the_admitted_identity_and_maps_only_the_public_page(): void
+    {
+        $target = $this->fixture->user('target')->getId();
         $sessionId = RefreshSessionId::generate();
-        $request = Request::create('/');
-        $query = new ListActiveSessions($actor, $target, RefreshSessionId::generate(), Pagination::strict(2, 5));
-        $request->attributes->set(ListActiveSessions::class, $query);
+        $request = $this->admittedRequest($target, ['page' => '2', 'per_page' => '5']);
+        $query = new ListActiveSessions($this->actor, $target, $this->currentSession, Pagination::strict(2, 5));
         $records = ArrayList::of(SessionView::class);
         $records->add(new SessionView(
             $sessionId,
@@ -47,9 +64,15 @@ final class AdminSessionActionTest extends TestCase
             false
         ));
         $bus = self::createMock(QueryBus::class);
-        $bus->expects(self::once())->method('fetch')->with(self::identicalTo($query))->willReturn(ResultSet::strict(2, 5, 6, $records));
+        $bus->expects(self::once())->method('fetch')->with(self::equalTo($query))->willReturn(ResultSet::strict(2, 5, 6, $records));
+        $action = new ListAdminSessionsAction(
+            $bus,
+            new ListAdminSessionsResponder(),
+            $this->fixture->admission,
+            $this->fixture->listAuthorization
+        );
 
-        $response = new ListAdminSessionsAction($bus, new ListAdminSessionsResponder())->handle($request);
+        $response = $action->handle($request);
 
         self::assertSame(['status' => 'success', 'data' => [
             'page'          => 2,
@@ -70,38 +93,77 @@ final class AdminSessionActionTest extends TestCase
         ]], $response->getData(true));
     }
 
-    public function test_revocation_dispatch_has_no_audit_data_in_the_response(): void
+    public function test_revocation_dispatches_the_selected_session_and_returns_no_audit_data(): void
     {
-        [$request, $command] = self::revocation();
+        $target = $this->fixture->user('target');
+        $sessionId = $this->fixture->session($target)->getId();
+        $request = $this->admittedRequest($target->getId(), ['reason' => '  Retired device  '], $sessionId);
+        $command = new RevokeSession(
+            $this->actor,
+            $this->currentSession,
+            $sessionId,
+            SessionRevocationReason::fromString('Retired device')
+        );
         $bus = self::createMock(CommandBus::class);
-        $bus->expects(self::once())->method('execute')->with(self::identicalTo($command));
+        $bus->expects(self::once())->method('execute')->with(self::equalTo($command));
+        $action = new RevokeAdminSessionAction(
+            $bus,
+            new RevokeAdminSessionResponder(),
+            $this->fixture->admission,
+            $this->fixture->revokeAuthorization
+        );
 
-        $response = new RevokeAdminSessionAction($bus, new RevokeAdminSessionResponder())->handle($request);
+        $response = $action->handle($request);
 
         self::assertSame(['status' => 'success', 'data' => null], $response->getData(true));
     }
 
-    public function test_revocation_of_an_unavailable_session_reports_a_generic_conflict(): void
+    #[TestWith(['user'], 'missing target User')]
+    #[TestWith(['session'], 'missing target session')]
+    #[TestWith(['handler'], 'session no longer available at dispatch')]
+    public function test_revocation_of_an_unavailable_session_reports_a_generic_conflict(string $unavailable): void
     {
-        [$request, $command] = self::revocation();
+        $target = $this->fixture->user('target');
+        $targetId = $unavailable === 'user' ? UserId::generate() : $target->getId();
+        $sessionId = $unavailable === 'session' ? RefreshSessionId::generate() : $this->fixture->session($target)->getId();
+        $request = $this->admittedRequest($targetId, ['reason' => 'Retired device'], $sessionId);
         $bus = self::createMock(CommandBus::class);
-        $bus->expects(self::once())->method('execute')->with(self::identicalTo($command))->willThrowException(new ResourceNotFound());
+        if ($unavailable === 'handler') {
+            $bus->expects(self::once())->method('execute')->willThrowException(new ResourceNotFound('Session no longer available.'));
+        } else {
+            $bus->expects(self::never())->method('execute');
+        }
+        $action = new RevokeAdminSessionAction(
+            $bus,
+            new RevokeAdminSessionResponder(),
+            $this->fixture->admission,
+            $this->fixture->revokeAuthorization
+        );
 
-        $this->expectException(StateConflict::class);
-        new RevokeAdminSessionAction($bus, new RevokeAdminSessionResponder())->handle($request);
+        try {
+            $action->handle($request);
+            self::fail('An unavailable target session was reported as revoked.');
+        } catch (StateConflict $conflict) {
+            self::assertSame('', $conflict->getMessage());
+        }
     }
 
-    private static function revocation(): array
+    /** @param array<string, string> $fields */
+    private function admittedRequest(UserId $target, array $fields, ?RefreshSessionId $session = null): Request
     {
-        $command = new RevokeSession(
-            UserId::generate(),
-            RefreshSessionId::generate(),
-            RefreshSessionId::generate(),
-            SessionRevocationReason::fromString('Retired device')
-        );
-        $request = Request::create('/');
-        $request->attributes->set(RevokeSession::class, $command);
+        $method = $session === null ? 'GET' : 'DELETE';
+        $action = ($session === null ? ListAdminSessionsAction::class : RevokeAdminSessionAction::class).'@handle';
+        $permission = $this->fixture->managedPermission($session === null ? AdminSessionAdmission::READ : AdminSessionAdmission::REVOKE);
+        $this->fixture->grant($permission);
+        $principal = new AuthenticatedUserPrincipal($this->actor, $this->currentSession, 1, [], [
+            new PrincipalPermission($permission->getId(), $permission->getName())
+        ]);
+        $request = Request::create('/users/'.$target->toString().'/sessions'.($session === null ? '' : '/'.$session->toString()), $method);
+        $route = new Route($method, '/users/{userId}/sessions'.($session === null ? '' : '/{sessionId}'), ['uses' => $action])->bind($request);
+        $request->setRouteResolver(static fn (): Route => $route);
+        $request->attributes->set(ApplicationData::class, new ApplicationData($fields));
+        $request->attributes->set(SecurityContext::class, new SecurityContext($principal));
 
-        return [$request, $command];
+        return $request;
     }
 }

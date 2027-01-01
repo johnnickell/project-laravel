@@ -50,10 +50,10 @@ Keep Laravel container and framework composition in `App\Adapter\Providers`; Dep
   [revoke](../../app/Adapter/Http/Responder/Api/V1/Users/Sessions/RevokeAdminSessionResponder.php) Responders mirror it under `Responder`.
   `Mcp` here means HTTP-facing MCP only; there is no MCP entry today.
 - Put middleware at the narrowest scope it serves, not in each endpoint's folder. `ApiTransport` is registered
-  globally but acts only on `/api/v1/*`, so it lives in `Middleware/Api/V1`. Both session Actions use
-  `AdminSessionRequestAdmission` and `ValidateAdminSessionInput` in `Middleware/Api/V1/Users/Sessions`.
-  Between admission and typed mapping, shared `Middleware/Api/V1/ValidateInput` enforces each Action's
-  `#[Validation]` rules on its selected input source. `Http/Authentication/Api/V1` holds the bearer identity
+  globally, so it lives in `Middleware/Api/V1`. Both session Actions use AccessControl's Laravel
+  `PermissionMiddleware` before route binding, and shared `Middleware/Api/V1/ValidateInput` enforces each
+  Action's `#[Validation]` rules on its selected input source. Each Action maps the admitted identity and
+  validated fields to its typed message. `Http/Authentication/Api/V1` holds the bearer identity
   provider, not Laravel middleware. `Http/Input/Api/V1/Users/Sessions` holds the typed input mapper.
   `Http/Error` contains the globally bound failure presentation and redacted diagnostics. The public Blade
   homepage is registered in `routes/web.php`; it does not need an API-style Action or Responder.

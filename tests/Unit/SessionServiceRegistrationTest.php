@@ -5,22 +5,12 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Adapter\Providers\FightServiceProvider;
-use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
-use App\Application\AccessControl\Admission\RefreshSession\AdmittedSessionOperation;
 use App\Application\AccessControl\Admission\RefreshSession\SessionOperationAuthorization;
-use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContextProvider;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\CommandHandler\RevokeSessionHandler;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\QueryHandler\ListActiveSessionsHandler;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\SessionAdministrationAuthorization;
-use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
-use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
-use Fight\AccessControl\Domain\AccessControl\RefreshSession\Command\RevokeSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Exception\SessionAdministrationAuthorizationException;
-use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\ListActiveSessions;
-use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionRepository;
-use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
-use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Adapter\Auth\Hmac\HmacAuthenticator;
 use Fight\Common\Adapter\Auth\Hmac\HmacRequestService;
 use Fight\Common\Adapter\Auth\Security\JwtDecoder;
@@ -39,8 +29,8 @@ use RuntimeException;
 
 final class SessionServiceRegistrationTest extends TestCase
 {
-    #[TestWith([ListActiveSessionsHandler::class, ListActiveSessions::class, RevokeSession::class])]
-    #[TestWith([RevokeSessionHandler::class, RevokeSession::class, ListActiveSessions::class])]
+    #[TestWith([ListActiveSessionsHandler::class, SessionOperationAuthorization::LIST, SessionOperationAuthorization::REVOKE])]
+    #[TestWith([RevokeSessionHandler::class, SessionOperationAuthorization::REVOKE, SessionOperationAuthorization::LIST])]
     public function test_handler_factory_admits_only_the_owning_operation_and_consumes_it(
         string $handler,
         string $operation,
@@ -50,23 +40,23 @@ final class SessionServiceRegistrationTest extends TestCase
         $connection = self::createStub(Connection::class);
         $connection->method('getDriverName')->willReturn('pgsql');
         $app->instance(Connection::class, $connection);
-        $scope = $app->make(AdmittedSessionOperation::class);
+        $scope = $app->make($operation);
         $actor = UserId::generate();
         $target = UserId::generate();
         $authority = $app->contextual[$handler][SessionAdministrationAuthorization::class]($app);
         self::assertInstanceOf(SessionOperationAuthorization::class, $authority);
 
-        $scope->run($operation, $actor, static function () use ($scope, $authority, $actor, $target, $operation): void {
+        $scope->run($actor, $target, static function () use ($authority, $actor, $target): void {
             $authority->assertCanManageSessions($actor, $target);
             try {
-                $scope->assertAllowed($operation, $actor);
+                $authority->assertCanManageSessions($actor, $target);
                 self::fail('The admitted operation was not consumed.');
             } catch (SessionAdministrationAuthorizationException $failure) {
                 self::assertSame('Session administration is not authorized.', $failure->getMessage());
             }
         });
         $this->expectException(SessionAdministrationAuthorizationException::class);
-        $scope->run($otherOperation, $actor, static fn () => $authority->assertCanManageSessions($actor, $target));
+        $app->make($otherOperation)->run($actor, $target, static fn () => $authority->assertCanManageSessions($actor, $target));
     }
 
     public function test_handler_factory_builds_authority_with_the_postgres_operation_scope(): void
@@ -79,7 +69,7 @@ final class SessionServiceRegistrationTest extends TestCase
         $authority = $app->contextual[RevokeSessionHandler::class][SessionAdministrationAuthorization::class]($app);
 
         self::assertInstanceOf(SessionOperationAuthorization::class, $authority);
-        self::assertTrue($app->resolved(AdmittedSessionOperation::class));
+        self::assertSame($app->make(SessionOperationAuthorization::REVOKE), $authority);
     }
 
     public function test_handler_factory_refuses_to_build_authority_for_other_database_drivers(): void
@@ -92,24 +82,6 @@ final class SessionServiceRegistrationTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Admin session authority requires PostgreSQL.');
         $app->contextual[RevokeSessionHandler::class][SessionAdministrationAuthorization::class]($app);
-    }
-
-    public function test_admission_factory_uses_repository_ports_and_is_scoped(): void
-    {
-        $app = $this->application();
-        $app->instance(AuthenticationContextProvider::class, self::createStub(AuthenticationContextProvider::class));
-        $app->instance(UserRepository::class, self::createStub(UserRepository::class));
-        $app->instance(RefreshSessionRepository::class, self::createStub(RefreshSessionRepository::class));
-        $app->instance(RoleRepository::class, self::createStub(RoleRepository::class));
-        $app->instance(PermissionRepository::class, self::createStub(PermissionRepository::class));
-        $app->instance(Clock::class, self::createStub(Clock::class));
-        $admission = $app->make(AdminSessionAdmission::class);
-        self::assertInstanceOf(AdminSessionAdmission::class, $admission);
-        self::assertSame($admission, $app->make(AdminSessionAdmission::class));
-
-        $app->forgetScopedInstances();
-
-        self::assertNotSame($admission, $app->make(AdminSessionAdmission::class));
     }
 
     #[TestWith([

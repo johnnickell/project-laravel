@@ -12,7 +12,6 @@ use Fight\AccessControl\Application\AccessControl\Authorization\Service\Authenti
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthoritativePrincipalResolver;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\CurrentPrincipalProvider;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\SecurityContext;
-use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\Authorization\AuthenticatedUserPrincipal;
 use Fight\AccessControl\Domain\AccessControl\Authorization\PrincipalPermission;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
@@ -22,8 +21,6 @@ use Fight\AccessControl\Domain\AccessControl\RefreshSession\Command\RevokeSessio
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\ListActiveSessions;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionRepository;
-use Fight\AccessControl\Domain\AccessControl\RefreshSession\SessionRevocationReason;
-use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
@@ -35,28 +32,13 @@ final readonly class AdminSessionAdmission
     public const string READ = 'READ_SESSIONS';
     public const string REVOKE = 'DELETE_SESSIONS';
 
-    private AuthoritativePrincipalResolver $principals;
-
     public function __construct(
         private AuthenticationContextProvider $authentication,
+        private AuthoritativePrincipalResolver $principalResolver,
         private UserRepository $users,
         private RefreshSessionRepository $sessions,
-        RoleRepository $roles,
-        private PermissionRepository $permissions,
-        Clock $clock
+        private PermissionRepository $permissions
     ) {
-        $this->principals = new AuthoritativePrincipalResolver($users, $sessions, $roles, $permissions, $clock);
-    }
-
-    public static function declarationFor(string $operation): ?PermissionDeclaration
-    {
-        $permission = match ($operation) {
-            ListActiveSessions::class => self::READ,
-            RevokeSession::class => self::REVOKE,
-            default => null,
-        };
-
-        return $permission === null ? null : new PermissionDeclaration(AdmissionMode::PROTECTED, [PermissionName::fromString($permission)]);
     }
 
     /**
@@ -64,7 +46,7 @@ final readonly class AdminSessionAdmission
      */
     public function authority(): RequestAuthority
     {
-        return RequestAuthority::user(new CurrentPrincipalProvider($this->authentication, $this->principals));
+        return RequestAuthority::user(new CurrentPrincipalProvider($this->authentication, $this->principalResolver));
     }
 
     /** @return array{actor: UserId, currentSession: RefreshSessionId} */
@@ -77,9 +59,9 @@ final readonly class AdminSessionAdmission
             throw new PermissionDenied('Session administration rejected.');
         }
 
-        assert($context !== null);
+        assert($declaration !== null && $context !== null);
 
-        return $this->admitTarget($operation, $target, $context);
+        return $this->admitTarget($declaration->getRequirements()[0], $target, $context);
     }
 
     /**
@@ -87,14 +69,24 @@ final readonly class AdminSessionAdmission
      *
      * @return array{actor: UserId, currentSession: RefreshSessionId}
      */
-    public function admitTarget(string $operation, UserId $target, SecurityContext $context): array
+    public function admitTarget(PermissionName $required, UserId $target, SecurityContext $context): array
     {
         $principal = $context->getAuthenticatedAuthority();
-        $required = self::declarationFor($operation)?->getRequirements()[0] ?? null;
-        if (! $principal instanceof AuthenticatedUserPrincipal || $required === null || ! $context->hasPermission($required)) {
-            throw new LogicException('A matching admitted User operation is required.');
+        // The package's admitted snapshot retains identity and name, but does not carry the definition tier.
+        if (
+            ! $principal instanceof AuthenticatedUserPrincipal
+            || ($definition = $this->permissions->getByName($required)) === null
+            || ! $definition->isManaged()
+            || $definition->getTier() !== PermissionTier::SUPER_ADMIN_ONLY
+            || ! $definition->getName()->equals($required)
+            || ! array_any(
+                $principal->getPermissions(),
+                static fn (PrincipalPermission $permission): bool => $permission->getName()->equals($required)
+                    && $permission->getPermissionId()->equals($definition->getId())
+            )
+        ) {
+            throw new LogicException('The managed session permission definition is inconsistent.');
         }
-        $this->assertManagedPermission($principal, $required);
 
         $actor = $principal->getUserId();
         if ($target->equals($actor)) {
@@ -111,37 +103,23 @@ final readonly class AdminSessionAdmission
         return ['actor' => $actor, 'currentSession' => $principal->getRefreshSessionId()];
     }
 
-    public function admitRevocation(
-        UserId $target,
-        RefreshSessionId $sessionId,
-        SessionRevocationReason $reason,
-        ?SecurityContext $context = null
-    ): RevokeSession {
-        $identity = $context === null ? $this->admit(RevokeSession::class, $target) : $this->admitTarget(RevokeSession::class, $target, $context);
+    public function assertSessionOwner(UserId $target, RefreshSessionId $sessionId): void
+    {
+        // The package revocation handler skips its administrative port for self-service.
         $session = $this->sessions->getById($sessionId);
         if ($session === null || ! $session->getId()->equals($sessionId) || ! $session->getUserId()->equals($target)) {
             throw new StateConflict();
         }
-
-        return new RevokeSession($identity['actor'], $identity['currentSession'], $sessionId, $reason);
     }
 
-    private function assertManagedPermission(AuthenticatedUserPrincipal $principal, PermissionName $required): void
+    private static function declarationFor(string $operation): ?PermissionDeclaration
     {
-        // The package's admitted snapshot retains identity and name, but does not carry the definition tier.
-        $definition = $this->permissions->getByName($required);
-        if (
-            $definition === null
-            || ! $definition->isManaged()
-            || $definition->getTier() !== PermissionTier::SUPER_ADMIN_ONLY
-            || ! $definition->getName()->equals($required)
-            || ! array_any(
-                $principal->getPermissions(),
-                static fn (PrincipalPermission $permission): bool => $permission->getName()->equals($required)
-                    && $permission->getPermissionId()->equals($definition->getId())
-            )
-        ) {
-            throw new LogicException('The managed session permission definition is inconsistent.');
-        }
+        $permission = match ($operation) {
+            ListActiveSessions::class => self::READ,
+            RevokeSession::class => self::REVOKE,
+            default => null,
+        };
+
+        return $permission === null ? null : new PermissionDeclaration(AdmissionMode::PROTECTED, [PermissionName::fromString($permission)]);
     }
 }

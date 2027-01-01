@@ -5,24 +5,19 @@ declare(strict_types=1);
 namespace App\Adapter\Providers;
 
 use App\Adapter\Clock\SystemClock;
+use App\Adapter\Http\Action\Api\V1\Users\Sessions\ListAdminSessionsAction;
+use App\Adapter\Http\Action\Api\V1\Users\Sessions\RevokeAdminSessionAction;
 use App\Adapter\Http\Authentication\Api\V1\BearerAuthentication;
 use App\Adapter\Http\Error\ApiFailurePresentation;
 use App\Adapter\Http\Error\RedactedHttpDiagnostics;
 use App\Adapter\Persistence\Repository\EloquentRefreshSessionRepository;
-use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
-use App\Application\AccessControl\Admission\RefreshSession\AdmittedSessionOperation;
 use App\Application\AccessControl\Admission\RefreshSession\SessionOperationAuthorization;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContextProvider;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\CommandHandler\RevokeSessionHandler;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\QueryHandler\ListActiveSessionsHandler;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\SessionAdministrationAuthorization;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
-use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
-use Fight\AccessControl\Domain\AccessControl\RefreshSession\Command\RevokeSession;
-use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\ListActiveSessions;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionRepository;
-use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
-use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Adapter\Auth\Hmac\HmacAuthenticator;
 use Fight\Common\Adapter\Auth\Hmac\HmacRequestService;
 use Fight\Common\Adapter\Auth\Security\JwtDecoder;
@@ -52,29 +47,26 @@ final class FightServiceProvider extends ServiceProvider
         $this->app->register(PersistenceServiceProvider::class);
 
         $this->app->singletonIf(Clock::class, SystemClock::class);
-        $this->app->scoped(AdmittedSessionOperation::class);
         $this->app->bind(RefreshSessionRepository::class, EloquentRefreshSessionRepository::class);
         $this->app->bindIf(AuthenticationContextProvider::class, BearerAuthentication::class);
         $this->app->singleton(SafeHttpDiagnostics::class, RedactedHttpDiagnostics::class);
         $this->app->singleton(SafeHttpProjector::class, ApiFailurePresentation::class);
         $this->app->singleton(ExceptionHandler::class, SafeLaravelExceptionHandler::class);
 
-        $this->app->scoped(AdminSessionAdmission::class, static fn (Container $app, array $parameters): AdminSessionAdmission => new AdminSessionAdmission(
-            $parameters['authentication'] ?? $app->make(AuthenticationContextProvider::class),
-            $app->make(UserRepository::class),
-            $app->make(RefreshSessionRepository::class),
-            $app->make(RoleRepository::class),
-            $app->make(PermissionRepository::class),
-            $app->make(Clock::class)
-        ));
-        foreach ([ListActiveSessionsHandler::class => ListActiveSessions::class, RevokeSessionHandler::class => RevokeSession::class] as $handler => $operation) {
+        $sessionScopes = [
+            SessionOperationAuthorization::LIST   => [ListAdminSessionsAction::class, ListActiveSessionsHandler::class],
+            SessionOperationAuthorization::REVOKE => [RevokeAdminSessionAction::class, RevokeSessionHandler::class]
+        ];
+        foreach ($sessionScopes as $scope => [$action, $handler]) {
+            $this->app->scoped($scope, SessionOperationAuthorization::class);
+            $this->app->when($action)->needs(SessionOperationAuthorization::class)->give($scope);
             $this->app->when($handler)->needs(SessionAdministrationAuthorization::class)
-                ->give(static function (Container $app) use ($operation): SessionOperationAuthorization {
+                ->give(static function (Container $app) use ($scope): SessionOperationAuthorization {
                     if ($app->make(Connection::class)->getDriverName() !== 'pgsql') {
                         throw new RuntimeException('Admin session authority requires PostgreSQL.');
                     }
 
-                    return new SessionOperationAuthorization($app->make(AdmittedSessionOperation::class), $operation);
+                    return $app->make($scope);
                 });
         }
 

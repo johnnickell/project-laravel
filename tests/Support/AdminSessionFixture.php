@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
-use App\Application\AccessControl\Admission\RefreshSession\AdmittedSessionOperation;
 use App\Application\AccessControl\Admission\RefreshSession\SessionOperationAuthorization;
 use Closure;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContextProvider;
+use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthoritativePrincipalResolver;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\CommandHandler\RevokeSessionHandler;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\QueryHandler\ListActiveSessionsHandler;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
@@ -64,7 +64,8 @@ final class AdminSessionFixture
     public int $writes = 0;
     public bool $rejectReplacement = false;
     public readonly AdminSessionAdmission $admission;
-    public readonly AdmittedSessionOperation $admitted;
+    public readonly SessionOperationAuthorization $listAuthorization;
+    public readonly SessionOperationAuthorization $revokeAuthorization;
 
     private readonly RefreshSessionRepository $repository;
     private readonly Clock $clock;
@@ -105,30 +106,29 @@ final class AdminSessionFixture
 
         $this->admission = new AdminSessionAdmission(
             $authentication,
+            new AuthoritativePrincipalResolver($users, $this->repository, $roles, $permissions, $this->clock),
             $users,
             $this->repository,
-            $roles,
-            $permissions,
-            $this->clock
+            $permissions
         );
-        $this->admitted = new AdmittedSessionOperation();
+        $this->listAuthorization = new SessionOperationAuthorization();
+        $this->revokeAuthorization = new SessionOperationAuthorization();
     }
 
     public function entry(
         TransactionalUnitOfWork $transaction,
         EventDispatcher $events
     ): TrustedAdminSessionCalls {
-        $admitted = $this->admitted;
         $container = new Container();
         $container->instance(ListActiveSessionsHandler::class, new ListActiveSessionsHandler(
             $this->repository,
             $this->clock,
-            new SessionOperationAuthorization($admitted, ListActiveSessions::class)
+            $this->listAuthorization
         ));
         $container->instance(RevokeSessionHandler::class, new RevokeSessionHandler(
             $this->repository,
             $this->clock,
-            new SessionOperationAuthorization($admitted, RevokeSession::class),
+            $this->revokeAuthorization,
             $transaction,
             $events,
             $this->audit
@@ -138,7 +138,13 @@ final class AdminSessionFixture
         $commands = new ServiceAwareCommandRouter($container);
         $commands->registerHandler(RevokeSession::class, RevokeSessionHandler::class);
 
-        return new TrustedAdminSessionCalls($this->admission, $admitted, new RoutingQueryBus($queries), new RoutingCommandBus($commands));
+        return new TrustedAdminSessionCalls(
+            $this->admission,
+            $this->listAuthorization,
+            $this->revokeAuthorization,
+            new RoutingQueryBus($queries),
+            new RoutingCommandBus($commands)
+        );
     }
 
     public function user(string $name, bool $admin = false): User

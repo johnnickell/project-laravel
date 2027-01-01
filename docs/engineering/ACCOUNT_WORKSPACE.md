@@ -58,7 +58,7 @@ sequenceDiagram
 | --- | --- |
 | Capture, explicit submit and Continue | [`workspace.tsx`](../../client/src/js/workspace.tsx) takes the fragment into memory and gives it to `ActivationJourney`. Continue enters the same document's account routes. |
 | Activate and restore | [`routes/api.php`](../../routes/api.php) binds `AccountFormAction`, `CsrfBootstrapAction`, `ActivateInvitationAction` and `RefreshAction`. [`AccountTransport`](../../app/Adapter/Http/Authentication/Api/V1/AccountTransport.php) checks browser proof. [`AccountServiceProvider`](../../app/Adapter/Providers/AccountServiceProvider.php) wires the released operations to Laravel persistence. |
-| Live admission | The `me` route runs `PermissionMiddleware` with `BearerAuthentication` and `AdminSessionAdmission`; [`CurrentPrincipalAction`](../../app/Adapter/Http/Action/Api/V1/Me/CurrentPrincipalAction.php) projects an admitted, active identity. A cookie alone never admits this read. |
+| Live admission | The `me` route runs `PermissionMiddleware` with `BearerAuthentication` and AccessControl's `CurrentPrincipalProvider`; [`CurrentPrincipalAction`](../../app/Adapter/Http/Action/Api/V1/Me/CurrentPrincipalAction.php) projects an admitted, active identity. A cookie alone never admits this read. |
 | Retire or warn | [`LogoutAction`](../../app/Adapter/Http/Action/Api/V1/Auth/LogoutAction.php) and [`SessionResponse`](../../app/Adapter/Http/Responder/Api/V1/Auth/SessionResponse.php) distinguish retirement from refusal. `SessionView` renders the package's unconfirmed notice rather than claiming the server retired the session. |
 
 This source trace shows a successful activation and restoration, then the distinct logout outcomes. It omits

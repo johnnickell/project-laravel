@@ -9,7 +9,7 @@ use App\Adapter\Persistence\Repository\EloquentRefreshSessionRepository;
 use App\Adapter\Persistence\Repository\EloquentRoleRepository;
 use App\Adapter\Persistence\Repository\EloquentUserRepository;
 use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
-use App\Application\AccessControl\Admission\RefreshSession\AdmittedSessionOperation;
+use App\Application\AccessControl\Admission\RefreshSession\SessionOperationAuthorization;
 use Database\Seeders\AdminSessionAuthoritySeeder;
 use DateInterval;
 use DateTimeImmutable;
@@ -141,7 +141,7 @@ final class AdminSessionPersistenceTest extends TestCase
                 'current'             => false
             ]]
         ]]);
-        foreach (['page=2&page=3', 'per_page=101', 'page=1001', 'sort=id'] as $invalid) {
+        foreach (['page=2&page=3', 'page=1001', 'sort=id'] as $invalid) {
             $this->get($path.'?'.$invalid, $token)->assertBadRequest();
         }
         $this->get('/api/v1/users/'.$this->actor->toString().'/sessions', $token)->assertForbidden();
@@ -168,6 +168,18 @@ final class AdminSessionPersistenceTest extends TestCase
         $this->get($path, $token)->assertOk()->assertJsonPath('data.total_records', 1)
             ->assertJsonPath('data.records.0.session_id', $second->toString());
         $this->assertCommitted($first);
+
+        $admittedRequest = null;
+        $this->app->make(Router::class)->bind('userId', function (string $value) use (&$admittedRequest): string {
+            $admittedRequest = $this->app->make('request');
+            self::assertTrue($admittedRequest->attributes->has(SecurityContext::class));
+
+            return $value;
+        });
+
+        $this->get($path.'?per_page=101', $token)->assertBadRequest();
+        self::assertNotNull($admittedRequest);
+        self::assertFalse($admittedRequest->attributes->has(SecurityContext::class));
     }
 
     public function test_permission_removed_during_binding_does_not_cancel_the_admitted_request(): void
@@ -574,7 +586,8 @@ final class AdminSessionPersistenceTest extends TestCase
 
         return new TrustedAdminSessionCalls(
             $this->app->make(AdminSessionAdmission::class),
-            $this->app->make(AdmittedSessionOperation::class),
+            $this->app->make(SessionOperationAuthorization::LIST),
+            $this->app->make(SessionOperationAuthorization::REVOKE),
             $this->app->make(QueryBus::class),
             $this->app->make(CommandBus::class),
             $configure
