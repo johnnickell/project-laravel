@@ -49,5 +49,5 @@ execution or select an implementation worktree.
 | [TASK-00051](archive/00051-TASK.md) | Simplify first administrator setup to one Artisan command | done | [TICKET-00015](../tickets/archive/00015-TICKET.md) | [TASK-00043](archive/00043-TASK.md) |
 | [TASK-00052](archive/00052-TASK.md) | Close the Laravel Unit coverage baseline gap | done | — | — |
 | [TASK-00053](00053-TASK.md) | Simplify Laravel admin session admission and dispatch | done | — | [TASK-00017](archive/00017-TASK.md) |
-| [TASK-00054](00054-TASK.md) | Align Artisan bootstrap recovery with the shared invitation command | ready-for-agent | — | — |
+| [TASK-00054](00054-TASK.md) | Align Artisan bootstrap recovery with the shared invitation command | done | — | — |
 <!-- /planning:index -->
