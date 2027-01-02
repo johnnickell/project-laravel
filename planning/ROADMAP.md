@@ -16,6 +16,7 @@ one at a time toward v1.0.0.
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00055](tasks/00055-TASK.md) | Adopt ordinary invitation issuance in Laravel | needs-info | TICKET-00018 (needs-info), EPIC-00004 (needs-info) |
+| Needs Info | [TASK-00056](tasks/00056-TASK.md) | Adopt exact invitation delivery inspection in Laravel | needs-info | TICKET-00019 (needs-info), EPIC-00005 (needs-info) |
 
 No TASK is currently executable; unresolved planning or human decisions may remain.
 <!-- /planning:execution -->
@@ -26,6 +27,7 @@ No TASK is currently executable; unresolved planning or human decisions may rema
 | ID | Title | Status | Parent | Blocked by |
 | --- | --- | --- | --- | --- |
 | [EPIC-00004](epics/00004-EPIC.md) | Adopt ordinary User invitation issuance in Laravel | needs-info | — | — |
+| [EPIC-00005](epics/00005-EPIC.md) | Inspect one ordinary invitation through Laravel | needs-info | — | — |
 <!-- /planning:epics -->
 
 ## Planning Frontier
