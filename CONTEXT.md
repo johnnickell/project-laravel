@@ -32,6 +32,12 @@ redemption, login, cookie-backed restoration, live principal admission and logou
 [branded workspace](docs/engineering/ACCOUNT_WORKSPACE.md). Recovery, personal session administration and
 private API documentation remain separate slices.
 
+[TASK-00055](planning/tasks/00055-TASK.md#completion-notes) qualifies ordinary invitation issuance via
+[`POST /api/v1/invitations`](docs/api/invitations.openapi.yaml). Laravel checks live `INVITE_USERS` before
+validating the email; AccessControl coordinates a pending User with only `ROLE_USER`, the grant, durable delivery
+and required audit. A recorded invitation does not confirm delivery or activation; inspection and retry are not
+part of this endpoint.
+
 Support receipts, lowest/latest certification lanes, complete-provider inventories, and upstream-only/meta-tests
 are retired. Product tests cover the homepage, application credential selection and rejection, transactions on
 the SQLite test connection, and the shared HTTP and non-HTTP session boundary. Exact coverage still includes all of `app/`;

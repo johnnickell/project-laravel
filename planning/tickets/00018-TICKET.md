@@ -2,7 +2,7 @@
 id: TICKET-00018
 epic: EPIC-00004
 title: Issue an ordinary invitation through Laravel HTTP
-status: in-progress
+status: done
 blocked_by:
 ---
 
@@ -31,7 +31,7 @@ reveal protected state. If commit cannot be confirmed, retain the original User 
 
 ## Acceptance and evidence
 
-- [ ] Qualify the actual Laravel request, permission, atomic persistence and post-commit delivery boundaries,
+- [x] Qualify the actual Laravel request, permission, atomic persistence and post-commit delivery boundaries,
       including safe refusal and uncertainty, against the published package.
 
 ## Decisions and dependencies
@@ -44,9 +44,11 @@ is not a reopening or replacement of the historical [TICKET-00016](archive/00016
 <!-- planning:children -->
 | ID | Title | Status | Parent | Blocked by |
 | --- | --- | --- | --- | --- |
-| [TASK-00055](../tasks/00055-TASK.md) | Adopt ordinary invitation issuance in Laravel | in-progress | [TICKET-00018](00018-TICKET.md) | — |
+| [TASK-00055](../tasks/00055-TASK.md) | Adopt ordinary invitation issuance in Laravel | done | [TICKET-00018](00018-TICKET.md) | — |
 <!-- /planning:children -->
 
 ## Progress
 
-Implementation and local qualification are underway in TASK-00055.
+[TASK-00055](../tasks/00055-TASK.md#completion-notes) qualified the Laravel request, admission, atomic
+PostgreSQL effects and post-commit delivery against AccessControl v0.14.0, including safe refusals and
+unconfirmed-commit handling.

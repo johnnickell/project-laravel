@@ -9,5 +9,5 @@ See [planning conventions](../CONVENTIONS.md) and the [Roadmap](../ROADMAP.md) f
 | [EPIC-00001](archive/00001-EPIC.md) | Align the Laravel Application Foundation and Shared Authorization | done | — | — |
 | [EPIC-00002](archive/00002-EPIC.md) | Framework Starter Product and Walking-Slice Acceptance | done | — | — |
 | [EPIC-00003](archive/00003-EPIC.md) | Fight Common Version Adoption and Support Evidence | done | — | — |
-| [EPIC-00004](00004-EPIC.md) | Adopt ordinary User invitation issuance in Laravel | in-progress | — | — |
+| [EPIC-00004](00004-EPIC.md) | Adopt ordinary User invitation issuance in Laravel | done | — | — |
 <!-- /planning:index -->
