@@ -5,7 +5,7 @@ and Fight AccessControl. It is not their implementation home or a framework-supp
 Laravel owns providers, routing, HTTP, security integration, persistence, queues, presentation, and operations.
 Package Domain/Application behavior remains upstream-owned.
 
-The lock selects the published Common `v2.2.0` and AccessControl `v0.13.0` artifacts with Laravel `v13.45.0`
+The lock selects the published Common `v2.2.0` and AccessControl `v0.14.0` artifacts with Laravel `v13.45.0`
 and Symfony HttpFoundation/HttpKernel `v8.1.13`. [TASK-00050](planning/tasks/archive/00050-TASK.md) records the Common
 upgrade and shared form validation. [TASK-00043](planning/tasks/archive/00043-TASK.md) records the prior paired adoption,
 bootstrap cutover and recovery guidance. [TASK-00041](planning/tasks/archive/00041-TASK.md) updates the
@@ -31,6 +31,12 @@ routes; Laravel keeps the tool backends private and Horizon off the application 
 redemption, login, cookie-backed restoration, live principal admission and logout through the
 [branded workspace](docs/engineering/ACCOUNT_WORKSPACE.md). Recovery, personal session administration and
 private API documentation remain separate slices.
+
+[TASK-00055](planning/tasks/00055-TASK.md#completion-notes) qualifies ordinary invitation issuance via
+[`POST /api/v1/invitations`](docs/api/invitations.openapi.yaml). Laravel checks live `INVITE_USERS` before
+validating the email; AccessControl coordinates a pending User with only `ROLE_USER`, the grant, durable delivery
+and required audit. A recorded invitation does not confirm delivery or activation; inspection and retry are not
+part of this endpoint.
 
 Support receipts, lowest/latest certification lanes, complete-provider inventories, and upstream-only/meta-tests
 are retired. Product tests cover the homepage, application credential selection and rejection, transactions on

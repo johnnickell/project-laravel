@@ -62,10 +62,17 @@ final readonly class LaravelInvitationMail implements CredentialDeliveryProvider
                 'user_id'    => $grant->getUserId()->toString(),
                 'credential' => $invocation->getCredential()
             ], encoding_type: PHP_QUERY_RFC3986);
+            [$intro, $subject] = $grant->isBootstrap() ? [
+                'You have been invited to set up the first administrator account.',
+                'Activate your Fight administrator account'
+            ] : [
+                'You have been invited to join Fight.',
+                'Activate your Fight account'
+            ];
             $sent = $this->mail->mailer($mailer)->raw(
-                "You have been invited to set up the first administrator account.\n\nActivate your account: ".$link,
-                static function (Message $message) use ($invocation): void {
-                    $message->to($invocation->getEmail()->toString())->subject('Activate your Fight administrator account');
+                $intro."\n\nActivate your account: ".$link,
+                static function (Message $message) use ($invocation, $subject): void {
+                    $message->to($invocation->getEmail()->toString())->subject($subject);
                 }
             );
 

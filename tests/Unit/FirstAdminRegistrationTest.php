@@ -57,17 +57,20 @@ use PHPUnit\Framework\TestCase;
 
 final class FirstAdminRegistrationTest extends TestCase
 {
-    public function test_registration_assigns_the_installed_session_permissions_only_to_super_admin(): void
+    public function test_registration_assigns_managed_permissions_to_super_admin_without_elevating_baseline_users(): void
     {
         $app = $this->application();
         $app->instance(Connection::class, self::createStub(Connection::class));
         self::assertInstanceOf(PostgresBootstrapEvidenceRepository::class, $app->make(BootstrapEvidenceRepository::class));
 
-        $policy = $app->contextual[BootstrapSuperAdminHandler::class][ManagedPolicy::class]($app);
+        $policy = $app->make(ManagedPolicy::class);
         $permissions = [];
         foreach ($policy->getPermissions() as $definition) {
             self::assertInstanceOf(ManagedPermissionDefinition::class, $definition);
-            self::assertSame(PermissionTier::SUPER_ADMIN_ONLY, $definition->getTier());
+            self::assertSame(
+                $definition->getName()->toString() === 'INVITE_USERS' ? PermissionTier::ADMIN_SAFE : PermissionTier::SUPER_ADMIN_ONLY,
+                $definition->getTier()
+            );
             $permissions[$definition->getId()->toString()] = $definition->getName()->toString();
         }
         $names = static fn (array $ids): array => array_map(static fn (PermissionId $id): string => $permissions[$id->toString()], $ids);
@@ -77,8 +80,8 @@ final class FirstAdminRegistrationTest extends TestCase
             $roles[$definition->getName()->toString()] = $names($definition->getPermissionIds());
         }
 
-        self::assertSame(['ROLE_USER' => [], 'ROLE_SUPER_ADMIN' => ['READ_SESSIONS', 'DELETE_SESSIONS']], $roles);
-        self::assertSame(['READ_SESSIONS', 'DELETE_SESSIONS'], $names($policy->getReferencedPermissionIds()));
+        self::assertSame(['ROLE_USER' => [], 'ROLE_SUPER_ADMIN' => ['READ_SESSIONS', 'DELETE_SESSIONS', 'INVITE_USERS']], $roles);
+        self::assertSame(['READ_SESSIONS', 'DELETE_SESSIONS', 'INVITE_USERS'], $names($policy->getReferencedPermissionIds()));
     }
 
     public function test_command_factory_registers_shared_handlers_without_bootstrap(): void

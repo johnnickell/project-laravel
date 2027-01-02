@@ -42,6 +42,7 @@ use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\AccessControl\Domain\AccessControl\User\UserState;
+use Fight\Common\Adapter\Auth\Security\JwtEncoder;
 use Fight\Common\Application\Error\Exception\RuleViolation;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
@@ -54,6 +55,7 @@ use Illuminate\Mail\Message;
 use Illuminate\Mail\SentMessage;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\SentMessage as TransportMessage;
 use Symfony\Component\Mime\Address;
@@ -391,6 +393,126 @@ final class FirstAdminInvitationTest extends TestCase
             self::assertSame('expired', $evidence['facts']['delivery_status']);
             self::assertSame(CredentialDeliveryFailure::RETRYABLE_PROVIDER->value, $evidence['facts']['failure']);
         });
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function test_ordinary_invitation_uses_live_admission_and_commits_before_delivery(bool $mailAccepted): void
+    {
+        $this->withInvitationSchema(function (Connection $db) use ($mailAccepted): void {
+            [$grants, $bootstrap] = $this->bootstrapGrant($db);
+            $actor = $bootstrap->getUserId();
+            $now = $bootstrap->getDelivery()->getNextAttemptAt();
+            $this->setDeliveryClock($now);
+            $headers = $this->activateInviter($actor, $db, $now);
+
+            $endpoint = '/api/v1/invitations';
+            $payload = ['email' => 'ordinary@example.test'];
+            $this->postJson($endpoint, ['email' => 'not an address'], $headers)->assertBadRequest()
+                ->assertExactJson(['status' => 'fail', 'data' => ['message' => 'Invalid input.']]);
+            $this->postJson($endpoint, $payload + ['role' => 'ROLE_SUPER_ADMIN'], $headers)->assertBadRequest();
+            $this->postJson($endpoint.'?email=ignored@example.test', $payload, $headers)->assertBadRequest();
+            $this->postJson($endpoint, ['email' => 'FIRST@example.test'], $headers)->assertConflict()
+                ->assertExactJson(['status' => 'fail', 'data' => ['message' => 'State conflict.']]);
+            self::assertSame(1, $db->table('access_users')->count());
+            self::assertSame(2, $db->table('access_user_roles')->count());
+            self::assertSame(1, $db->table('access_activation_grants')->count());
+            self::assertSame(0, $db->table('access_restricted_audit')->where('evidence->action', 'user.invited')->count());
+            Queue::assertCount(1);
+
+            $response = $this->postJson($endpoint, $payload, $headers)->assertCreated()
+                ->assertHeader('Cache-Control', 'no-store, private');
+            $id = UserId::fromString($response->json('data.user_id'));
+            $response->assertExactJson(['status' => 'success', 'data' => ['user_id' => $id->toString()]]);
+            Queue::assertCount(2);
+
+            $observed = DisposablePostgres::connect($this->app, 'invitation_observer');
+            $user = $observed->table('access_users')->where('id', $id->toString())->sole();
+            self::assertSame(UserState::PENDING_ACTIVATION->value, $user->state);
+            self::assertSame($payload['email'], $user->email);
+            self::assertSame(['ROLE_USER'], $observed->table('access_user_roles')->where('user_id', $id->toString())
+                ->join('access_roles', 'access_user_roles.role_id', '=', 'access_roles.id')->pluck('name')->all());
+            $audit = $observed->table('access_restricted_audit')->where('evidence->action', 'user.invited')->sole(['evidence']);
+            self::assertSame($actor->toString(), json_decode($audit->evidence, true, flags: JSON_THROW_ON_ERROR)['actor']['id']);
+            $grant = $grants->getLatestByUserId($id);
+            self::assertNotNull($grant);
+            self::assertFalse($grant->isBootstrap());
+            self::assertSame(CredentialDeliveryStatus::PENDING, $grant->getDelivery()->getStatus());
+            self::assertTrue($grant->getDelivery()->hasRecoverableMaterial());
+
+            $this->app['config']->set('app.url', 'https://app.example.test');
+            $this->app['config']->set('mail.default', 'private');
+            $this->app['config']->set('mail.mailers.private', ['transport' => 'smtp', 'timeout' => 10]);
+            $mailer = self::createMock(Mailer::class);
+            $mailer->expects(self::once())->method('raw')->willReturnCallback(static function (string $text, callable $build) use ($id, $observed, $mailAccepted): ?SentMessage {
+                self::assertTrue($observed->table('access_users')->where('id', $id->toString())->exists());
+                self::assertTrue(str_contains($text, 'https://app.example.test/activate#user_id='.$id->toString().'&credential='));
+                $from = new Address('from@example.test');
+                $email = new Email()->from($from)->text($text);
+                $build(new Message($email));
+                self::assertSame('ordinary@example.test', $email->getTo()[0]->getAddress());
+                self::assertSame('Activate your Fight account', $email->getSubject());
+
+                return $mailAccepted ? new SentMessage(new TransportMessage($email, new Envelope($from, $email->getTo()))) : null;
+            });
+            $factory = self::createStub(Factory::class);
+            $factory->method('mailer')->willReturn($mailer);
+            $this->app->instance(Factory::class, $factory);
+            $this->app->make(CommandBus::class)->execute(new DeliverUserInvitation($actor, $id, $grant->getDelivery()->getId()));
+            $delivery = $grants->getLatestByUserId($id)?->getDelivery();
+            self::assertNotNull($delivery);
+            self::assertSame($mailAccepted ? CredentialDeliveryStatus::DELIVERED : CredentialDeliveryStatus::RETRY_PENDING, $delivery->getStatus());
+            self::assertSame(! $mailAccepted, $delivery->hasRecoverableMaterial());
+            self::assertTrue($delivery->getId()->equals($grant->getDelivery()->getId()));
+
+            $permission = $db->table('access_permissions')->where('name', 'INVITE_USERS')->sole();
+            self::assertSame('01a28480-1c01-4342-a261-6b16a5a019d8', $permission->id);
+            self::assertSame(PermissionTier::ADMIN_SAFE->value, $permission->tier);
+            $db->table('access_role_permissions')->where('permission_id', $permission->id)->delete();
+            $this->postJson($endpoint, ['email' => 'invalid'], $headers)->assertForbidden()
+                ->assertExactJson(['status' => 'fail', 'data' => ['message' => 'Permission denied.']]);
+            self::assertSame(2, $db->table('access_users')->count());
+            self::assertSame(3, $db->table('access_user_roles')->count());
+            self::assertSame(2, $db->table('access_activation_grants')->count());
+            self::assertSame(1, $db->table('access_restricted_audit')->where('evidence->action', 'user.invited')->count());
+            Queue::assertCount(2);
+        });
+    }
+
+    /** @return array<string, string> */
+    private function activateInviter(UserId $actor, Connection $db, DateTimeImmutable $now): array
+    {
+        $users = $this->app->make(UserRepository::class);
+        $pending = $users->getById($actor);
+        self::assertNotNull($pending);
+        $active = clone $pending;
+        $active->activate(PasswordHash::fromString(password_hash('synthetic fixture password', PASSWORD_BCRYPT, ['cost' => 4])), $now);
+        $session = RefreshSession::start(
+            RefreshSessionId::generate(),
+            $actor,
+            RefreshCredential::fromString(str_repeat('ab', 32)),
+            $now,
+            $now->modify('+1 hour'),
+            $now->modify('+2 hours'),
+            $active->getAuthenticationVersion(),
+            false
+        );
+        self::assertTrue($db->transaction(static fn (): bool => $users->replaceAuthenticationAuthorityAndAddRefreshSession($pending, $active, $session)));
+        $key = bin2hex(random_bytes(32));
+        $issuer = 'https://issuer.example.test';
+        $audience = 'invitation-api';
+        $this->app['config']->set('fight.security.access', ['active' => $key, 'issuer' => $issuer, 'audience' => $audience]);
+        $token = new JwtEncoder($key)->encode([
+            'sub'          => $actor->toString(),
+            'sid'          => $session->getId()->toString(),
+            'type'         => 'access',
+            'auth_version' => $active->getAuthenticationVersion(),
+            'iat'          => $now->getTimestamp(),
+            'iss'          => $issuer,
+            'aud'          => $audience
+        ], new DateTimeImmutable('@'.($now->getTimestamp() + 900)));
+
+        return ['Authorization' => 'Bearer '.$token];
     }
 
     public function test_delivery_mail_uses_the_persisted_invited_user_not_the_delivery_id(): void

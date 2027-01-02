@@ -30,6 +30,7 @@ use Illuminate\Contracts\Mail\Mailer;
 use Illuminate\Encryption\Encrypter;
 use Illuminate\Mail\Message;
 use Illuminate\Mail\SentMessage;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Symfony\Component\Mailer\Envelope;
@@ -49,23 +50,25 @@ final class InvitationDeliveryTest extends TestCase
         self::assertSame($credential, $secrets->decrypt(EncryptedCredentialMaterial::fromString($encrypted)));
     }
 
-    public function test_mail_uses_the_configured_https_origin_and_transport(): void
+    #[TestWith([false, 'Activate your Fight account'])]
+    #[TestWith([true, 'Activate your Fight administrator account'])]
+    public function test_mail_uses_the_configured_https_origin_and_transport(bool $bootstrap, string $subject): void
     {
-        $grant = self::claimedInvitation();
+        $grant = self::claimedInvitation($bootstrap);
         $invocation = self::invocation($grant);
         $grants = self::createMock(ActivationGrantRepository::class);
         $grants->expects(self::once())->method('getByDeliveryId')->with($grant->getDelivery()->getId())->willReturn($grant);
         $factory = self::createMock(Factory::class);
         $smtp = self::createMock(Mailer::class);
         $factory->expects(self::once())->method('mailer')->with('private')->willReturn($smtp);
-        $smtp->expects(self::once())->method('raw')->willReturnCallback(static function (string $text, callable $build) use ($grant): SentMessage {
+        $smtp->expects(self::once())->method('raw')->willReturnCallback(static function (string $text, callable $build) use ($grant, $subject): SentMessage {
             self::assertStringContainsString('https://app.example.test/activate#user_id='.$grant->getUserId()->toString().'&credential=synthetic-proof', $text);
             self::assertStringNotContainsString($grant->getDelivery()->getId()->toString(), $text);
             $from = new Address('from@example.test');
             $email = new Email()->from($from)->text($text);
             $build(new Message($email));
             self::assertSame('admin@example.test', $email->getTo()[0]->getAddress());
-            self::assertSame('Activate your Fight administrator account', $email->getSubject());
+            self::assertSame($subject, $email->getSubject());
 
             return new SentMessage(new TransportMessage($email, new Envelope($from, $email->getTo())));
         });
@@ -140,7 +143,7 @@ final class InvitationDeliveryTest extends TestCase
         return new CredentialDeliveryInvocation('activation', 'opaque-delivery', EmailAddress::fromString('admin@example.test'), 'synthetic-proof', $origin);
     }
 
-    private static function claimedInvitation(): ActivationGrant
+    private static function claimedInvitation(bool $bootstrap = false): ActivationGrant
     {
         $at = new DateTimeImmutable('2026-12-10T15:00:00Z');
 
@@ -151,7 +154,8 @@ final class InvitationDeliveryTest extends TestCase
             $at,
             $at->modify('+1 day'),
             EmailAddress::fromString('admin@example.test'),
-            'synthetic-ciphertext'
+            'synthetic-ciphertext',
+            bootstrap: $bootstrap
         )->claimDelivery(CredentialDeliveryClaimToken::generate(), $at, $at->modify('+5 minutes'));
     }
 

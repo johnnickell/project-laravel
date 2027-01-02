@@ -7,6 +7,7 @@ use App\Adapter\Http\Action\Api\V1\Auth\CsrfBootstrapAction;
 use App\Adapter\Http\Action\Api\V1\Auth\LoginAction;
 use App\Adapter\Http\Action\Api\V1\Auth\LogoutAction;
 use App\Adapter\Http\Action\Api\V1\Auth\RefreshAction;
+use App\Adapter\Http\Action\Api\V1\Invitations\IssueInvitationAction;
 use App\Adapter\Http\Action\Api\V1\Me\CurrentPrincipalAction;
 use App\Adapter\Http\Action\Api\V1\Users\Sessions\ListAdminSessionsAction;
 use App\Adapter\Http\Action\Api\V1\Users\Sessions\RevokeAdminSessionAction;
@@ -27,6 +28,9 @@ $list = Route::get('/v1/users/{userId}/sessions', [ListAdminSessionsAction::clas
 $revoke = Route::delete('/v1/users/{userId}/sessions/{sessionId}', [RevokeAdminSessionAction::class, 'handle'])
     ->name('api.v1.admin-sessions.revoke');
 
+$invite = Route::post('/v1/invitations', [IssueInvitationAction::class, 'handle'])
+    ->name('api.v1.invitations.issue');
+
 $accountOperations = [
     ['GET', '/v1/auth/csrf', CsrfBootstrapAction::class, 'csrf'],
     ['GET', '/v1/validations/{form}', AccountFormAction::class, 'form'],
@@ -36,8 +40,8 @@ $accountOperations = [
     ['POST', '/v1/auth/logout', LogoutAction::class, 'logout'],
     ['GET', '/v1/me', CurrentPrincipalAction::class, 'me']
 ];
-// The two admin Actions declare their own required permissions.
-$permissionTargets = [[$list, null], [$revoke, null]];
+// These Actions declare their own required permissions.
+$permissionTargets = [[$list, null], [$revoke, null], [$invite, null]];
 foreach ($accountOperations as [$method, $path, $action, $name]) {
     $route = Route::match([$method], $path, [$action, 'handle'])
         ->middleware(PermissionMiddleware::class)->name('api.v1.account.'.$name);

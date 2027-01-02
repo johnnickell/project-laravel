@@ -1,0 +1,103 @@
+openapi: 3.1.0
+info:
+  title: Laravel Invitation API
+  version: v1
+paths:
+  /api/v1/invitations:
+    post:
+      operationId: invitePendingUser
+      summary: Record an ordinary pending invitation
+      description: Requires the current INVITE_USERS permission. Accepts only a JSON body, with no query parameters.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueInvitation'
+      responses:
+        '201':
+          description: Invitation recorded, even if immediate delivery scheduling fails. Does not confirm delivery or activation.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status, data]
+                properties:
+                  status: {const: success}
+                  data: {$ref: '#/components/schemas/InvitationReference'}
+        '400':
+          description: Invalid invitation input.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Refused'}
+        '401':
+          description: Authentication required.
+          headers:
+            WWW-Authenticate:
+              schema: {const: Bearer}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Refused'}
+        '403':
+          description: Permission denied.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Refused'}
+        '409':
+          description: State conflict. No new invitation was recorded; the response does not disclose which condition conflicted.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Refused'}
+        '500':
+          description: The operation failed or the invitation commit could not be confirmed. If present, keep the original User ID for separately authorized inspection; do not repeat the request.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status, message]
+                properties:
+                  status: {const: error}
+                  message: {type: string}
+                  data: {$ref: '#/components/schemas/InvitationReference'}
+                if:
+                  required: [data]
+                then:
+                  properties:
+                    message: {const: 'The invitation may have been recorded. Do not submit it again.'}
+                else:
+                  properties:
+                    message: {const: 'Internal server error.'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    IssueInvitation:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: {type: string, format: email}
+    InvitationReference:
+      type: object
+      additionalProperties: false
+      required: [user_id]
+      properties:
+        user_id: {type: string, format: uuid}
+    Refused:
+      type: object
+      additionalProperties: false
+      required: [status, data]
+      properties:
+        status: {const: fail}
+        data:
+          type: object
+          additionalProperties: false
+          required: [message]
+          properties:
+            message: {type: string}

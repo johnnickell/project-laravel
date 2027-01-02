@@ -3,8 +3,9 @@
 ## Current release priority
 
 Follow the [Board](tasks/BOARD.md) for priority and blockers. Laravel's first-user bootstrap and recovery
-alignment is recorded in [TASK-00054](tasks/00054-TASK.md). The cross-starter priority remains alignment
-before invitations and activation. Follow the
+alignment is recorded in [TASK-00054](tasks/00054-TASK.md). [TASK-00055](tasks/00055-TASK.md#completion-notes)
+qualifies ordinary Laravel invitation issuance, not inspection or recovery. The cross-starter priority remains
+alignment before invitations and activation. Follow the
 [AccessControl use cases](https://github.com/johnnickell/fight-access-control/blob/develop/planning/epics/00022-EPIC.md)
 one at a time toward v1.0.0.
 
@@ -15,7 +16,7 @@ one at a time toward v1.0.0.
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Readiness |
 | --- | --- | --- | --- | --- |
-| Needs Info | [TASK-00055](tasks/00055-TASK.md) | Adopt ordinary invitation issuance in Laravel | needs-info | TICKET-00018 (needs-info), EPIC-00004 (needs-info) |
+| None | — | — | — | — |
 
 No TASK is currently executable; unresolved planning or human decisions may remain.
 <!-- /planning:execution -->
@@ -23,9 +24,7 @@ No TASK is currently executable; unresolved planning or human decisions may rema
 ## EPIC status
 
 <!-- planning:epics -->
-| ID | Title | Status | Parent | Blocked by |
-| --- | --- | --- | --- | --- |
-| [EPIC-00004](epics/00004-EPIC.md) | Adopt ordinary User invitation issuance in Laravel | needs-info | — | — |
+None.
 <!-- /planning:epics -->
 
 ## Planning Frontier

@@ -7,6 +7,7 @@ namespace App\Adapter\Providers;
 use App\Adapter\Console\BootstrapInvitationCommand;
 use App\Adapter\Console\BootstrapSuperAdminCommand;
 use App\Adapter\Console\RecoverInvitationsCommand;
+use App\Adapter\Http\Action\Api\V1\Invitations\IssueInvitationAction;
 use App\Adapter\Mail\InvitationSecrets;
 use App\Adapter\Mail\LaravelInvitationMail;
 use App\Adapter\Persistence\Repository\EloquentActivationGrantRepository;
@@ -16,6 +17,7 @@ use App\Adapter\Persistence\Repository\EloquentRoleRepository;
 use App\Adapter\Persistence\Repository\EloquentUserRepository;
 use App\Adapter\Persistence\Repository\PostgresAuditEvidenceRepository;
 use App\Adapter\Persistence\Repository\PostgresBootstrapEvidenceRepository;
+use App\Adapter\Persistence\Transaction\InvitationUnitOfWork;
 use App\Adapter\Queue\PrivateInvitationDelivery;
 use App\Application\AccessControl\Admission\RefreshSession\AdminSessionAdmission;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\DeliverUserInvitationHandler;
@@ -61,6 +63,7 @@ use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Messaging\Query\QueryBus;
+use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Horizon\SupervisorCommandString;
@@ -87,8 +90,9 @@ final class FirstAdminServiceProvider extends ServiceProvider
         $this->app->bind(ActivationGrantRepository::class, EloquentActivationGrantRepository::class);
         $this->app->bind(AuditEvidenceRepository::class, PostgresAuditEvidenceRepository::class);
         $this->app->bind(BootstrapEvidenceRepository::class, PostgresBootstrapEvidenceRepository::class);
-        $this->app->when(BootstrapSuperAdminHandler::class)->needs(ManagedPolicy::class)
-            ->give(self::bootstrapPolicy(...));
+        $this->app->singleton(ManagedPolicy::class, self::managedPolicy(...));
+        $this->app->when(InvitePendingUserHandler::class)->needs(TransactionalUnitOfWork::class)
+            ->give(InvitationUnitOfWork::class);
         $this->app->bind(ActivationCredentialGenerator::class, InvitationSecrets::class);
         $this->app->bind(InvitationDeliveryCipher::class, InvitationSecrets::class);
         $this->app->bind(CredentialDeliveryProvider::class, LaravelInvitationMail::class);
@@ -153,12 +157,13 @@ final class FirstAdminServiceProvider extends ServiceProvider
     }
 
     /**
-     * Defines the installed roles and permissions required at bootstrap
+     * Defines the managed roles and permissions used by bootstrap and ordinary issuance
      */
-    private static function bootstrapPolicy(): ManagedPolicy
+    private static function managedPolicy(): ManagedPolicy
     {
         $read = PermissionId::fromString('00a3052b-6006-41e2-9a72-69d73d21e86f');
         $revoke = PermissionId::fromString('dd7bf32a-0a4a-4e74-8b8c-fd2fdee9c667');
+        $invite = PermissionId::fromString('01a28480-1c01-4342-a261-6b16a5a019d8');
 
         return new ManagedPolicy(
             [
@@ -171,6 +176,11 @@ final class FirstAdminServiceProvider extends ServiceProvider
                     $revoke,
                     PermissionName::fromString(AdminSessionAdmission::REVOKE),
                     PermissionTier::SUPER_ADMIN_ONLY
+                ),
+                new ManagedPermissionDefinition(
+                    $invite,
+                    PermissionName::fromString(IssueInvitationAction::PERMISSION),
+                    PermissionTier::ADMIN_SAFE
                 )
             ],
             [
@@ -182,10 +192,10 @@ final class FirstAdminServiceProvider extends ServiceProvider
                 new ManagedRoleDefinition(
                     RoleId::fromString('16aef4ef-f7d7-4a5b-8b7f-b9194c619e3e'),
                     RoleName::fromString(Role::SUPER_ADMIN_NAME),
-                    [$read, $revoke]
+                    [$read, $revoke, $invite]
                 )
             ],
-            [$read, $revoke]
+            [$read, $revoke, $invite]
         );
     }
 }
