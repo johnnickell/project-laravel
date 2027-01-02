@@ -13,6 +13,7 @@ use Fight\AccessControl\Application\AccessControl\Authorization\Service\Security
 use Fight\AccessControl\Domain\AccessControl\Authorization\AuthenticatedUserPrincipal;
 use Fight\AccessControl\Domain\AccessControl\User\Command\InvitePendingUser;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Adapter\Http\Error\SafeHttpDiagnostics;
 use Fight\Common\Adapter\Http\Laravel\JSendResponse;
 use Fight\Common\Application\Attribute\Validation;
 use Fight\Common\Application\Error\Exception\StateConflict;
@@ -20,11 +21,11 @@ use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatchFailed;
 use Fight\Common\Application\Validation\Data\ApplicationData;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
-use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Attributes\Controllers\Middleware;
 use LogicException;
 use SensitiveParameter;
+use Throwable;
 
 final readonly class IssueInvitationAction
 {
@@ -33,7 +34,7 @@ final readonly class IssueInvitationAction
     public function __construct(
         private CommandBus $commandBus,
         private IssueInvitationResponder $responder,
-        private ExceptionHandler $errors
+        private SafeHttpDiagnostics $diagnostics
     ) {
     }
 
@@ -58,9 +59,16 @@ final readonly class IssueInvitationAction
         } catch (StateConflict) {
             throw new StateConflict();
         } catch (InvitationCommitUnconfirmed | EventDispatchFailed $failure) {
-            $this->errors->report($failure);
+            try {
+                $this->diagnostics->report($failure);
+            } catch (Throwable) {
+                // A diagnostics failure must not replace the known issuance outcome.
+            }
 
-            return $this->responder->unconfirmed($id);
+            if ($failure instanceof InvitationCommitUnconfirmed) {
+                return $this->responder->unconfirmed($id);
+            }
+            // UserInvited only wakes durable delivery after the invitation has committed.
         }
 
         return $this->responder->respond($id);

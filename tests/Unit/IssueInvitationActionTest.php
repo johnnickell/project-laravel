@@ -12,15 +12,17 @@ use Fight\AccessControl\Domain\AccessControl\Authorization\AuthenticatedUserPrin
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\User\Command\InvitePendingUser;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Adapter\Http\Error\SafeHttpDiagnostics;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatchFailed;
 use Fight\Common\Application\Validation\Data\ApplicationData;
-use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Http\Request;
 use LogicException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
+use Throwable;
 
 final class IssueInvitationActionTest extends TestCase
 {
@@ -29,14 +31,15 @@ final class IssueInvitationActionTest extends TestCase
         $bus = self::createMock(CommandBus::class);
         $bus->expects(self::never())->method('execute');
         $this->expectException(LogicException::class);
-        new IssueInvitationAction($bus, new IssueInvitationResponder(), self::createStub(ExceptionHandler::class))->handle(Request::create('/'));
+        new IssueInvitationAction($bus, new IssueInvitationResponder(), self::createStub(SafeHttpDiagnostics::class))->handle(Request::create('/'));
     }
 
-    #[TestWith(['recorded'])]
-    #[TestWith(['conflict'])]
-    #[TestWith(['commit unconfirmed'])]
-    #[TestWith(['publication unconfirmed'])]
-    public function test_only_one_dispatch_and_the_original_id_are_used(string $outcome): void
+    #[TestWith([null], 'recorded')]
+    #[TestWith([new StateConflict('private fixture details')], 'conflict')]
+    #[TestWith([new InvitationCommitUnconfirmed('private fixture details')], 'commit unconfirmed')]
+    #[TestWith([new EventDispatchFailed([])], 'delivery wakeup failed')]
+    #[TestWith([new EventDispatchFailed([]), true], 'delivery wakeup and diagnostics failed')]
+    public function test_only_one_dispatch_and_the_original_id_are_used(?Throwable $failure, bool $diagnosticsFail = false): void
     {
         $actor = UserId::generate();
         $request = Request::create('/api/v1/invitations', 'POST');
@@ -50,24 +53,28 @@ final class IssueInvitationActionTest extends TestCase
         $request->attributes->set(ApplicationData::class, new ApplicationData(['email' => 'ordinary@example.test']));
         $id = null;
         $bus = self::createMock(CommandBus::class);
-        $bus->expects(self::once())->method('execute')->willReturnCallback(static function (InvitePendingUser $command) use ($actor, $outcome, &$id): void {
+        $bus->expects(self::once())->method('execute')->willReturnCallback(static function (InvitePendingUser $command) use ($actor, $failure, &$id): void {
             self::assertSame($actor, $command->getActorId());
             self::assertSame('ordinary@example.test', $command->getEmail()->toString());
             $id = $command->getUserId()->toString();
-            match ($outcome) {
-                'conflict'               => throw new StateConflict('private fixture details'),
-                'commit unconfirmed'     => throw new InvitationCommitUnconfirmed('private fixture details'),
-                'publication unconfirmed' => throw new EventDispatchFailed([]),
-                default                  => null
-            };
+            if ($failure !== null) {
+                throw $failure;
+            }
         });
-        if ($outcome === 'conflict') {
+        $diagnostics = self::createMock(SafeHttpDiagnostics::class);
+        if ($failure === null || $failure instanceof StateConflict) {
+            $diagnostics->expects(self::never())->method('report');
+        } else {
+            $report = $diagnostics->expects(self::once())->method('report')->with(self::identicalTo($failure));
+            if ($diagnosticsFail) {
+                $report->willThrowException(new RuntimeException('private diagnostics context'));
+            }
+        }
+        if ($failure instanceof StateConflict) {
             $this->expectExceptionObject(new StateConflict());
         }
-        $errors = self::createMock(ExceptionHandler::class);
-        $errors->expects($outcome === 'recorded' || $outcome === 'conflict' ? self::never() : self::once())->method('report');
-        $response = new IssueInvitationAction($bus, new IssueInvitationResponder(), $errors)->handle($request);
-        if ($outcome === 'recorded') {
+        $response = new IssueInvitationAction($bus, new IssueInvitationResponder(), $diagnostics)->handle($request);
+        if (! $failure instanceof InvitationCommitUnconfirmed) {
             self::assertSame(201, $response->getStatusCode());
             self::assertSame(['status' => 'success', 'data' => ['user_id' => $id]], $response->getData(true));
         } else {

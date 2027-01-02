@@ -18,7 +18,7 @@ paths:
               $ref: '#/components/schemas/IssueInvitation'
       responses:
         '201':
-          description: Invitation recorded. Does not confirm delivery or activation.
+          description: Invitation recorded, even if immediate delivery scheduling fails. Does not confirm delivery or activation.
           content:
             application/json:
               schema:
@@ -52,7 +52,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Refused'}
         '500':
-          description: The operation failed or recording could not be confirmed. If present, keep the original User ID for separately authorized inspection; do not repeat the request.
+          description: The operation failed or the invitation commit could not be confirmed. If present, keep the original User ID for separately authorized inspection; do not repeat the request.
           content:
             application/json:
               schema:
